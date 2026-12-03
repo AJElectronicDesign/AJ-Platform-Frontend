@@ -9,10 +9,12 @@ import type {
   QuoteTransitionPayload,
 } from '@/features/quotes/domain/quote'
 import type { QuoteRepository, QuoteRequestOptions } from '@/features/quotes/domain/quote-repository'
+import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
 import {
   parseAssemblyCalculation,
   parseQuoteEnvelope,
   parseQuoteList,
+  parseQuotePreview,
   parseUsdMxnRate,
 } from '@/features/quotes/infrastructure/parse-quote'
 import { httpRequest } from '@/shared/infrastructure/http/http-client'
@@ -100,5 +102,26 @@ export class HttpQuoteRepository implements QuoteRepository {
 
   usdMxn(options?: QuoteRequestOptions): Promise<UsdMxnRate> {
     return httpRequest<unknown>('/exchange-rates/usd-mxn', { signal: options?.signal }).then(parseUsdMxnRate)
+  }
+
+  getPreview(id: string, locale: PreviewLocale, options?: QuoteRequestOptions): Promise<QuotePreview> {
+    return httpRequest<unknown>(`${quotePath(id, '/preview')}?locale=${locale}`, { signal: options?.signal }).then(
+      (body) => parseQuotePreview((body as { preview: unknown }).preview),
+    )
+  }
+
+  savePreview(id: string, body: SavePreviewBody): Promise<QuotePreview> {
+    return httpRequest<unknown>(quotePath(id, '/preview'), { method: 'PUT', body }).then((payload) =>
+      parseQuotePreview((payload as { preview: unknown }).preview),
+    )
+  }
+
+  async uploadPcbImage(quoteId: string, cardId: string, file: File): Promise<void> {
+    const body = new FormData()
+    body.append('file', file)
+    await httpRequest(quotePath(quoteId, `/cards/${encodeURIComponent(cardId)}/pcb-image`), {
+      method: 'PUT',
+      body,
+    })
   }
 }

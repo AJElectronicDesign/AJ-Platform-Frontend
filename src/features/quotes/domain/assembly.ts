@@ -1,11 +1,12 @@
 import type { Currency } from '@/features/clients/domain/client'
 import { defaultPricingProfile, type PricingProfile } from '@/features/clients/domain/pricing-profile'
 import { trimTrailingZeros } from '@/features/quotes/domain/money'
+import type { QuotePreview } from '@/features/quotes/domain/preview'
 
 export type { PricingProfile }
 export { defaultPricingProfile }
 
-export const PAYMENT_TERMS = ['cash', 'net_30', 'net_60', 'net_90'] as const
+export const PAYMENT_TERMS = ['net_30', 'net_60', 'net_90', 'net_120'] as const
 export type PaymentTerms = (typeof PAYMENT_TERMS)[number]
 
 export const EXCHANGE_RATE_SOURCES = ['frankfurter', 'manual'] as const
@@ -17,7 +18,6 @@ export type CalcSection = (typeof CALC_SECTIONS)[number]
 export const ITEM_SOURCES = ['manual', 'calc'] as const
 export type ItemSource = (typeof ITEM_SOURCES)[number]
 
-/** Spanish phrases stored on the quote. The API builds line descriptions around them. */
 export const PCB_LAYER_VALUES = ['2 capas', '4 capas', '6 capas', '8 capas', '10 capas'] as const
 export const ASSEMBLY_LAYER_VALUES = ['1 capa', '2 capas'] as const
 export const PCB_COLOR_VALUES = ['Verde', 'Morado', 'Rojo', 'Amarillo', 'Azul', 'Blanco', 'Negro'] as const
@@ -38,36 +38,29 @@ export function isItemSource(value: string): value is ItemSource {
   return (ITEM_SOURCES as readonly string[]).includes(value)
 }
 
+/** 30/60/90/120 only. Anything else, including 0, is not a term. */
+export function paymentTermsFromDays(days: number | null | undefined): PaymentTerms | null {
+  if (days === 30) return 'net_30'
+  if (days === 60) return 'net_60'
+  if (days === 90) return 'net_90'
+  if (days === 120) return 'net_120'
+  return null
+}
+
 export function ajComponentsFor(
   terms: PaymentTerms,
-  profile: Pick<PricingProfile, 'ajComponentsCash' | 'ajComponents30' | 'ajComponents60' | 'ajComponents90'>,
+  profile: Pick<PricingProfile, 'ajComponents30' | 'ajComponents60' | 'ajComponents90' | 'ajComponents120'>,
 ): string {
   switch (terms) {
-    case 'cash':
-      return trimTrailingZeros(profile.ajComponentsCash)
     case 'net_30':
       return trimTrailingZeros(profile.ajComponents30)
     case 'net_60':
       return trimTrailingZeros(profile.ajComponents60)
     case 'net_90':
       return trimTrailingZeros(profile.ajComponents90)
+    case 'net_120':
+      return trimTrailingZeros(profile.ajComponents120)
   }
-}
-
-export function paymentTermsFromDays(days: number | null | undefined): PaymentTerms {
-  if (days === 30) {
-    return 'net_30'
-  }
-
-  if (days === 60) {
-    return 'net_60'
-  }
-
-  if (days === 90) {
-    return 'net_90'
-  }
-
-  return 'cash'
 }
 
 export function mexicoCityToday(now = new Date()): string {
@@ -81,39 +74,20 @@ export function mexicoCityToday(now = new Date()): string {
 
 export function mexicoCityDate(iso: string): string {
   const date = new Date(iso)
-
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-
+  if (Number.isNaN(date.getTime())) return ''
   return mexicoCityToday(date)
 }
 
 export interface DigikeyFormRow {
   key: string
   digikeyUsd: string
+  taxesEuaUsd: string
 }
 
-export interface AssemblyFormValues {
-  /** Shown on the form. The quotes API has no column for it. */
-  quoteDate: string
-  quantity: string
-  usdSellRate: string
-  usdBuyRate: string
-  exchangeRateSource: ExchangeRateSource
-  exchangeRateDate: string
-  paymentTerms: PaymentTerms
-  showVatLegend: boolean
-  ivaFactor: string
-  isrFactor: string
-  dhlUsd: string
-  ajComponents: string
-  ajDigikey: string
-  ajPcb: string
-  ajAssembly: string
-  releaseFactor: string
-  includeComponents: boolean
-  includePcb: boolean
+export interface CardFormValues {
+  key: string
+  serverId: string | null
+  name: string
   components: {
     excelName: string
     mpnCount: string
@@ -129,6 +103,7 @@ export interface AssemblyFormValues {
     color: string
     leadTime: string
     imageFilename: string
+    hasImage: boolean
     purchaseUsd: string
     shippingUsd: string
   }
@@ -143,28 +118,38 @@ export interface AssemblyFormValues {
   }
 }
 
-export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
-  const defaults = defaultPricingProfile()
+export interface AssemblyFormValues {
+  issuedOn: string
+  quantity: string
+  usdSellRate: string
+  usdBuyRate: string
+  exchangeRateSource: ExchangeRateSource
+  exchangeRateDate: string
+  paymentTerms: PaymentTerms | ''
+  addVat: boolean
+  isrComponents: string
+  dhlComponentsUsd: string
+  isrPcb: string
+  dhlPcbUsd: string
+  isrAssembly: string
+  dhlAssemblyUsd: string
+  ajComponents: string
+  ajDigikey: string
+  ajPcb: string
+  ajAssembly: string
+  releaseFactor: string
+  cards: CardFormValues[]
+}
 
+export function newDigikeyRow(): DigikeyFormRow {
+  return { key: crypto.randomUUID(), digikeyUsd: '', taxesEuaUsd: '' }
+}
+
+export function emptyCard(name: string): CardFormValues {
   return {
-    quoteDate: mexicoCityToday(now),
-    quantity: '1',
-    usdSellRate: '',
-    usdBuyRate: '',
-    exchangeRateSource: 'manual',
-    exchangeRateDate: '',
-    paymentTerms: 'cash',
-    showVatLegend: false,
-    ivaFactor: trimTrailingZeros(defaults.ivaFactor),
-    isrFactor: trimTrailingZeros(defaults.isrFactor),
-    dhlUsd: trimTrailingZeros(defaults.dhlUsd),
-    ajComponents: trimTrailingZeros(defaults.ajComponentsCash),
-    ajDigikey: trimTrailingZeros(defaults.ajDigikey),
-    ajPcb: trimTrailingZeros(defaults.ajPcb),
-    ajAssembly: trimTrailingZeros(defaults.ajAssembly),
-    releaseFactor: trimTrailingZeros(defaults.releaseFactor),
-    includeComponents: true,
-    includePcb: true,
+    key: crypto.randomUUID(),
+    serverId: null,
+    name,
     components: {
       excelName: '',
       mpnCount: '',
@@ -180,6 +165,7 @@ export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
       color: '',
       leadTime: '',
       imageFilename: '',
+      hasImage: false,
       purchaseUsd: '',
       shippingUsd: '',
     },
@@ -195,13 +181,42 @@ export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
   }
 }
 
+export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
+  const defaults = defaultPricingProfile()
+  return {
+    issuedOn: mexicoCityToday(now),
+    quantity: '1',
+    usdSellRate: '',
+    usdBuyRate: '',
+    exchangeRateSource: 'manual',
+    exchangeRateDate: '',
+    paymentTerms: '',
+    addVat: true,
+    isrComponents: trimTrailingZeros(defaults.isrFactor),
+    dhlComponentsUsd: trimTrailingZeros(defaults.dhlUsd),
+    isrPcb: trimTrailingZeros(defaults.isrFactor),
+    dhlPcbUsd: trimTrailingZeros(defaults.dhlUsd),
+    isrAssembly: trimTrailingZeros(defaults.isrFactor),
+    dhlAssemblyUsd: '0',
+    ajComponents: trimTrailingZeros(defaults.ajComponents30),
+    ajDigikey: trimTrailingZeros(defaults.ajDigikey),
+    ajPcb: trimTrailingZeros(defaults.ajPcb),
+    ajAssembly: trimTrailingZeros(defaults.ajAssembly),
+    releaseFactor: trimTrailingZeros(defaults.releaseFactor),
+    cards: [emptyCard('')],
+  }
+}
+
 export function applyProfileFactors(form: AssemblyFormValues, profile: PricingProfile): AssemblyFormValues {
+  const terms = isPaymentTerms(form.paymentTerms) ? form.paymentTerms : null
   return {
     ...form,
-    ivaFactor: trimTrailingZeros(profile.ivaFactor),
-    isrFactor: trimTrailingZeros(profile.isrFactor),
-    dhlUsd: trimTrailingZeros(profile.dhlUsd),
-    ajComponents: ajComponentsFor(form.paymentTerms, profile),
+    isrComponents: trimTrailingZeros(profile.isrFactor),
+    isrPcb: trimTrailingZeros(profile.isrFactor),
+    isrAssembly: trimTrailingZeros(profile.isrFactor),
+    dhlComponentsUsd: trimTrailingZeros(profile.dhlUsd),
+    dhlPcbUsd: trimTrailingZeros(profile.dhlUsd),
+    ajComponents: terms ? ajComponentsFor(terms, profile) : form.ajComponents,
     ajDigikey: trimTrailingZeros(profile.ajDigikey),
     ajPcb: trimTrailingZeros(profile.ajPcb),
     ajAssembly: trimTrailingZeros(profile.ajAssembly),
@@ -234,37 +249,16 @@ export function applySellRate(
 
 export interface DigikeyResult {
   digikeyUsd: string
-  taxUsd: string
+  taxesEuaUsd: string
+  baseUsd: string
   ajUsd: string
 }
 
-export interface AssemblySectionMoney {
-  totalUsd: string
-  totalCurrency: string
-  perPiece: string
-  chargedCurrency: string
-}
-
-export interface AssemblyResource {
-  quantity: number
-  usdSellRate: string
-  usdBuyRate: string
-  exchangeRateSource: ExchangeRateSource
-  exchangeRateDate: string | null
-  paymentTerms: PaymentTerms
-  showVatLegend: boolean
-  factors: {
-    ivaFactor: string
-    isrFactor: string
-    dhlUsd: string
-    ajComponents: string
-    ajDigikey: string
-    ajPcb: string
-    ajAssembly: string
-    releaseFactor: string
-  }
-  components: AssemblySectionMoney & {
-    included: boolean
+export interface CardResource {
+  id: string
+  position: number
+  name: string
+  components: {
     excelName: string | null
     mpnCount: number | null
     unavailableCount: number | null
@@ -273,20 +267,27 @@ export interface AssemblyResource {
     mouserIvaUsd: string
     mouserAjUsd: string
     digikey: DigikeyResult[]
+    totalUsd: string
+    totalCurrency: string
+    perPiece: string
+    chargedCurrency: string
   }
-  pcb: AssemblySectionMoney & {
-    included: boolean
+  pcb: {
     name: string | null
     layers: string | null
     size: string | null
     color: string | null
     leadTime: string | null
-    imageFilename: string | null
+    hasImage: boolean
     purchaseUsd: string
     shippingUsd: string
     taxUsd: string
     releaseUsd: string
+    totalUsd: string
     ajUsd: string
+    totalCurrency: string
+    perPiece: string
+    chargedCurrency: string
   }
   assemblyService: {
     name: string | null
@@ -304,31 +305,41 @@ export interface AssemblyResource {
   }
 }
 
-export interface AssemblyInput {
+export interface AssemblyResource {
   quantity: number
   usdSellRate: string
-  usdBuyRate: string | null
+  usdBuyRate: string
   exchangeRateSource: ExchangeRateSource
   exchangeRateDate: string | null
   paymentTerms: PaymentTerms
-  showVatLegend: boolean
+  addVat: boolean
   ivaFactor: string
-  isrFactor: string
-  dhlUsd: string
-  ajComponents: string
-  ajDigikey: string
-  ajPcb: string
-  ajAssembly: string
-  releaseFactor: string
-  includeComponents: boolean
-  includePcb: boolean
+  issuedOn: string
+  factors: {
+    isrComponents: string
+    dhlComponentsUsd: string
+    isrPcb: string
+    dhlPcbUsd: string
+    isrAssembly: string
+    dhlAssemblyUsd: string
+    ajComponents: string
+    ajDigikey: string
+    ajPcb: string
+    ajAssembly: string
+    releaseFactor: string
+  }
+  cards: CardResource[]
+}
+
+export interface AssemblyCardInput {
+  name: string
   components: {
     excelName: string | null
     mpnCount: number | null
     unavailableCount: number | null
     leadTime: string | null
     mouserUsd: string
-    digikey: { digikeyUsd: string }[]
+    digikey: { digikeyUsd: string; taxesEuaUsd: string }[]
   }
   pcb: {
     name: string | null
@@ -336,7 +347,6 @@ export interface AssemblyInput {
     size: string | null
     color: string | null
     leadTime: string | null
-    imageFilename: string | null
     purchaseUsd: string
     shippingUsd: string
   }
@@ -351,6 +361,29 @@ export interface AssemblyInput {
   }
 }
 
+export interface AssemblyInput {
+  quantity: number
+  usdSellRate: string
+  usdBuyRate: string | null
+  exchangeRateSource: ExchangeRateSource
+  exchangeRateDate: string | null
+  paymentTerms: PaymentTerms
+  addVat: boolean
+  issuedOn: string | null
+  isrComponents: string
+  dhlComponentsUsd: string
+  isrPcb: string
+  dhlPcbUsd: string
+  isrAssembly: string
+  dhlAssemblyUsd: string
+  ajComponents: string
+  ajDigikey: string
+  ajPcb: string
+  ajAssembly: string
+  releaseFactor: string
+  cards: AssemblyCardInput[]
+}
+
 export interface CalcPreviewLine {
   description: string
   quantity: string
@@ -358,12 +391,14 @@ export interface CalcPreviewLine {
   lineTotal: string
   source: ItemSource
   calcSection: CalcSection | null
+  cardId?: string | null
 }
 
 export interface AssemblyCalculation {
   currency: Currency
   assembly: AssemblyResource
   lines: CalcPreviewLine[]
+  preview: QuotePreview | null
   subtotal: string
   vatAmount: string
   total: string
@@ -371,64 +406,69 @@ export interface AssemblyCalculation {
 
 export interface CalculateAssemblyBody {
   currency: Currency
+  locale?: 'es' | 'en'
   clientLegalName?: string | null
   assembly: AssemblyInput
 }
 
-export function newDigikeyRow(): DigikeyFormRow {
-  return { key: crypto.randomUUID(), digikeyUsd: '' }
-}
-
-export function assemblyFromResource(resource: AssemblyResource, quoteDate: string): AssemblyFormValues {
+export function assemblyFromResource(resource: AssemblyResource): AssemblyFormValues {
   return {
-    quoteDate,
+    issuedOn: resource.issuedOn,
     quantity: String(resource.quantity),
     usdSellRate: trimTrailingZeros(resource.usdSellRate),
     usdBuyRate: trimTrailingZeros(resource.usdBuyRate),
     exchangeRateSource: resource.exchangeRateSource,
     exchangeRateDate: resource.exchangeRateDate ?? '',
     paymentTerms: resource.paymentTerms,
-    showVatLegend: resource.showVatLegend,
-    ivaFactor: trimTrailingZeros(resource.factors.ivaFactor),
-    isrFactor: trimTrailingZeros(resource.factors.isrFactor),
-    dhlUsd: trimTrailingZeros(resource.factors.dhlUsd),
+    addVat: resource.addVat,
+    isrComponents: trimTrailingZeros(resource.factors.isrComponents),
+    dhlComponentsUsd: trimTrailingZeros(resource.factors.dhlComponentsUsd),
+    isrPcb: trimTrailingZeros(resource.factors.isrPcb),
+    dhlPcbUsd: trimTrailingZeros(resource.factors.dhlPcbUsd),
+    isrAssembly: trimTrailingZeros(resource.factors.isrAssembly),
+    dhlAssemblyUsd: trimTrailingZeros(resource.factors.dhlAssemblyUsd),
     ajComponents: trimTrailingZeros(resource.factors.ajComponents),
     ajDigikey: trimTrailingZeros(resource.factors.ajDigikey),
     ajPcb: trimTrailingZeros(resource.factors.ajPcb),
     ajAssembly: trimTrailingZeros(resource.factors.ajAssembly),
     releaseFactor: trimTrailingZeros(resource.factors.releaseFactor),
-    includeComponents: resource.components.included,
-    includePcb: resource.pcb.included,
-    components: {
-      excelName: resource.components.excelName ?? '',
-      mpnCount: resource.components.mpnCount == null ? '' : String(resource.components.mpnCount),
-      unavailableCount:
-        resource.components.unavailableCount == null ? '' : String(resource.components.unavailableCount),
-      leadTime: resource.components.leadTime ?? '',
-      mouserUsd: trimTrailingZeros(resource.components.mouserUsd),
-      digikey: resource.components.digikey.map((row) => ({
-        key: crypto.randomUUID(),
-        digikeyUsd: trimTrailingZeros(row.digikeyUsd),
-      })),
-    },
-    pcb: {
-      name: resource.pcb.name ?? '',
-      layers: resource.pcb.layers ?? '',
-      size: resource.pcb.size ?? '',
-      color: resource.pcb.color ?? '',
-      leadTime: resource.pcb.leadTime ?? '',
-      imageFilename: resource.pcb.imageFilename ?? '',
-      purchaseUsd: trimTrailingZeros(resource.pcb.purchaseUsd),
-      shippingUsd: trimTrailingZeros(resource.pcb.shippingUsd),
-    },
-    assemblyService: {
-      name: resource.assemblyService.name ?? '',
-      layers: resource.assemblyService.layers ?? '',
-      mpn: resource.assemblyService.mpn == null ? '' : String(resource.assemblyService.mpn),
-      smt: resource.assemblyService.smt == null ? '' : String(resource.assemblyService.smt),
-      th: resource.assemblyService.th == null ? '' : String(resource.assemblyService.th),
-      leadTime: resource.assemblyService.leadTime ?? '',
-      costUsd: trimTrailingZeros(resource.assemblyService.costUsd),
-    },
+    cards: resource.cards.map((card) => ({
+      key: card.id,
+      serverId: card.id,
+      name: card.name,
+      components: {
+        excelName: card.components.excelName ?? '',
+        mpnCount: card.components.mpnCount == null ? '' : String(card.components.mpnCount),
+        unavailableCount:
+          card.components.unavailableCount == null ? '' : String(card.components.unavailableCount),
+        leadTime: card.components.leadTime ?? '',
+        mouserUsd: trimTrailingZeros(card.components.mouserUsd),
+        digikey: card.components.digikey.map((row) => ({
+          key: crypto.randomUUID(),
+          digikeyUsd: trimTrailingZeros(row.digikeyUsd),
+          taxesEuaUsd: trimTrailingZeros(row.taxesEuaUsd),
+        })),
+      },
+      pcb: {
+        name: card.pcb.name ?? '',
+        layers: card.pcb.layers ?? '',
+        size: card.pcb.size ?? '',
+        color: card.pcb.color ?? '',
+        leadTime: card.pcb.leadTime ?? '',
+        imageFilename: '',
+        hasImage: card.pcb.hasImage,
+        purchaseUsd: trimTrailingZeros(card.pcb.purchaseUsd),
+        shippingUsd: trimTrailingZeros(card.pcb.shippingUsd),
+      },
+      assemblyService: {
+        name: card.assemblyService.name ?? '',
+        layers: card.assemblyService.layers ?? '',
+        mpn: card.assemblyService.mpn == null ? '' : String(card.assemblyService.mpn),
+        smt: card.assemblyService.smt == null ? '' : String(card.assemblyService.smt),
+        th: card.assemblyService.th == null ? '' : String(card.assemblyService.th),
+        leadTime: card.assemblyService.leadTime ?? '',
+        costUsd: trimTrailingZeros(card.assemblyService.costUsd),
+      },
+    })),
   }
 }

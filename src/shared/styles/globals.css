@@ -204,6 +204,68 @@
   }
 }
 
+/* Dark theme. Light stays the default tokens above. */
+.dark {
+  color-scheme: dark;
+  --color-surface: #0f172a;
+  --color-surface-muted: #0b1220;
+  --color-surface-soft: #134e4a;
+  --color-surface-alt: #1e293b;
+  --color-surface-teal: #134e4a;
+  --color-ink: #f8fafc;
+  --color-ink-muted: #cbd5e1;
+  --color-ink-subtle: #94a3b8;
+  --color-border: #334155;
+  --color-border-strong: #475569;
+  background: #0b1220;
+  color: #f8fafc;
+}
+
+.dark .bg-white,
+.dark .bg-white\/80,
+.dark .bg-white\/85 {
+  background-color: #111827;
+}
+
+.dark .text-ink {
+  color: #f8fafc;
+}
+
+.dark .text-ink-muted {
+  color: #cbd5e1;
+}
+
+.dark .text-ink-subtle {
+  color: #94a3b8;
+}
+
+.dark .border-border,
+.dark .border-border\/70 {
+  border-color: #334155;
+}
+
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+.dark input[readonly],
+.dark .bg-brand-50 {
+  background-color: #134e4a;
+  color: #ccfbf1;
+}
+
+.dark .bg-surface-muted {
+  background-color: #0b1220;
+}
+
+.dark .shadow-sm {
+  --tw-shadow-color: rgb(0 0 0 / 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

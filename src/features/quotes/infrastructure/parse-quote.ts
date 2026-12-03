@@ -7,9 +7,11 @@ import {
   type AssemblyResource,
   type CalcPreviewLine,
   type AssemblyCalculation,
+  type CardResource,
   type DigikeyResult,
   type UsdMxnRate,
 } from '@/features/quotes/domain/assembly'
+import { isPreviewKind, isPreviewLocale, type QuotePreview } from '@/features/quotes/domain/preview'
 import {
   isQuoteStatus,
   isQuoteType,
@@ -283,30 +285,20 @@ function parseDigikey(value: unknown): DigikeyResult {
 
   return {
     digikeyUsd: expectString(record, 'digikeyUsd'),
-    taxUsd: expectString(record, 'taxUsd'),
+    taxesEuaUsd: expectString(record, 'taxesEuaUsd'),
+    baseUsd: expectString(record, 'baseUsd'),
     ajUsd: expectString(record, 'ajUsd'),
   }
 }
 
-export function parseAssemblyResource(value: unknown): AssemblyResource {
+function parseCard(value: unknown): CardResource {
   const record = asRecord(value)
-  const factors = asRecord(record.factors)
   const components = asRecord(record.components)
   const pcb = asRecord(record.pcb)
   const service = asRecord(record.assemblyService)
-  const paymentTerms = record.paymentTerms
-  const source = record.exchangeRateSource
-  const quantity = record.quantity
+  const position = record.position
 
-  if (typeof paymentTerms !== 'string' || !isPaymentTerms(paymentTerms)) {
-    throw new InvalidQuoteResponseError()
-  }
-
-  if (typeof source !== 'string' || !isExchangeRateSource(source)) {
-    throw new InvalidQuoteResponseError()
-  }
-
-  if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1) {
+  if (typeof position !== 'number' || !Number.isInteger(position) || position < 1) {
     throw new InvalidQuoteResponseError()
   }
 
@@ -315,25 +307,10 @@ export function parseAssemblyResource(value: unknown): AssemblyResource {
   }
 
   return {
-    quantity,
-    usdSellRate: expectString(record, 'usdSellRate'),
-    usdBuyRate: expectString(record, 'usdBuyRate'),
-    exchangeRateSource: source,
-    exchangeRateDate: expectNullableString(record, 'exchangeRateDate'),
-    paymentTerms,
-    showVatLegend: expectBoolean(record, 'showVatLegend'),
-    factors: {
-      ivaFactor: expectString(factors, 'ivaFactor'),
-      isrFactor: expectString(factors, 'isrFactor'),
-      dhlUsd: expectString(factors, 'dhlUsd'),
-      ajComponents: expectString(factors, 'ajComponents'),
-      ajDigikey: expectString(factors, 'ajDigikey'),
-      ajPcb: expectString(factors, 'ajPcb'),
-      ajAssembly: expectString(factors, 'ajAssembly'),
-      releaseFactor: expectString(factors, 'releaseFactor'),
-    },
+    id: expectString(record, 'id'),
+    position,
+    name: expectString(record, 'name'),
     components: {
-      included: expectBoolean(components, 'included'),
       excelName: expectNullableString(components, 'excelName'),
       mpnCount: expectNullableNumber(components, 'mpnCount'),
       unavailableCount: expectNullableNumber(components, 'unavailableCount'),
@@ -348,13 +325,12 @@ export function parseAssemblyResource(value: unknown): AssemblyResource {
       chargedCurrency: expectString(components, 'chargedCurrency'),
     },
     pcb: {
-      included: expectBoolean(pcb, 'included'),
       name: expectNullableString(pcb, 'name'),
       layers: expectNullableString(pcb, 'layers'),
       size: expectNullableString(pcb, 'size'),
       color: expectNullableString(pcb, 'color'),
       leadTime: expectNullableString(pcb, 'leadTime'),
-      imageFilename: expectNullableString(pcb, 'imageFilename'),
+      hasImage: expectBoolean(pcb, 'hasImage'),
       purchaseUsd: expectString(pcb, 'purchaseUsd'),
       shippingUsd: expectString(pcb, 'shippingUsd'),
       taxUsd: expectString(pcb, 'taxUsd'),
@@ -379,6 +355,56 @@ export function parseAssemblyResource(value: unknown): AssemblyResource {
       perPiece: expectString(service, 'perPiece'),
       chargedCurrency: expectString(service, 'chargedCurrency'),
     },
+  }
+}
+
+export function parseAssemblyResource(value: unknown): AssemblyResource {
+  const record = asRecord(value)
+  const factors = asRecord(record.factors)
+  const paymentTerms = record.paymentTerms
+  const source = record.exchangeRateSource
+  const quantity = record.quantity
+
+  if (typeof paymentTerms !== 'string' || !isPaymentTerms(paymentTerms)) {
+    throw new InvalidQuoteResponseError()
+  }
+
+  if (typeof source !== 'string' || !isExchangeRateSource(source)) {
+    throw new InvalidQuoteResponseError()
+  }
+
+  if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1) {
+    throw new InvalidQuoteResponseError()
+  }
+
+  if (!Array.isArray(record.cards)) {
+    throw new InvalidQuoteResponseError()
+  }
+
+  return {
+    quantity,
+    usdSellRate: expectString(record, 'usdSellRate'),
+    usdBuyRate: expectString(record, 'usdBuyRate'),
+    exchangeRateSource: source,
+    exchangeRateDate: expectNullableString(record, 'exchangeRateDate'),
+    paymentTerms,
+    addVat: expectBoolean(record, 'addVat'),
+    ivaFactor: expectString(record, 'ivaFactor'),
+    issuedOn: expectString(record, 'issuedOn'),
+    factors: {
+      isrComponents: expectString(factors, 'isrComponents'),
+      dhlComponentsUsd: expectString(factors, 'dhlComponentsUsd'),
+      isrPcb: expectString(factors, 'isrPcb'),
+      dhlPcbUsd: expectString(factors, 'dhlPcbUsd'),
+      isrAssembly: expectString(factors, 'isrAssembly'),
+      dhlAssemblyUsd: expectString(factors, 'dhlAssemblyUsd'),
+      ajComponents: expectString(factors, 'ajComponents'),
+      ajDigikey: expectString(factors, 'ajDigikey'),
+      ajPcb: expectString(factors, 'ajPcb'),
+      ajAssembly: expectString(factors, 'ajAssembly'),
+      releaseFactor: expectString(factors, 'releaseFactor'),
+    },
+    cards: record.cards.map(parseCard),
   }
 }
 
@@ -407,9 +433,66 @@ export function parseAssemblyCalculation(value: unknown): AssemblyCalculation {
     currency: expectCurrency(record.currency),
     assembly: parseAssemblyResource(record.assembly),
     lines: lines.map(parseCalcLine),
+    preview: record.preview == null ? null : parseQuotePreview(record.preview),
     subtotal: expectString(record, 'subtotal'),
     vatAmount: expectString(record, 'vatAmount'),
     total: expectString(record, 'total'),
+  }
+}
+
+export function parseQuotePreview(value: unknown): QuotePreview {
+  const record = asRecord(value)
+  const rows = record.rows
+  const issuer = asRecord(record.issuer)
+  const locale = record.locale
+  const paymentTerms = record.paymentTerms
+
+  if (typeof locale !== 'string' || !isPreviewLocale(locale)) throw new InvalidQuoteResponseError()
+  if (typeof paymentTerms !== 'string' || !isPaymentTerms(paymentTerms)) throw new InvalidQuoteResponseError()
+  if (!Array.isArray(rows)) throw new InvalidQuoteResponseError()
+
+  return {
+    persisted: expectBoolean(record, 'persisted'),
+    locale,
+    issuedOn: expectString(record, 'issuedOn'),
+    city: expectString(record, 'city'),
+    projectName: expectString(record, 'projectName'),
+    companyName: expectString(record, 'companyName'),
+    attentionTo: expectString(record, 'attentionTo'),
+    requestedByName: expectNullableString(record, 'requestedByName'),
+    requestedByEmail: expectNullableString(record, 'requestedByEmail'),
+    paymentTerms,
+    notes: expectNullableString(record, 'notes'),
+    addVat: expectBoolean(record, 'addVat'),
+    showVatBreakdown: expectBoolean(record, 'showVatBreakdown'),
+    rows: rows.map((row) => {
+      const item = asRecord(row)
+      const kind = item.kind
+      const position = item.position
+      if (typeof kind !== 'string' || !isPreviewKind(kind)) throw new InvalidQuoteResponseError()
+      if (typeof position !== 'number' || !Number.isInteger(position)) throw new InvalidQuoteResponseError()
+      return {
+        position,
+        kind,
+        cardId: expectNullableString(item, 'cardId'),
+        description: expectString(item, 'description'),
+        quantity: expectString(item, 'quantity'),
+        unitPrice: expectString(item, 'unitPrice'),
+        lineTotal: expectString(item, 'lineTotal'),
+      }
+    }),
+    subtotal: expectString(record, 'subtotal'),
+    vatAmount: expectString(record, 'vatAmount'),
+    total: expectString(record, 'total'),
+    signedByName: expectNullableString(record, 'signedByName'),
+    signedByEmail: expectNullableString(record, 'signedByEmail'),
+    signedAt: expectNullableString(record, 'signedAt'),
+    issuer: {
+      legalName: expectString(issuer, 'legalName'),
+      address: expectString(issuer, 'address'),
+      phone: expectString(issuer, 'phone'),
+      email: expectString(issuer, 'email'),
+    },
   }
 }
 

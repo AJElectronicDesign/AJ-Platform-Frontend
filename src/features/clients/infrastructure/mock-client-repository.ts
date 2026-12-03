@@ -19,6 +19,7 @@ import type {
 } from '@/features/clients/domain/client-repository'
 import { defaultPricingProfile } from '@/features/clients/domain/pricing-profile'
 import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
+import type { CsfImportResult } from '@/features/clients/domain/client-repository'
 import { isGenericRfc } from '@/features/clients/domain/rfc'
 import { CFDI_USES, TAX_REGIMES } from '@/features/clients/infrastructure/sat-catalog-data'
 import { ApiError } from '@/shared/infrastructure/http/api-error'
@@ -159,7 +160,7 @@ function seed(): void {
       phoneCountryCode: '+52',
       phone: '3311111111',
       currency: 'USD',
-      paymentTermsDays: 15,
+      paymentTermsDays: 60,
       quotePrefix: 'GODEL',
       notes: null,
       address: {
@@ -621,5 +622,28 @@ export class MockClientRepository implements ClientRepository {
 
   async getPricingProfile(id: string): Promise<PricingProfile> {
     return defaultPricingProfile(id)
+  }
+
+  async importCsf(): Promise<CsfImportResult> {
+    return {
+      rfc: 'IEN120315KX4',
+      legalName: 'INDUSTRIAS ELECTRONICAS DEL NORTE',
+      fiscalPostalCode: '64000',
+      tradeName: 'INDUSTRIAS DEL NORTE',
+      email: 'compras@ejemplo.com',
+      status: 'ACTIVO',
+      address: {
+        street: 'AVENIDA EJEMPLO PONIENTE',
+        exteriorNumber: '100',
+        interiorNumber: null,
+        colonia: 'CENTRO',
+        city: 'MONTERREY',
+        municipality: 'MONTERREY',
+        state: 'NUEVO LEON',
+      },
+      regimes: [{ code: '601', description: 'General de Ley Personas Morales', active: true }],
+      warnings: [],
+      existingClient: null,
+    }
   }
 }

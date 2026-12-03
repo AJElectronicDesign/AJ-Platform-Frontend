@@ -20,4 +20,8 @@ export const common: CommonCatalog = {
   relatedTechnologies: 'Tecnologías relacionadas',
   loading: 'Cargando experiencia...',
   contentUnavailable: 'Contenido no disponible.',
+  theme: {
+    light: 'Modo claro',
+    dark: 'Modo oscuro',
+  },
 }

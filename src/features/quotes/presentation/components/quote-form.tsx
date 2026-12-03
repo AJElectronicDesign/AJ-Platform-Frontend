@@ -281,7 +281,16 @@ export function QuoteForm({
         ) : null}
       </section>
 
-      <div className={cn('grid items-start gap-6', assemblyMode ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
+      <div className={cn('grid items-start gap-6', assemblyMode ? 'lg:grid-cols-[20rem_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
+        {assemblyMode ? (
+          <AssemblySummary
+            currency={values.currency}
+            preview={live.preview}
+            status={live.status}
+            error={live.error}
+            addVat={values.assembly.addVat}
+          />
+        ) : null}
         <div className="space-y-6">
           <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -310,16 +319,6 @@ export function QuoteForm({
                 error={fieldErrors.projectName}
                 onChange={(event) => patch({ projectName: event.target.value })}
               />
-              {assemblyMode ? (
-                <TextField
-                  id={quoteFieldId('assembly.quoteDate')}
-                  label={t.quotes.assembly.date}
-                  type="date"
-                  value={values.assembly.quoteDate}
-                  disabled={!fieldsEnabled}
-                  onChange={(event) => replaceAssembly((current) => ({ ...current, quoteDate: event.target.value }))}
-                />
-              ) : null}
               <SelectField
                 id={quoteFieldId('requestedByContactId')}
                 label={copy.requestedBy}
@@ -488,9 +487,8 @@ export function QuoteForm({
             />
           ) : null}
 
+          {assemblyMode ? null : (
           <QuoteItemsEditor
-            title={assemblyMode ? t.quotes.assembly.manualItems : undefined}
-            intro={assemblyMode ? t.quotes.assembly.manualItemsHint : undefined}
             items={values.items}
             currency={values.currency || 'MXN'}
             lineTotals={preview.lines.map((line) => line.lineTotal)}
@@ -498,18 +496,10 @@ export function QuoteForm({
             disabled={!fieldsEnabled}
             onChange={(items) => patch({ items })}
           />
+          )}
         </div>
 
-        {assemblyMode ? (
-          <AssemblySummary
-            currency={values.currency}
-            preview={live.preview}
-            status={live.status}
-            error={live.error}
-            showVatLegend={values.assembly.showVatLegend}
-            manualItems={values.items}
-          />
-        ) : (
+        {assemblyMode ? null : (
           <QuoteTotals
             title={copy.preview}
             hint={copy.previewHint}
@@ -528,7 +518,7 @@ export function QuoteForm({
           {copy.cancel}
         </Button>
         <Button type="submit" disabled={!fieldsEnabled || submitting}>
-          {submitting ? copy.saving : copy.save}
+          {submitting ? copy.saving : assemblyMode ? t.quotes.assembly.generate : copy.save}
         </Button>
       </div>
     </form>

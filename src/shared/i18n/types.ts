@@ -62,6 +62,10 @@ export interface CommonCatalog {
   relatedTechnologies: string
   loading: string
   contentUnavailable: string
+  theme: {
+    light: string
+    dark: string
+  }
 }
 
 export interface NavigationCatalog {
@@ -290,6 +294,14 @@ export interface ClientsCatalog {
     phoneHint: string
     currency: string
     paymentTermsDays: string
+    paymentTermsHint: string
+    paymentTermsPlaceholder: string
+    paymentDays: {
+      d30: string
+      d60: string
+      d90: string
+      d120: string
+    }
     quotePrefix: string
     quotePrefixHint: string
     notes: string
@@ -304,6 +316,16 @@ export interface ClientsCatalog {
     save: string
     saving: string
     cancel: string
+    csfTitle: string
+    csfBody: string
+    csfButton: string
+    csfReading: string
+    csfDone: string
+    csfExisting: string
+    logoTitle: string
+    logoHint: string
+    logoChoose: string
+    logoEmpty: string
     catalogError: string
     noChanges: string
     loading: string
@@ -456,14 +478,35 @@ export interface AssemblyCatalog {
   paymentTerms: string
   paymentTermsHint: string
   terms: {
-    cash: string
     net_30: string
     net_60: string
     net_90: string
+    net_120: string
   }
   currencyHint: string
   showVatLegend: string
   showVatLegendHint: string
+  addVat: string
+  addVatHint: string
+  ivaLocked: string
+  taxesEua: string
+  addCard: string
+  editCard: string
+  removeCard: string
+  cardsTitle: string
+  cardsEmpty: string
+  issuedOn: string
+  isrComponents: string
+  dhlComponents: string
+  isrPcb: string
+  dhlPcb: string
+  isrAssembly: string
+  dhlAssembly: string
+  dhlAssemblyHint: string
+  isrComponentsHint: string
+  generate: string
+  previewTitle: string
+  previewEmpty: string
   addComponents: string
   addPcb: string
   factors: string
@@ -697,6 +740,8 @@ export interface QuotesCatalog {
     assemblyCount: string
     assemblyText: string
     assemblyDigikey: string
+    assemblyCards: string
+    assemblyTerms: string
     usdSellOne: string
   }
   /**

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
 import {
   catalogApplies,
   type ClientFormInput,
@@ -15,6 +16,7 @@ import { AreaField, SelectField, TextField } from '@/features/clients/presentati
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
+import { cn } from '@/shared/utils/cn'
 import { Button } from '@/shared/ui/button'
 
 function optionsFor(
@@ -43,12 +45,17 @@ export function ClientForm({
   fieldErrors: Record<string, string>
   banner: string | null
   bannerAction?: ReactNode
-  onSubmit: (input: ClientFormInput) => void
+  onSubmit: (input: ClientFormInput, logo: File | null) => void
   onCancel: () => void
 }) {
   const { t } = useI18n()
   const copy = t.clients.form
+  const repository = useClientRepository()
+  const fileRef = useRef<HTMLInputElement>(null)
   const [values, setValues] = useState(initial)
+  const [logo, setLogo] = useState<File | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [importNote, setImportNote] = useState<string | null>(null)
   const mounted = useRef(false)
   const parsedRfc = parseRfc(values.rfc)
   const personType = parsedRfc.ok ? parsedRfc.personType : null
@@ -72,7 +79,40 @@ export function ClientForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSubmit(values)
+    onSubmit(values, logo)
+  }
+
+  async function importCertificate(file: File) {
+    if (!repository) return
+    setImporting(true)
+    setImportNote(copy.csfReading)
+    try {
+      const result = await repository.importCsf(file)
+      const regime = result.regimes.find((item) => item.active && item.code)?.code ?? ''
+      setValues((current) => ({
+        ...current,
+        rfc: result.rfc || current.rfc,
+        legalName: result.legalName || current.legalName,
+        fiscalPostalCode: result.fiscalPostalCode || current.fiscalPostalCode,
+        tradeName: result.tradeName ?? current.tradeName,
+        email: result.email ?? current.email,
+        taxRegime: regime || current.taxRegime,
+        street: result.address.street ?? current.street,
+        exteriorNumber: result.address.exteriorNumber ?? current.exteriorNumber,
+        interiorNumber: result.address.interiorNumber ?? current.interiorNumber,
+        colonia: result.address.colonia ?? current.colonia,
+        city: result.address.city ?? current.city,
+        state: result.address.state ?? current.state,
+        currency: current.currency || 'MXN',
+      }))
+      const extra = result.existingClient ? ` ${copy.csfExisting} ${result.existingClient.legalName}` : ''
+      const warning = result.warnings.map((item) => item.code).join(', ')
+      setImportNote(`${copy.csfDone}${extra}${warning ? ` ${warning}` : ''}`)
+    } catch {
+      setImportNote(t.clients.errors.unknown)
+    } finally {
+      setImporting(false)
+    }
   }
 
   return (
@@ -82,6 +122,28 @@ export function ClientForm({
           {banner}
         </StatusBanner>
       ) : null}
+
+      <section className="rounded-3xl border border-dashed border-brand-200 bg-brand-50/40 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className={AppTextStyles.h3}>{copy.csfTitle}</h2>
+            <p className={cn(AppTextStyles.caption, 'mt-1')}>{importNote ?? copy.csfBody}</p>
+          </div>
+          <Button type="button" disabled={submitting || importing} onClick={() => fileRef.current?.click()}>
+            {importing ? copy.csfReading : copy.csfButton}
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void importCertificate(file)
+            }}
+          />
+        </div>
+      </section>
 
       <FormSection title={copy.fiscal}>
         <TextField
@@ -220,17 +282,23 @@ export function ClientForm({
           <option value="MXN">MXN</option>
           <option value="USD">USD</option>
         </SelectField>
-        <TextField
+        <SelectField
           id={clientFieldId('paymentTermsDays')}
           name="paymentTermsDays"
           label={copy.paymentTermsDays}
+          hint={copy.paymentTermsHint}
           error={fieldErrors.paymentTermsDays}
           value={values.paymentTermsDays}
-          inputMode="numeric"
-          maxLength={3}
-          readOnly={submitting}
+          disabled={submitting}
           onChange={(event) => set('paymentTermsDays', event.target.value)}
-        />
+          required
+        >
+          <option value="">{copy.paymentTermsPlaceholder}</option>
+          <option value="30">{copy.paymentDays.d30}</option>
+          <option value="60">{copy.paymentDays.d60}</option>
+          <option value="90">{copy.paymentDays.d90}</option>
+          <option value="120">{copy.paymentDays.d120}</option>
+        </SelectField>
         <TextField
           id={clientFieldId('quotePrefix')}
           name="quotePrefix"
@@ -349,6 +417,25 @@ export function ClientForm({
           onChange={(event) => set('postalCode', event.target.value)}
         />
       </FormSection>
+
+      <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
+        <h2 className={AppTextStyles.h3}>{copy.logoTitle}</h2>
+        <p className={cn(AppTextStyles.caption, 'mt-2')}>{copy.logoHint}</p>
+        <div className="mt-4 flex items-center gap-3">
+          <span className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-dashed border-border text-xs text-ink-muted">
+            {logo ? logo.name.slice(0, 8) : copy.logoEmpty}
+          </span>
+          <label className="inline-flex h-10 cursor-pointer items-center rounded-full border border-border px-4 text-sm font-semibold">
+            {copy.logoChoose}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
+            />
+          </label>
+        </div>
+      </section>
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={submitting}>

@@ -18,6 +18,7 @@ import { ClientFormPage } from '@/features/clients/presentation/pages/client-for
 import { ClientListPage } from '@/features/clients/presentation/pages/client-list-page'
 import { QuoteDetailPage } from '@/features/quotes/presentation/pages/quote-detail-page'
 import { QuoteFormPage } from '@/features/quotes/presentation/pages/quote-form-page'
+import { QuotePreviewPage } from '@/features/quotes/presentation/pages/quote-preview-page'
 import { QuoteListPage } from '@/features/quotes/presentation/pages/quote-list-page'
 import { InternalLayout } from '@/features/workspace/presentation/internal-layout'
 import { ModulePlaceholderPage } from '@/features/workspace/presentation/pages/module-placeholder-page'
@@ -89,6 +90,10 @@ export const routes: RouteObject[] = [
           {
             path: 'cotizaciones/nueva',
             element: <QuoteFormPage mode="create" />,
+          },
+          {
+            path: 'cotizaciones/:quoteId/vista-previa',
+            element: <QuotePreviewPage />,
           },
           {
             path: 'cotizaciones/:quoteId',

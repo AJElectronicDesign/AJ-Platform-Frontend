@@ -44,6 +44,8 @@ export type QuoteValidationMessageKey =
   | 'assemblyCount'
   | 'assemblyText'
   | 'assemblyDigikey'
+  | 'assemblyCards'
+  | 'assemblyTerms'
   | 'usdSellOne'
 
 export interface QuoteValidationIssue {

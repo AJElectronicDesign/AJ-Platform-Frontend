@@ -504,8 +504,8 @@ export function QuoteDetailPage() {
                 includeVat={quote.includeVat}
                 vatPercent={vatRateToPercent(quote.vatRate)}
               />
-              {quote.assembly?.showVatLegend ? (
-                <p className={cn(AppTextStyles.bodySm, 'px-1')}>{t.quotes.assembly.vatLegend}</p>
+              {quote.assembly?.addVat ? (
+                <p className={cn(AppTextStyles.bodySm, 'px-1')}>{t.quotes.assembly.addVat}</p>
               ) : null}
             </div>
           </div>

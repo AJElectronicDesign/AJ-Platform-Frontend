@@ -10,6 +10,7 @@ import type {
   PatchContactPayload,
   SatCatalog,
 } from '@/features/clients/domain/client'
+import type { CsfImportResult } from '@/features/clients/domain/client-repository'
 import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
 import type {
   ClientRepository,
@@ -117,10 +118,68 @@ export class HttpClientRepository implements ClientRepository {
     return httpRequest<unknown>('/catalogs/sat', { signal: options?.signal }).then(parseSatCatalog)
   }
 
+  importCsf(file: File): Promise<CsfImportResult> {
+    const body = new FormData()
+    body.append('file', file)
+    return httpRequest<unknown>('/clients/csf-import', { method: 'POST', body }).then(parseCsfImport)
+  }
+
   getPricingProfile(id: string, options?: ClientRequestOptions): Promise<PricingProfile> {
     return httpRequest<unknown>(clientPath(id, '/pricing-profile'), { signal: options?.signal }).then(
       parsePricingProfile,
     )
+  }
+}
+
+function parseCsfImport(value: unknown): CsfImportResult {
+  if (!value || typeof value !== 'object') {
+    throw new Error('The server returned an invalid CSF import.')
+  }
+  const record = value as Record<string, unknown>
+  const address = (record.address ?? {}) as Record<string, unknown>
+  const text = (source: Record<string, unknown>, key: string): string | null =>
+    typeof source[key] === 'string' ? source[key] : null
+  const regimes = Array.isArray(record.regimes) ? record.regimes : []
+  const warnings = Array.isArray(record.warnings) ? record.warnings : []
+  const existing = record.existingClient
+  return {
+    rfc: typeof record.rfc === 'string' ? record.rfc : '',
+    legalName: typeof record.legalName === 'string' ? record.legalName : '',
+    fiscalPostalCode: typeof record.fiscalPostalCode === 'string' ? record.fiscalPostalCode : '',
+    tradeName: text(record, 'tradeName'),
+    email: text(record, 'email'),
+    status: typeof record.status === 'string' ? record.status : '',
+    address: {
+      street: text(address, 'street'),
+      exteriorNumber: text(address, 'exteriorNumber'),
+      interiorNumber: text(address, 'interiorNumber'),
+      colonia: text(address, 'colonia'),
+      city: text(address, 'city') ?? text(address, 'municipality'),
+      municipality: text(address, 'municipality'),
+      state: text(address, 'state'),
+    },
+    regimes: regimes.map((item) => {
+      const regime = item as Record<string, unknown>
+      return {
+        code: typeof regime.code === 'string' ? regime.code : null,
+        description: typeof regime.description === 'string' ? regime.description : '',
+        active: regime.active !== false,
+      }
+    }),
+    warnings: warnings.map((item) => {
+      const warning = item as Record<string, unknown>
+      return {
+        code: typeof warning.code === 'string' ? warning.code : 'CSF_STATUS_NOT_ACTIVE',
+        message: typeof warning.message === 'string' ? warning.message : '',
+      }
+    }),
+    existingClient:
+      existing && typeof existing === 'object'
+        ? {
+            id: String((existing as Record<string, unknown>).id ?? ''),
+            legalName: String((existing as Record<string, unknown>).legalName ?? ''),
+          }
+        : null,
   }
 }
 
@@ -158,6 +217,7 @@ function parsePricingProfile(value: unknown): PricingProfile {
     ajComponents30: text('ajComponents30'),
     ajComponents60: text('ajComponents60'),
     ajComponents90: text('ajComponents90'),
+    ajComponents120: text('ajComponents120'),
     ajDigikey: text('ajDigikey'),
     ajPcb: text('ajPcb'),
     ajAssembly: text('ajAssembly'),

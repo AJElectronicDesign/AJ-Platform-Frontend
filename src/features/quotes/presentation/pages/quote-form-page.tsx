@@ -19,7 +19,7 @@ import {
 } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
-import { appQuotePath, paths } from '@/shared/constants/paths'
+import { appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
@@ -119,7 +119,9 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
       try {
         const created = await repository.create(parsed.payload)
-        navigate(appQuotePath(created.id), { state: { notice: 'saved' } })
+        navigate(created.type === 'assemblies' ? appQuotePreviewPath(created.id) : appQuotePath(created.id), {
+          state: { notice: 'saved' },
+        })
       } catch (error) {
         const mapped = mapQuoteError(error)
         fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)
@@ -145,7 +147,9 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
     try {
       const updated = await repository.update(quote.id, parsed.payload)
-      navigate(appQuotePath(updated.id), { state: { notice: 'saved' } })
+      navigate(updated.type === 'assemblies' ? appQuotePreviewPath(updated.id) : appQuotePath(updated.id), {
+        state: { notice: 'saved' },
+      })
     } catch (error) {
       const mapped = mapQuoteError(error)
       fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)

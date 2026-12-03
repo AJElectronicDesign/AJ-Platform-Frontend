@@ -20,7 +20,7 @@ export function useAssemblyPreview({
   clientLegalName: string
   assembly: AssemblyFormValues
 }): { preview: AssemblyCalculation | null; status: AssemblyPreviewStatus; error: string | null } {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const repository = useQuoteRepository()
   const [preview, setPreview] = useState<AssemblyCalculation | null>(null)
   const [status, setStatus] = useState<AssemblyPreviewStatus>('idle')
@@ -41,10 +41,11 @@ export function useAssemblyPreview({
 
     return JSON.stringify({
       currency,
+      locale,
       ...(legalName ? { clientLegalName: legalName } : {}),
       assembly: issues,
     })
-  }, [assembly, clientLegalName, currency, enabled])
+  }, [assembly, clientLegalName, currency, enabled, locale])
 
   useEffect(() => {
     if (!serialized) {

@@ -2,8 +2,6 @@ import type { Currency } from '@/features/clients/domain/client'
 import {
   assemblyFromResource,
   emptyAssemblyForm,
-  mexicoCityDate,
-  mexicoCityToday,
   type AssemblyFormValues,
   type AssemblyInput,
   type AssemblyResource,
@@ -18,7 +16,7 @@ export type QuoteType = (typeof QUOTE_TYPES)[number]
 export const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'expired'] as const
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number]
 
-export const QUOTE_PAGE_SIZE = 20
+export const QUOTE_PAGE_SIZE = 10
 export const QUOTE_MAX_ITEMS = 100
 export const DEFAULT_ATTENTION_TO = 'Departamento de Compras'
 export const DEFAULT_VAT_PERCENT = '16'
@@ -241,7 +239,7 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
         unitPrice: trimTrailingZeros(item.unitPrice),
       })),
     assembly: quote.assembly
-      ? assemblyFromResource(quote.assembly, mexicoCityDate(quote.createdAt) || mexicoCityToday())
+      ? assemblyFromResource(quote.assembly)
       : emptyAssemblyForm(),
   }
 }
