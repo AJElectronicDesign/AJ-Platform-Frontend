@@ -7,6 +7,7 @@ import {
   priceQuote,
   type LineInput,
 } from '@/features/quotes/domain/money'
+import { readAssemblyInput, type AssemblyFieldIssue } from '@/features/quotes/domain/assembly-input'
 import {
   QUOTE_MAX_ITEMS,
   isQuoteType,
@@ -37,6 +38,15 @@ export type QuoteValidationMessageKey =
   | 'itemUnitPrice'
   | 'tooManyItems'
   | 'overflow'
+  | 'assemblyQuantity'
+  | 'assemblyMoney'
+  | 'assemblyFactor'
+  | 'assemblyCount'
+  | 'assemblyText'
+  | 'assemblyDigikey'
+  | 'assemblyCards'
+  | 'assemblyTerms'
+  | 'usdSellOne'
 
 export interface QuoteValidationIssue {
   path: string
@@ -105,7 +115,11 @@ interface HeaderFields {
   contactEmail: string | null
 }
 
-function readHeader(input: QuoteFormValues, issues: QuoteValidationIssue[]): HeaderFields | null {
+function readHeader(
+  input: QuoteFormValues,
+  issues: QuoteValidationIssue[],
+  assemblyMode: boolean,
+): HeaderFields | null {
   if (!isQuoteType(input.type)) {
     issues.push({ path: 'type', key: 'type' })
   }
@@ -121,7 +135,7 @@ function readHeader(input: QuoteFormValues, issues: QuoteValidationIssue[]): Hea
 
   let exchangeRate: string | null = null
 
-  if (input.exchangeRate.trim()) {
+  if (!assemblyMode && input.exchangeRate.trim()) {
     const parsed = parseExchangeRate(input.exchangeRate)
 
     if (!parsed.ok) {
@@ -142,7 +156,7 @@ function readHeader(input: QuoteFormValues, issues: QuoteValidationIssue[]): Hea
     }
   }
 
-  const rate = percentToVatRate(input.vatPercent)
+  const rate = assemblyMode ? { ok: true as const, value: '0.0000' } : percentToVatRate(input.vatPercent)
 
   if (!rate.ok) {
     issues.push({ path: 'vatRate', key: 'vatRate' })
@@ -237,7 +251,7 @@ function readHeader(input: QuoteFormValues, issues: QuoteValidationIssue[]): Hea
   if (!itemFailed && items.length > 0 && items.length <= QUOTE_MAX_ITEMS) {
     const priced = priceQuote(
       items.map((item): LineInput => ({ ...item })),
-      input.includeVat,
+      assemblyMode ? false : input.includeVat,
       rate.value,
     )
 
@@ -259,7 +273,7 @@ function readHeader(input: QuoteFormValues, issues: QuoteValidationIssue[]): Hea
     deliveryTime: deliveryTime.value,
     validUntil,
     notes: notes.value,
-    includeVat: input.includeVat,
+    includeVat: assemblyMode ? false : input.includeVat,
     vatRate: rate.value,
     items,
     contactId: contactId || null,
@@ -293,9 +307,11 @@ export function parseCreateQuote(
     issues.push({ path: 'clientId', key: 'client' })
   }
 
-  const header = readHeader(input, issues)
+  const assemblyMode = input.type === 'assemblies'
+  const assembly = readAssemblyFields(input, issues)
+  const header = readHeader(input, issues, assemblyMode)
 
-  if (!header || issues.length > 0 || !input.clientId.trim()) {
+  if (!header || !assembly.ok || issues.length > 0 || !input.clientId.trim()) {
     return { ok: false, issues }
   }
 
@@ -308,13 +324,14 @@ export function parseCreateQuote(
       ...requestedBy(header),
       attentionTo: header.attentionTo,
       currency: header.currency,
-      exchangeRate: header.exchangeRate,
+      exchangeRate: assemblyMode ? assembly.exchangeRate : header.exchangeRate,
       deliveryTime: header.deliveryTime,
       validUntil: header.validUntil,
       notes: header.notes,
       includeVat: header.includeVat,
       vatRate: header.vatRate,
       items: header.items,
+      ...(assembly.input ? { assembly: assembly.input } : {}),
     },
   }
 }
@@ -324,9 +341,11 @@ export function parsePatchQuote(
   version: string,
 ): { ok: true; payload: PatchQuotePayload } | { ok: false; issues: QuoteValidationIssue[] } {
   const issues: QuoteValidationIssue[] = []
-  const header = readHeader(input, issues)
+  const assemblyMode = input.type === 'assemblies'
+  const assembly = readAssemblyFields(input, issues)
+  const header = readHeader(input, issues, assemblyMode)
 
-  if (!header || issues.length > 0) {
+  if (!header || !assembly.ok || issues.length > 0) {
     return { ok: false, issues }
   }
 
@@ -338,14 +357,38 @@ export function parsePatchQuote(
       ...requestedBy(header),
       attentionTo: header.attentionTo,
       currency: header.currency,
-      exchangeRate: header.exchangeRate,
+      exchangeRate: assemblyMode ? assembly.exchangeRate : header.exchangeRate,
       deliveryTime: header.deliveryTime,
       validUntil: header.validUntil,
       notes: header.notes,
       includeVat: header.includeVat,
       vatRate: header.vatRate,
       items: header.items,
+      assembly: assembly.input,
       version,
     },
   }
+}
+
+function readAssemblyFields(
+  input: QuoteFormValues,
+  issues: QuoteValidationIssue[],
+): { ok: boolean; input: CreateQuotePayload['assembly'] | null; exchangeRate: string | null } {
+  if (input.type !== 'assemblies') {
+    return { ok: true, input: null, exchangeRate: null }
+  }
+
+  if (input.currency !== 'MXN' && input.currency !== 'USD') {
+    return { ok: false, input: null, exchangeRate: null }
+  }
+
+  const assemblyIssues: AssemblyFieldIssue[] = []
+  const parsed = readAssemblyInput(input.assembly, input.currency, assemblyIssues)
+  issues.push(...assemblyIssues)
+
+  if (!parsed) {
+    return { ok: false, input: null, exchangeRate: null }
+  }
+
+  return { ok: true, input: parsed, exchangeRate: parsed.usdSellRate }
 }

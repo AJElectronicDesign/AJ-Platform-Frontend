@@ -21,13 +21,14 @@ describe('mappedToFieldErrors', () => {
 
     expect(mappedToFieldErrors(en, mapped)).toEqual({
       'items.0.quantity': en.detailCodes.QUANTITY_NOT_POSITIVE,
-      notes: 'Mensaje no catalogado',
-      requestedByEmail: 'Invalid email',
+      notes: en.detailCodes.UNKNOWN_DETAIL,
+      requestedByEmail: en.detailCodes.UNKNOWN_DETAIL,
     })
     expect(mappedToFieldErrors(es, mapped)['items.0.quantity']).toBe(
       es.detailCodes.QUANTITY_NOT_POSITIVE,
     )
-    expect(mappedToFieldErrors(es, mapped).requestedByEmail).toBe('Invalid email')
+    expect(mappedToFieldErrors(es, mapped).requestedByEmail).toBe(es.detailCodes.UNKNOWN_DETAIL)
+    expect(mappedToFieldErrors(es, mapped).notes).not.toBe('Mensaje no catalogado')
   })
 
   it('uses the conflict translation when details name the field', () => {

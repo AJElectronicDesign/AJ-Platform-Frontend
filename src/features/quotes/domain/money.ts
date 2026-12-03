@@ -120,6 +120,19 @@ export function formatScaled(value: bigint, scale: number): string {
   return negative ? `-${formatted}` : formatted
 }
 
+/** Product of two decimals, rounded half away from zero to `scale` places. */
+export function multiplyHalfAway(left: string, right: string, scale = 2): string | null {
+  const a = canonicalizeDecimal(normalizeDecimalInput(left), 6, 12)
+  const b = canonicalizeDecimal(normalizeDecimalInput(right), 6, 12)
+
+  if (!a.ok || !b.ok) {
+    return null
+  }
+
+  const product = parseScaled(a.value, 6) * parseScaled(b.value, 6)
+  return formatScaled(roundHalfAwayFromZero(product, 12, scale), scale)
+}
+
 /** `value` is an integer at `fromScale` fractional digits. */
 export function roundHalfAwayFromZero(value: bigint, fromScale: number, toScale: number): bigint {
   if (toScale > fromScale) {

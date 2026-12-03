@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
   groupDecimal,
+  multiplyHalfAway,
   percentToVatRate,
   previewQuoteTotals,
   priceQuote,
   roundHalfAwayFromZero,
   vatRateToPercent,
 } from '@/features/quotes/domain/money'
+
+describe('multiplyHalfAway', () => {
+  it('multiplies the Mouser cost by the IVA factor and rounds half away from zero', () => {
+    expect(multiplyHalfAway('100', '1.16')).toBe('116.00')
+    expect(multiplyHalfAway('100', '1')).toBe('100.00')
+    expect(multiplyHalfAway('10.005', '1')).toBe('10.01')
+  })
+})
 
 describe('roundHalfAwayFromZero', () => {
   it('rounds a positive tie away from zero', () => {

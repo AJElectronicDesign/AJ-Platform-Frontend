@@ -62,6 +62,12 @@ export interface CommonCatalog {
   relatedTechnologies: string
   loading: string
   contentUnavailable: string
+  theme: {
+    light: string
+    dark: string
+  }
+  chooseFile: string
+  noFile: string
 }
 
 export interface NavigationCatalog {
@@ -290,6 +296,14 @@ export interface ClientsCatalog {
     phoneHint: string
     currency: string
     paymentTermsDays: string
+    paymentTermsHint: string
+    paymentTermsPlaceholder: string
+    paymentDays: {
+      d30: string
+      d60: string
+      d90: string
+      d120: string
+    }
     quotePrefix: string
     quotePrefixHint: string
     notes: string
@@ -304,6 +318,23 @@ export interface ClientsCatalog {
     save: string
     saving: string
     cancel: string
+    csfTitle: string
+    csfBody: string
+    csfButton: string
+    csfReading: string
+    csfDone: string
+    csfExisting: string
+    csfCompareTitle: string
+    csfCompareBody: string
+    csfField: string
+    csfCurrent: string
+    csfCertificate: string
+    csfApply: string
+    csfNoChanges: string
+    logoTitle: string
+    logoHint: string
+    logoChoose: string
+    logoEmpty: string
     catalogError: string
     noChanges: string
     loading: string
@@ -445,6 +476,153 @@ export interface ClientsCatalog {
   }
 }
 
+export interface AssemblyCatalog {
+  date: string
+  quoteData: string
+  quoteDataHint: string
+  quantity: string
+  sellRate: string
+  buyRate: string
+  buyRateHint: string
+  paymentTerms: string
+  paymentTermsHint: string
+  terms: {
+    net_30: string
+    net_60: string
+    net_90: string
+    net_120: string
+  }
+  currencyHint: string
+  showVatLegend: string
+  showVatLegendHint: string
+  addVat: string
+  addVatHint: string
+  ivaLocked: string
+  taxesEua: string
+  addCard: string
+  editCard: string
+  removeCard: string
+  cardsTitle: string
+  cardName: string
+  cardsEmpty: string
+  issuedOn: string
+  isrComponents: string
+  dhlComponents: string
+  isrPcb: string
+  dhlPcb: string
+  isrAssembly: string
+  dhlAssembly: string
+  dhlAssemblyHint: string
+  isrComponentsHint: string
+  generate: string
+  previewTitle: string
+  previewEmpty: string
+  addComponents: string
+  addPcb: string
+  factors: string
+  ivaFactor: string
+  isrFactor: string
+  dhlCost: string
+  ajComponents: string
+  ajDigikey: string
+  ajPcb: string
+  releaseFactor: string
+  ajAssembly: string
+  componentsTitle: string
+  componentsHint: string
+  excelName: string
+  mpnCount: string
+  unavailableCount: string
+  leadTime: string
+  mouserCost: string
+  mouserIva: string
+  mouserAj: string
+  digikeyTitle: string
+  digikeyHint: string
+  digikeyCost: string
+  digikeyTax: string
+  digikeyAj: string
+  addDigikey: string
+  removeDigikey: string
+  digikeyEmpty: string
+  pcbTitle: string
+  pcbHint: string
+  pcbName: string
+  layers: string
+  size: string
+  color: string
+  imageName: string
+  chooseFile: string
+  purchaseCost: string
+  shippingCost: string
+  taxUsd: string
+  releaseUsd: string
+  pcbTotalUsd: string
+  pcbAjUsd: string
+  assemblyTitle: string
+  assemblyHint: string
+  serviceName: string
+  mpn: string
+  smt: string
+  th: string
+  assemblyCost: string
+  assemblyAjUsd: string
+  totalUsd: string
+  totalInCurrency: string
+  perPiece: string
+  perPcb: string
+  perAssembly: string
+  usdTag: string
+  layerEmpty: string
+  colorEmpty: string
+  pcbLayers: {
+    l2: string
+    l4: string
+    l6: string
+    l8: string
+    l10: string
+  }
+  assemblyLayers: {
+    l1: string
+    l2: string
+  }
+  colors: {
+    green: string
+    purple: string
+    red: string
+    yellow: string
+    blue: string
+    white: string
+    black: string
+  }
+  calcLines: string
+  calcLinesHint: string
+  manualItems: string
+  manualItemsHint: string
+  summary: string
+  summaryHint: string
+  sectionComponents: string
+  sectionPcb: string
+  sectionAssembly: string
+  freeLines: string
+  grandTotal: string
+  excluded: string
+  rateLoading: string
+  rateFrankfurter: string
+  rateCached: string
+  rateManual: string
+  rateUnavailable: string
+  previewLoading: string
+  previewIncomplete: string
+  previewError: string
+  vatLegend: string
+  sourceManual: string
+  sourceCalc: string
+  profileHint: string
+  profileDefaults: string
+  sellLocked: string
+}
+
 export interface QuotesCatalog {
   closeDialog: string
   list: {
@@ -491,6 +669,7 @@ export interface QuotesCatalog {
     projects: string
     services_material: string
   }
+  assembly: AssemblyCatalog
   form: {
     createTitle: string
     editTitle: string
@@ -506,6 +685,7 @@ export interface QuotesCatalog {
     contactsLoading: string
     contactsUnavailable: string
     type: string
+    generalInfo: string
     projectName: string
     requestedBy: string
     requestedByManual: string
@@ -564,10 +744,19 @@ export interface QuotesCatalog {
     itemUnitPrice: string
     tooManyItems: string
     overflow: string
+    assemblyQuantity: string
+    assemblyMoney: string
+    assemblyFactor: string
+    assemblyCount: string
+    assemblyText: string
+    assemblyDigikey: string
+    assemblyCards: string
+    assemblyTerms: string
+    usdSellOne: string
   }
   /**
    * Translations for `VALIDATION_ERROR` `details[].code`.
-   * An unknown code falls back to the server `message`.
+   * An unknown code uses `UNKNOWN_DETAIL`. Server `message` text is never shown.
    */
   detailCodes: {
     REQUIRED: string
@@ -592,6 +781,17 @@ export interface QuotesCatalog {
     CONTACT_SNAPSHOT_LOCKED: string
     LINE_TOTAL_OVERFLOW: string
     TOTAL_OVERFLOW: string
+    TOO_MANY_DIGIKEY_ITEMS: string
+    EXCHANGE_RATE_DATE_REQUIRED: string
+    EXCHANGE_RATE_DATE_NOT_ALLOWED: string
+    ASSEMBLY_REQUIRES_TYPE: string
+    ASSEMBLY_CURRENCY_REQUIRED: string
+    USD_SELL_RATE_MUST_BE_ONE: string
+    EXCHANGE_RATE_MISMATCH: string
+    ASSEMBLY_TOTAL_OVERFLOW: string
+    UNIT_PRICE_UNRESOLVED: string
+    ASSEMBLY_RECALC_REQUIRED: string
+    UNKNOWN_DETAIL: string
   }
   errors: {
     versionConflict: string
@@ -602,6 +802,7 @@ export interface QuotesCatalog {
     clientNotFound: string
     unknown: string
     validation: string
+    exchangeUnavailable: string
     clientInactive: string
     notEditable: string
     notDeletable: string

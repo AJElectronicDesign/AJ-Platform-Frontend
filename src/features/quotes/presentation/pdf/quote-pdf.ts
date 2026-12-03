@@ -1,0 +1,320 @@
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib'
+import type { CardResource } from '@/features/quotes/domain/assembly'
+import type { QuotePreview } from '@/features/quotes/domain/preview'
+import {
+  buildSheet,
+  notesForLocale,
+  rowHeightMm,
+  sheetMoney,
+  sheetQuantity,
+  termsLabel,
+  totalCaption,
+  type SheetLine,
+  type SheetModel,
+  type SheetPage,
+  type SheetRow,
+} from '@/features/quotes/presentation/pdf/sheet-model'
+import logoUrl from '@/shared/assets/images/logo.png'
+import footerUrl from '@/shared/assets/images/quote/footer-corner-ref.png'
+import headerUrl from '@/shared/assets/images/quote/header-bar.png'
+
+const PAGE_WIDTH = 595.28
+const PAGE_HEIGHT = 841.89
+const INK = rgb(0.1, 0.12, 0.14)
+const MUTED = rgb(0.45, 0.48, 0.52)
+const LEAD = rgb(0.55, 0.58, 0.62)
+const LINE = rgb(0.45, 0.5, 0.55)
+const BROWN = rgb(0.36, 0.22, 0.14)
+const BLUE = rgb(0.12, 0.33, 0.7)
+const RULE = rgb(0.75, 0.78, 0.8)
+
+const mm = (value: number) => (value * 72) / 25.4
+
+export async function buildQuotePdf(options: {
+  preview: QuotePreview
+  folio: string
+  currency: string
+  cards: CardResource[]
+  shippingCompany: string
+  clientLogo?: Uint8Array | null
+  pcbImages?: Record<string, Uint8Array>
+}): Promise<Uint8Array> {
+  const locale = options.preview.locale === 'en' ? 'en' : 'es'
+  const sheet = buildSheet({
+    preview: { ...options.preview, notes: notesForLocale(options.preview.notes, locale) },
+    folio: options.folio,
+    currency: options.currency,
+    cards: options.cards,
+    shippingCompany: options.shippingCompany,
+    hasClientLogo: Boolean(options.clientLogo),
+  })
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold)
+  const logo = await embedUrl(doc, logoUrl)
+  const header = await embedUrl(doc, headerUrl)
+  const footer = await embedUrl(doc, footerUrl)
+  const clientLogo = options.clientLogo ? await embedAny(doc, options.clientLogo) : null
+  const images = new Map<string, PDFImage>()
+  for (const [cardId, bytes] of Object.entries(options.pcbImages ?? {})) {
+    images.set(cardId, await embedAny(doc, bytes))
+  }
+
+  sheet.pages.forEach((pageModel, index) => {
+    const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT])
+    drawPage(page, sheet, pageModel, index, font, bold, logo, header, footer, clientLogo, images)
+  })
+  return doc.save()
+}
+
+async function embedUrl(doc: PDFDocument, url: string): Promise<PDFImage> {
+  const raw = (await fetch(url).then((response) => response.arrayBuffer())) as ArrayBuffer
+  return doc.embedPng(new Uint8Array(raw))
+}
+
+async function embedAny(doc: PDFDocument, bytes: Uint8Array): Promise<PDFImage> {
+  const data = new Uint8Array(bytes)
+  try {
+    return await doc.embedPng(data)
+  } catch {
+    return doc.embedJpg(data)
+  }
+}
+
+function drawPage(
+  page: PDFPage,
+  sheet: SheetModel,
+  model: SheetPage,
+  index: number,
+  font: PDFFont,
+  bold: PDFFont,
+  logo: PDFImage,
+  header: PDFImage,
+  footer: PDFImage,
+  clientLogo: PDFImage | null,
+  images: Map<string, PDFImage>,
+) {
+  const left = mm(12)
+  const right = PAGE_WIDTH - mm(12)
+  page.drawImage(logo, { x: left, y: PAGE_HEIGHT - mm(22), width: mm(16), height: mm(16) })
+  const artWidth = right - left - mm(20)
+  const artHeight = artWidth * (header.height / header.width)
+  page.drawImage(header, { x: left + mm(20), y: PAGE_HEIGHT - mm(4) - artHeight, width: artWidth, height: artHeight })
+  drawRight(page, sheet.issuedLine, right, PAGE_HEIGHT - mm(24), font, 9, INK)
+
+  let cursor = 34
+  if (model.first && clientLogo) {
+    const size = mm(14)
+    page.drawImage(clientLogo, { x: right - size, y: PAGE_HEIGHT - mm(40), width: size, height: size })
+  }
+  if (model.first) {
+    cursor = clientLogo ? 44 : 36
+    page.drawText(`${sheet.locale === 'en' ? 'Project name' : 'Nombre proyecto'}: ${sheet.projectName}`, {
+      x: left,
+      y: PAGE_HEIGHT - mm(cursor),
+      size: 11,
+      font: bold,
+      color: INK,
+    })
+    const meta = [
+      [`${sheet.locale === 'en' ? 'Quote' : 'Cotización'}: `, sheet.folio],
+      [`${sheet.locale === 'en' ? 'Company' : 'Empresa'}: `, sheet.companyName],
+      [`${sheet.locale === 'en' ? 'Attention to' : 'Atención a'}: `, sheet.attentionTo],
+      [`${sheet.locale === 'en' ? 'Requested by' : 'Solicitud por'}: `, sheet.requestedByEmail],
+      ['', sheet.requestedByName],
+      [`${sheet.locale === 'en' ? 'Payment terms' : 'Término de pago'}: `, termsLabel(sheet.paymentTerms, sheet.locale)],
+    ]
+    meta.forEach(([label, value], line) => {
+      drawRightPair(page, label, value, right, PAGE_HEIGHT - mm(cursor + line * 4.2), font, bold)
+    })
+    cursor += meta.length * 4.2 + 6
+    const title = sheet.locale === 'en' ? 'Quote' : 'Cotización'
+    const titleWidth = bold.widthOfTextAtSize(title, 13)
+    const titleX = (PAGE_WIDTH - titleWidth) / 2
+    const titleY = PAGE_HEIGHT - mm(cursor)
+    page.drawText(title, { x: titleX, y: titleY, size: 13, font: bold, color: INK })
+    page.drawLine({ start: { x: titleX, y: titleY - 2 }, end: { x: titleX + titleWidth, y: titleY - 2 }, thickness: 0.8, color: INK })
+    cursor += 6
+  }
+
+  cursor = drawTableHead(page, sheet, left, right, cursor, bold)
+  model.rows.forEach((row) => {
+    cursor = drawRow(page, row, left, right, cursor, font, bold, images)
+  })
+  if (model.closing) drawClosing(page, sheet, left, right, cursor, bold)
+  drawFooter(page, sheet, index + 1, sheet.pages.length, footer, font)
+}
+
+function drawTableHead(page: PDFPage, sheet: SheetModel, left: number, right: number, cursor: number, bold: PDFFont): number {
+  const top = PAGE_HEIGHT - mm(cursor)
+  const height = mm(7)
+  const cols = columns(left, right)
+  page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.6, color: RULE })
+  const y = top - mm(4.5)
+  center(page, sheet.locale === 'en' ? 'Description' : 'Descripción', left, cols.unit, y, bold, 8)
+  center(page, sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario', cols.unit, cols.qty, y, bold, 8)
+  center(page, sheet.locale === 'en' ? 'Quantity' : 'Cantidad', cols.qty, cols.total, y, bold, 8)
+  center(page, `Total ${sheet.currency}`, cols.total, right, y, bold, 8)
+  return cursor + 7
+}
+
+function drawRow(
+  page: PDFPage,
+  row: SheetRow,
+  left: number,
+  right: number,
+  cursor: number,
+  font: PDFFont,
+  bold: PDFFont,
+  images: Map<string, PDFImage>,
+): number {
+  const heightMm = rowHeightMm(row)
+  const top = PAGE_HEIGHT - mm(cursor)
+  const height = mm(heightMm)
+  const cols = columns(left, right)
+  page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.5 })
+  for (const x of [cols.unit, cols.qty, cols.total]) {
+    page.drawLine({ start: { x, y: top }, end: { x, y: top - height }, thickness: 0.5, color: LINE })
+  }
+  let textTop = cursor + 3.2
+  row.lines.forEach((line) => {
+    textTop = drawLine(page, line, left + mm(2), textTop, font, images)
+  })
+  const amountY = top - height / 2 - 3
+  drawRight(page, sheetMoney(row.unitPrice), cols.qty - mm(2), amountY, font, 8, INK)
+  drawRight(page, sheetQuantity(row.quantity), cols.total - mm(2), amountY, font, 8, INK)
+  drawRight(page, sheetMoney(row.lineTotal), right - mm(2), amountY, bold, 8, INK)
+  return cursor + heightMm
+}
+
+function drawLine(page: PDFPage, line: SheetLine, x: number, cursor: number, font: PDFFont, images: Map<string, PDFImage>): number {
+  if (line.kind === 'image') {
+    const image = images.get(line.cardId)
+    if (image) {
+      page.drawImage(image, { x: x + mm(4), y: PAGE_HEIGHT - mm(cursor + 18), width: mm(42), height: mm(16) })
+    }
+    return cursor + 22
+  }
+  const indent = line.tone === 'title' ? 0 : mm(4)
+  const color = line.tone === 'title' ? MUTED : LEAD
+  const y = PAGE_HEIGHT - mm(cursor)
+  page.drawText(line.text, { x: x + indent, y, size: 8, font, color })
+  if (line.tone === 'lead') {
+    const width = font.widthOfTextAtSize(line.text, 8)
+    page.drawLine({
+      start: { x: x + indent, y: y - 1.5 },
+      end: { x: x + indent + width, y: y - 1.5 },
+      thickness: 0.4,
+      color,
+    })
+  }
+  return cursor + 4.2
+}
+
+function drawClosing(page: PDFPage, sheet: SheetModel, left: number, right: number, cursor: number, bold: PDFFont) {
+  let y = cursor + 6
+  if (sheet.showVatBreakdown) {
+    drawRight(page, `${sheet.locale === 'en' ? 'Subtotal' : 'Subtotal'} ${sheetMoney(sheet.subtotal)}`, right, PAGE_HEIGHT - mm(y), bold, 9, INK)
+    y += 4.5
+    drawRight(page, `${sheet.locale === 'en' ? 'VAT 16%' : 'IVA 16%'} ${sheetMoney(sheet.vatAmount)}`, right, PAGE_HEIGHT - mm(y), bold, 9, INK)
+    y += 4.5
+  }
+  drawRight(
+    page,
+    `${totalCaption(sheet.currency, sheet.locale, !sheet.showVatBreakdown)} ${sheetMoney(sheet.total)}`,
+    right,
+    PAGE_HEIGHT - mm(y),
+    bold,
+    10,
+    INK,
+  )
+  y += 8
+  if (sheet.signedByName) {
+    const signed = sheet.locale === 'en' ? 'Digitally signed by' : 'Firmado digitalmente por'
+    const date = sheet.locale === 'en' ? 'Date' : 'Fecha'
+    for (const line of [`${signed}: ${sheet.signedByName}`, `Email: ${sheet.signedByEmail}`, `${date}: ${sheet.signedAtLabel}`]) {
+      const width = bold.widthOfTextAtSize(line, 9)
+      page.drawText(line, { x: (PAGE_WIDTH - width) / 2, y: PAGE_HEIGHT - mm(y), size: 9, font: bold, color: INK })
+      y += 4.2
+    }
+    y += 3
+  }
+  const notes = `${sheet.locale === 'en' ? 'Notes' : 'Notas'}:`
+  page.drawText(notes, { x: left, y: PAGE_HEIGHT - mm(y), size: 9, font: bold, color: INK })
+  y += 4
+  sheet.notes.split('\n').forEach((line) => {
+    wrapToWidth(line, bold, 7, right - left).forEach((part) => {
+      page.drawText(part, { x: left, y: PAGE_HEIGHT - mm(y), size: 7, font: bold, color: INK })
+      y += 3.2
+    })
+  })
+}
+
+function wrapToWidth(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length === 0) return ['']
+  const lines: string[] = []
+  let current = ''
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word
+    if (font.widthOfTextAtSize(next, size) > maxWidth && current) {
+      lines.push(current)
+      current = word
+    } else {
+      current = next
+    }
+  }
+  if (current) lines.push(current)
+  return lines
+}
+
+function drawFooter(page: PDFPage, sheet: SheetModel, pageNumber: number, total: number, footer: PDFImage, font: PDFFont) {
+  const width = mm(58)
+  const height = width * (footer.height / footer.width)
+  page.drawImage(footer, { x: PAGE_WIDTH - width, y: 0, width, height })
+  page.drawText(`${pageNumber}/${total}`, { x: mm(12), y: mm(8), size: 9, font, color: INK })
+  const lines = [...sheet.addressLines, `Tel: ${sheet.phone}`, sheet.email]
+  lines.forEach((line, index) => {
+    const size = 8
+    const textWidth = font.widthOfTextAtSize(line, size)
+    const blue = index >= lines.length - 2
+    page.drawText(line, {
+      x: (PAGE_WIDTH - textWidth) / 2,
+      y: mm(28 - index * 3.3),
+      size,
+      font,
+      color: blue ? BLUE : BROWN,
+    })
+  })
+}
+
+function columns(left: number, right: number) {
+  const width = right - left
+  return { unit: left + width * 0.56, qty: left + width * 0.74, total: left + width * 0.84 }
+}
+
+function center(page: PDFPage, text: string, from: number, to: number, y: number, font: PDFFont, size: number) {
+  const width = font.widthOfTextAtSize(text, size)
+  page.drawText(text, { x: from + (to - from - width) / 2, y, size, font, color: INK })
+}
+
+function drawRight(page: PDFPage, text: string, right: number, y: number, font: PDFFont, size: number, color: ReturnType<typeof rgb>) {
+  page.drawText(text, { x: right - font.widthOfTextAtSize(text, size), y, size, font, color })
+}
+
+function drawRightPair(page: PDFPage, label: string, value: string, right: number, y: number, font: PDFFont, bold: PDFFont) {
+  const valueWidth = font.widthOfTextAtSize(value, 8)
+  const labelWidth = label ? bold.widthOfTextAtSize(label, 8) : 0
+  if (label) page.drawText(label, { x: right - valueWidth - labelWidth, y, size: 8, font: bold, color: INK })
+  page.drawText(value, { x: right - valueWidth, y, size: 8, font, color: INK })
+}
+
+export function downloadPdf(bytes: Uint8Array, filename: string): void {
+  const blob = new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

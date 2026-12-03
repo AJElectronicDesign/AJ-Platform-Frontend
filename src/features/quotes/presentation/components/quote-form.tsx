@@ -1,12 +1,17 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { ClientDetail } from '@/features/clients/domain/client'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import type { ClientDetail, Currency } from '@/features/clients/domain/client'
 import { mapClientError } from '@/features/clients/domain/map-client-error'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
-import { previewQuoteTotals } from '@/features/quotes/domain/money'
+import { applySellRate, type AssemblyFormValues, type ExchangeRateSource } from '@/features/quotes/domain/assembly'
+import { previewQuoteTotals, trimTrailingZeros } from '@/features/quotes/domain/money'
 import { isQuoteType, type QuoteFormValues } from '@/features/quotes/domain/quote'
+import { AssemblyCalculator } from '@/features/quotes/presentation/components/assembly-calculator'
+import { AssemblySummary } from '@/features/quotes/presentation/components/assembly-summary'
 import { ClientPicker, type PickedClient } from '@/features/quotes/presentation/components/client-picker'
 import { QuoteItemsEditor } from '@/features/quotes/presentation/components/quote-items-editor'
 import { QuoteTotals } from '@/features/quotes/presentation/components/quote-totals'
+import { useAssemblyPreview } from '@/features/quotes/presentation/use-assembly-preview'
+import { useAssemblyResources } from '@/features/quotes/presentation/use-assembly-resources'
 import { quoteFieldId } from '@/features/quotes/presentation/messages'
 import { AreaField, SelectField, TextField } from '@/features/clients/presentation/components/form-field'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
@@ -35,7 +40,7 @@ export function QuoteForm({
   fieldErrors: Record<string, string>
   banner: string | null
   bannerAction?: ReactNode
-  onSubmit: (values: QuoteFormValues) => void
+  onSubmit: (values: QuoteFormValues, pcbFiles: ReadonlyMap<string, File>) => void
   onCancel: () => void
 }) {
   const { t } = useI18n()
@@ -118,11 +123,105 @@ export function QuoteForm({
   }, [client, values.clientId, values.requestedByContactId])
 
   const fieldsEnabled = mode === 'edit' || clientStatus === 'ready'
-  const preview = previewQuoteTotals(values.items, values.includeVat, values.vatPercent)
+  const assemblyMode = values.type === 'assemblies'
+  const preview = previewQuoteTotals(values.items, assemblyMode ? false : values.includeVat, values.vatPercent)
   const selectedContact = client?.contacts.find((contact) => contact.id === values.requestedByContactId) ?? null
+  const pcbFiles = useRef(new Map<string, File>())
+  const previousMxn = useRef<{
+    sell: string
+    buy: string
+    source: ExchangeRateSource
+    date: string
+  } | null>(null)
+  const replaceAssembly = useCallback((updater: (current: AssemblyFormValues) => AssemblyFormValues) => {
+    setValues((current) => ({ ...current, assembly: updater(current.assembly) }))
+  }, [])
+  const resources = useAssemblyResources({
+    mode,
+    enabled: assemblyMode,
+    clientId: values.clientId,
+    paymentTermsDays: client?.paymentTermsDays,
+    clientReady: clientStatus === 'ready',
+    currency: values.currency,
+    replaceAssembly,
+  })
+  const live = useAssemblyPreview({
+    enabled: assemblyMode && fieldsEnabled,
+    currency: values.currency,
+    clientLegalName: client?.legalName ?? summary?.legalName ?? '',
+    assembly: values.assembly,
+  })
 
   function patch(partial: Partial<QuoteFormValues>) {
     setValues((current) => ({ ...current, ...partial }))
+  }
+
+  function changeCurrency(next: Currency | '') {
+    setValues((current) => {
+      if (current.type !== 'assemblies') {
+        return { ...current, currency: next }
+      }
+
+      if (next === 'USD') {
+        if (current.currency !== 'USD') {
+          previousMxn.current = {
+            sell: current.assembly.usdSellRate,
+            buy: current.assembly.usdBuyRate,
+            source: current.assembly.exchangeRateSource,
+            date: current.assembly.exchangeRateDate,
+          }
+        }
+
+        return {
+          ...current,
+          currency: 'USD',
+          assembly: applySellRate(current.assembly, '1', 'manual', '', resources.buyFollowsSell.current),
+        }
+      }
+
+      if (next === 'MXN') {
+        const saved = previousMxn.current
+        const fetched = resources.rate
+
+        if (saved?.sell && saved.sell !== '1') {
+          const restored = applySellRate(
+            current.assembly,
+            saved.sell,
+            saved.source,
+            saved.date,
+            resources.buyFollowsSell.current,
+          )
+
+          return {
+            ...current,
+            currency: 'MXN',
+            assembly: resources.buyFollowsSell.current ? restored : { ...restored, usdBuyRate: saved.buy },
+          }
+        }
+
+        if (fetched) {
+          return {
+            ...current,
+            currency: 'MXN',
+            assembly: applySellRate(
+              current.assembly,
+              trimTrailingZeros(fetched.rate),
+              'frankfurter',
+              fetched.date,
+              resources.buyFollowsSell.current,
+            ),
+          }
+        }
+
+        return {
+          ...current,
+          currency: 'MXN',
+          assembly: applySellRate(current.assembly, '', 'manual', '', resources.buyFollowsSell.current),
+        }
+      }
+
+      return { ...current, currency: next }
+    })
   }
 
   function selectClient(next: PickedClient) {
@@ -157,7 +256,7 @@ export function QuoteForm({
       return
     }
 
-    onSubmit(values)
+    onSubmit(values, pcbFiles.current)
   }
 
   return (
@@ -183,10 +282,20 @@ export function QuoteForm({
         ) : null}
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className={cn('grid items-start gap-6', assemblyMode ? 'lg:grid-cols-[20rem_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
+        {assemblyMode ? (
+          <AssemblySummary
+            currency={values.currency}
+            preview={live.preview}
+            status={live.status}
+            error={live.error}
+            addVat={values.assembly.addVat}
+          />
+        ) : null}
         <div className="space-y-6">
           <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <h2 className={AppTextStyles.h3}>{copy.generalInfo}</h2>
+            <div className="assembly-fields mt-5">
               <SelectField
                 id={quoteFieldId('type')}
                 label={copy.type}
@@ -228,21 +337,23 @@ export function QuoteForm({
                   </option>
                 ))}
               </SelectField>
-              <SelectField
-                id={quoteFieldId('currency')}
-                label={copy.currency}
-                value={values.currency}
-                disabled={!fieldsEnabled}
-                error={fieldErrors.currency}
-                onChange={(event) => {
-                  const value = event.target.value
-                  patch({ currency: value === 'MXN' || value === 'USD' ? value : '' })
-                }}
-              >
-                <option value="">—</option>
-                <option value="MXN">MXN</option>
-                <option value="USD">USD</option>
-              </SelectField>
+              {assemblyMode ? null : (
+                <SelectField
+                  id={quoteFieldId('currency')}
+                  label={copy.currency}
+                  value={values.currency}
+                  disabled={!fieldsEnabled}
+                  error={fieldErrors.currency}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    changeCurrency(value === 'MXN' || value === 'USD' ? value : '')
+                  }}
+                >
+                  <option value="">—</option>
+                  <option value="MXN">MXN</option>
+                  <option value="USD">USD</option>
+                </SelectField>
+              )}
               {clientStatus === 'loading' ? (
                 <p className={cn(AppTextStyles.caption, 'sm:col-span-2')}>{copy.contactsLoading}</p>
               ) : null}
@@ -287,69 +398,105 @@ export function QuoteForm({
                 error={fieldErrors.attentionTo}
                 onChange={(event) => patch({ attentionTo: event.target.value })}
               />
-              <TextField
-                id={quoteFieldId('exchangeRate')}
-                label={copy.exchangeRate}
-                hint={copy.exchangeHint}
-                inputMode="decimal"
-                value={values.exchangeRate}
-                disabled={!fieldsEnabled}
-                error={fieldErrors.exchangeRate}
-                onChange={(event) => patch({ exchangeRate: event.target.value })}
-              />
-              <TextField
-                id={quoteFieldId('deliveryTime')}
-                label={copy.deliveryTime}
-                value={values.deliveryTime}
-                maxLength={200}
-                disabled={!fieldsEnabled}
-                error={fieldErrors.deliveryTime}
-                onChange={(event) => patch({ deliveryTime: event.target.value })}
-              />
-              <TextField
-                id={quoteFieldId('validUntil')}
-                label={copy.validUntil}
-                type="date"
-                value={values.validUntil}
-                disabled={!fieldsEnabled}
-                error={fieldErrors.validUntil}
-                onChange={(event) => patch({ validUntil: event.target.value })}
-              />
-              <div className="sm:col-span-2">
-                <AreaField
-                  id={quoteFieldId('notes')}
-                  label={copy.notes}
-                  value={values.notes}
-                  maxLength={2000}
+              {assemblyMode ? null : (
+                <TextField
+                  id={quoteFieldId('exchangeRate')}
+                  label={copy.exchangeRate}
+                  hint={copy.exchangeHint}
+                  inputMode="decimal"
+                  value={values.exchangeRate}
                   disabled={!fieldsEnabled}
-                  error={fieldErrors.notes}
-                  onChange={(event) => patch({ notes: event.target.value })}
+                  error={fieldErrors.exchangeRate}
+                  onChange={(event) => patch({ exchangeRate: event.target.value })}
                 />
-              </div>
-              <label className="flex items-center gap-3 sm:col-span-2">
-                <input
-                  id="quote-includeVat"
-                  type="checkbox"
-                  className="size-4 rounded border-border accent-brand-700"
-                  checked={values.includeVat}
-                  disabled={!fieldsEnabled}
-                  onChange={(event) => patch({ includeVat: event.target.checked })}
-                />
-                <span className={AppTextStyles.label}>{copy.includeVat}</span>
-              </label>
-              <TextField
-                id={quoteFieldId('vatRate')}
-                label={copy.vatRate}
-                hint={copy.vatHint}
-                inputMode="decimal"
-                value={values.vatPercent}
-                disabled={!fieldsEnabled}
-                error={fieldErrors.vatRate}
-                onChange={(event) => patch({ vatPercent: event.target.value })}
-              />
+              )}
+              {assemblyMode ? null : (
+                <>
+                  <TextField
+                    id={quoteFieldId('deliveryTime')}
+                    label={copy.deliveryTime}
+                    value={values.deliveryTime}
+                    maxLength={200}
+                    disabled={!fieldsEnabled}
+                    error={fieldErrors.deliveryTime}
+                    onChange={(event) => patch({ deliveryTime: event.target.value })}
+                  />
+                  <TextField
+                    id={quoteFieldId('validUntil')}
+                    label={copy.validUntil}
+                    type="date"
+                    value={values.validUntil}
+                    disabled={!fieldsEnabled}
+                    error={fieldErrors.validUntil}
+                    onChange={(event) => patch({ validUntil: event.target.value })}
+                  />
+                  <div className="sm:col-span-2">
+                    <AreaField
+                      id={quoteFieldId('notes')}
+                      label={copy.notes}
+                      value={values.notes}
+                      maxLength={2000}
+                      disabled={!fieldsEnabled}
+                      error={fieldErrors.notes}
+                      onChange={(event) => patch({ notes: event.target.value })}
+                    />
+                  </div>
+                </>
+              )}
+              {assemblyMode ? null : (
+                <>
+                  <label className="flex items-center gap-3 sm:col-span-2">
+                    <input
+                      id="quote-includeVat"
+                      type="checkbox"
+                      className="size-4 rounded border-border accent-brand-700"
+                      checked={values.includeVat}
+                      disabled={!fieldsEnabled}
+                      onChange={(event) => patch({ includeVat: event.target.checked })}
+                    />
+                    <span className={AppTextStyles.label}>{copy.includeVat}</span>
+                  </label>
+                  <TextField
+                    id={quoteFieldId('vatRate')}
+                    label={copy.vatRate}
+                    hint={copy.vatHint}
+                    inputMode="decimal"
+                    value={values.vatPercent}
+                    disabled={!fieldsEnabled}
+                    error={fieldErrors.vatRate}
+                    onChange={(event) => patch({ vatPercent: event.target.value })}
+                  />
+                </>
+              )}
             </div>
           </section>
 
+          {assemblyMode ? (
+            <AssemblyCalculator
+              assembly={values.assembly}
+              currency={values.currency}
+              disabled={!fieldsEnabled}
+              fieldErrors={fieldErrors}
+              preview={live.preview}
+              rate={resources.rate}
+              rateStatus={resources.rateStatus}
+              profile={resources.profile}
+              profileFailed={resources.profileFailed}
+              buyFollowsSell={resources.buyFollowsSell.current}
+              onChange={(next) => replaceAssembly(() => next)}
+              onCurrency={changeCurrency}
+              onBuyEdited={() => {
+                resources.buyFollowsSell.current = false
+              }}
+              onFactorsEdited={resources.markFactorsTouched}
+              onTermsEdited={resources.markTermsTouched}
+              onPcbFile={(cardKey, file) => {
+                pcbFiles.current.set(cardKey, file)
+              }}
+            />
+          ) : null}
+
+          {assemblyMode ? null : (
           <QuoteItemsEditor
             items={values.items}
             currency={values.currency || 'MXN'}
@@ -358,18 +505,21 @@ export function QuoteForm({
             disabled={!fieldsEnabled}
             onChange={(items) => patch({ items })}
           />
+          )}
         </div>
 
-        <QuoteTotals
-          title={copy.preview}
-          hint={copy.previewHint}
-          currency={values.currency || 'MXN'}
-          subtotal={preview.subtotal}
-          vatAmount={preview.vatAmount}
-          total={preview.total}
-          includeVat={values.includeVat}
-          vatPercent={values.vatPercent}
-        />
+        {assemblyMode ? null : (
+          <QuoteTotals
+            title={copy.preview}
+            hint={copy.previewHint}
+            currency={values.currency || 'MXN'}
+            subtotal={preview.subtotal}
+            vatAmount={preview.vatAmount}
+            total={preview.total}
+            includeVat={values.includeVat}
+            vatPercent={values.vatPercent}
+          />
+        )}
       </div>
 
       <div className="flex flex-wrap justify-end gap-3">
@@ -377,7 +527,7 @@ export function QuoteForm({
           {copy.cancel}
         </Button>
         <Button type="submit" disabled={!fieldsEnabled || submitting}>
-          {submitting ? copy.saving : copy.save}
+          {submitting ? copy.saving : assemblyMode ? t.quotes.assembly.generate : copy.save}
         </Button>
       </div>
     </form>

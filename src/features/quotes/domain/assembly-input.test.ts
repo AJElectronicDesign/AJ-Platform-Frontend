@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { ajComponentsFor, defaultPricingProfile, emptyAssemblyForm, paymentTermsFromDays } from '@/features/quotes/domain/assembly'
+import { readAssemblyInput } from '@/features/quotes/domain/assembly-input'
+import { emptyQuoteForm } from '@/features/quotes/domain/quote'
+import { parseCreateQuote } from '@/features/quotes/domain/validation'
+
+describe('paymentTermsFromDays', () => {
+  it('maps 30, 60, 90 and 120 and never treats 120 as cash', () => {
+    expect(paymentTermsFromDays(30)).toBe('net_30')
+    expect(paymentTermsFromDays(60)).toBe('net_60')
+    expect(paymentTermsFromDays(90)).toBe('net_90')
+    expect(paymentTermsFromDays(120)).toBe('net_120')
+    expect(paymentTermsFromDays(0)).toBeNull()
+    expect(paymentTermsFromDays(null)).toBeNull()
+  })
+
+  it('copies the AJ components factor for the term, including 120 days', () => {
+    const profile = defaultPricingProfile('client')
+    expect(ajComponentsFor('net_30', profile)).toBe('1.1')
+    expect(ajComponentsFor('net_60', profile)).toBe('1.15')
+    expect(ajComponentsFor('net_90', profile)).toBe('1.2')
+    expect(ajComponentsFor('net_120', profile)).toBe('1.25')
+  })
+})
+
+describe('readAssemblyInput', () => {
+  it('sends cards, per-section ISR and DHL, and Digikey US taxes', () => {
+    const form = emptyAssemblyForm()
+    form.quantity = '10'
+    form.usdSellRate = '20'
+    form.paymentTerms = 'net_30'
+    form.addVat = true
+    form.ajComponents = '1.10'
+    form.ajDigikey = '1.10'
+    const card = form.cards[0]
+    if (!card) throw new Error('missing card')
+    card.name = 'Tarjeta 1'
+    card.components.mouserUsd = '100'
+    card.components.digikey = [{ key: 'dk', digikeyUsd: '100', taxesEuaUsd: '39' }]
+    card.pcb.purchaseUsd = '20.96'
+    card.pcb.shippingUsd = '37.47'
+    card.assemblyService.costUsd = '274.88'
+    form.dhlComponentsUsd = '35'
+
+    const issues = readAssemblyInput(form, 'MXN', [])
+    expect(issues?.addVat).toBe(true)
+    expect(issues?.paymentTerms).toBe('net_30')
+    expect(issues?.cards).toHaveLength(1)
+    expect(issues?.cards[0]?.components.digikey).toEqual([{ digikeyUsd: '100.00', taxesEuaUsd: '39.00' }])
+    expect(issues?.dhlComponentsUsd).toBe('35.00')
+    expect(issues?.isrComponents).toBe('1.3200')
+  })
+})
+
+describe('parseCreateQuote assembly', () => {
+  it('does not send free lines as the source of the document', () => {
+    const values = emptyQuoteForm('3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11')
+    values.type = 'assemblies'
+    values.currency = 'MXN'
+    values.assembly.quantity = '10'
+    values.assembly.usdSellRate = '20'
+    values.assembly.paymentTerms = 'net_60'
+    values.assembly.cards[0]!.name = 'Tarjeta 1'
+    values.assembly.cards[0]!.components.mouserUsd = '100'
+    values.items = [{ key: 'free', description: 'Extra', quantity: '1', unitPrice: '5' }]
+
+    const parsed = parseCreateQuote(values)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.payload.assembly?.cards).toHaveLength(1)
+    expect(parsed.payload.exchangeRate).toBe('20.000000')
+  })
+})

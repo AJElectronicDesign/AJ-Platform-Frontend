@@ -32,6 +32,10 @@ export function appQuoteEditPath(id: string): string {
   return `/app/cotizaciones/${encodeURIComponent(id)}/editar`
 }
 
+export function appQuotePreviewPath(id: string): string {
+  return `/app/cotizaciones/${encodeURIComponent(id)}/vista-previa`
+}
+
 export function appQuotesForClient(clientId: string): string {
   return `/app/cotizaciones?clientId=${encodeURIComponent(clientId)}`
 }

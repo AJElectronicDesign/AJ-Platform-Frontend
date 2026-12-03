@@ -1,0 +1,234 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '@/features/auth/presentation/use-auth'
+import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
+import type { QuoteDetail } from '@/features/quotes/domain/quote'
+import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
+import { buildQuotePdf, downloadPdf } from '@/features/quotes/presentation/pdf/quote-pdf'
+import { QuoteSheet } from '@/features/quotes/presentation/pdf/quote-sheet'
+import { notesForLocale } from '@/features/quotes/presentation/pdf/sheet-model'
+import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
+import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
+import { appQuotePath } from '@/shared/constants/paths'
+import { useI18n } from '@/shared/i18n'
+import { AppTextStyles } from '@/shared/theme'
+import { Button } from '@/shared/ui/button'
+
+export function QuotePreviewPage() {
+  const { t, locale } = useI18n()
+  const copy = t.quotes.assembly
+  const params = useParams()
+  const quoteId = params.quoteId ?? ''
+  const repository = useQuoteRepository()
+  const clients = useClientRepository()
+  const { user } = useAuth()
+  const [quote, setQuote] = useState<QuoteDetail | null>(null)
+  const [preview, setPreview] = useState<QuotePreview | null>(null)
+  const [pdfLocale, setPdfLocale] = useState<PreviewLocale | null>(null)
+  const [pcbUrls, setPcbUrls] = useState<Record<string, string>>({})
+  const [clientLogoUrl, setClientLogoUrl] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const language: PreviewLocale = locale === 'en' ? 'en' : 'es'
+    void Promise.all([
+      repository.get(quoteId, { signal: controller.signal }),
+      repository.getPreview(quoteId, language, { signal: controller.signal }),
+    ])
+      .then(async ([nextQuote, nextPreview]) => {
+        if (controller.signal.aborted) return
+        setQuote(nextQuote)
+        setPreview({
+          ...nextPreview,
+          notes: notesForLocale(nextPreview.notes, nextPreview.locale === 'en' ? 'en' : 'es'),
+        })
+        const urls: Record<string, string> = {}
+        await Promise.all(
+          (nextQuote.assembly?.cards ?? [])
+            .filter((card) => card.pcb.hasImage)
+            .map(async (card) => {
+              try {
+                const blob = await repository.getPcbImage(nextQuote.id, card.id)
+                urls[card.id] = URL.createObjectURL(blob)
+              } catch {
+                // The PCB image is optional. The sheet still renders without it.
+              }
+            }),
+        )
+        if (!controller.signal.aborted) setPcbUrls(urls)
+        if (clients) {
+          try {
+            const detail = await clients.get(nextQuote.clientId)
+            if (detail.hasLogo && !controller.signal.aborted) {
+              const blob = await clients.getLogo(nextQuote.clientId)
+              setClientLogoUrl(URL.createObjectURL(blob))
+            }
+          } catch {
+            setClientLogoUrl(null)
+          }
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMessage(t.quotes.errors.unknown)
+      })
+    return () => controller.abort()
+  }, [clients, locale, quoteId, repository, t.quotes.errors.unknown])
+
+  function bodyFrom(current: QuotePreview, language: PreviewLocale): SavePreviewBody {
+    return {
+      locale: language,
+      issuedOn: current.issuedOn,
+      city: current.city ?? '',
+      projectName: current.projectName ?? quote?.projectName ?? '',
+      companyName: current.companyName ?? '',
+      attentionTo: current.attentionTo ?? '',
+      requestedByName: current.requestedByName,
+      requestedByEmail: current.requestedByEmail,
+      paymentTerms: current.paymentTerms,
+      notes: notesForLocale(current.notes, language),
+      addVat: current.addVat,
+      rows: current.rows.map((row) => ({
+        kind: row.kind,
+        cardId: row.cardId,
+        description: row.description,
+        quantity: row.quantity,
+        unitPrice: row.unitPrice,
+      })),
+      signedByName: user?.name ?? current.signedByName,
+      signedByEmail: user?.email ?? current.signedByEmail,
+      signedAt: new Date().toISOString(),
+    }
+  }
+
+  async function save() {
+    if (!preview) return
+    setBusy(true)
+    try {
+      const saved = await repository.savePreview(quoteId, bodyFrom(preview, preview.locale))
+      setPreview(saved)
+      setMessage(t.quotes.notice.saved)
+    } catch {
+      setMessage(t.quotes.errors.unknown)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function download(language: PreviewLocale) {
+    if (!quote || !preview) return
+    setBusy(true)
+    setPdfLocale(null)
+    try {
+      const loaded = preview.locale === language ? preview : await repository.getPreview(quoteId, language)
+      const document: QuotePreview = {
+        ...loaded,
+        locale: language,
+        projectName: loaded.projectName ?? quote.projectName,
+        notes: notesForLocale(loaded.notes, language),
+        signedByName: loaded.signedByName ?? user?.name ?? null,
+        signedByEmail: loaded.signedByEmail ?? user?.email ?? null,
+        signedAt: loaded.signedAt ?? new Date().toISOString(),
+      }
+      const pcbImages: Record<string, Uint8Array> = {}
+      await Promise.all(
+        (quote.assembly?.cards ?? [])
+          .filter((card) => card.pcb.hasImage)
+          .map(async (card) => {
+            try {
+              const blob = await repository.getPcbImage(quote.id, card.id)
+              pcbImages[card.id] = new Uint8Array(await blob.arrayBuffer())
+            } catch {
+              // Optional image.
+            }
+          }),
+      )
+      let clientLogo: Uint8Array | null = null
+      if (clients) {
+        try {
+          const detail = await clients.get(quote.clientId)
+          if (detail.hasLogo) {
+            clientLogo = new Uint8Array(await (await clients.getLogo(quote.clientId)).arrayBuffer())
+          }
+        } catch {
+          clientLogo = null
+        }
+      }
+      const bytes = await buildQuotePdf({
+        preview: document,
+        folio: quote.folio,
+        currency: quote.currency,
+        cards: quote.assembly?.cards ?? [],
+        shippingCompany: quote.client.tradeName || document.companyName || '',
+        clientLogo,
+        pcbImages,
+      })
+      downloadPdf(bytes, `${quote.folio}-${language}.pdf`)
+    } catch {
+      setMessage(t.quotes.errors.unknown)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const shown = preview
+    ? {
+        ...preview,
+        projectName: preview.projectName ?? quote?.projectName ?? null,
+        signedByName: preview.signedByName ?? user?.name ?? null,
+        signedByEmail: preview.signedByEmail ?? user?.email ?? null,
+        signedAt: preview.signedAt ?? new Date().toISOString(),
+      }
+    : null
+
+  return (
+    <QuotesPage>
+      <div className="mx-auto max-w-[220mm]">
+        <Link to={quote ? appQuotePath(quote.id) : '/app/cotizaciones'} className={AppTextStyles.link}>
+          {t.quotes.detail.backToList}
+        </Link>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <h1 className={AppTextStyles.h2}>{copy.previewTitle}</h1>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" disabled={!preview || busy} onClick={() => void save()}>
+              {t.quotes.form.save}
+            </Button>
+            <Button type="button" disabled={!preview || busy} onClick={() => setPdfLocale(locale === 'en' ? 'en' : 'es')}>
+              PDF
+            </Button>
+          </div>
+        </div>
+        {message ? <p className="mt-4 text-sm text-ink-muted">{message}</p> : null}
+        {shown && quote ? (
+          <div className="mt-6 overflow-x-auto">
+            <QuoteSheet
+              preview={shown}
+              folio={quote.folio}
+              currency={quote.currency}
+              cards={quote.assembly?.cards ?? []}
+              shippingCompany={quote.client.tradeName || shown.companyName || ''}
+              clientLogoUrl={clientLogoUrl}
+              pcbUrls={pcbUrls}
+              onChange={setPreview}
+            />
+          </div>
+        ) : (
+          <p className="mt-8">{t.quotes.detail.loading}</p>
+        )}
+      </div>
+      {pdfLocale ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="pdf-language-title">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-ink shadow-sm">
+            <h2 id="pdf-language-title" className={AppTextStyles.h3}>{t.common.language}</h2>
+            <div className="mt-4 flex gap-2">
+              <Button type="button" onClick={() => void download('es')}>Español</Button>
+              <Button type="button" variant="secondary" onClick={() => void download('en')}>English</Button>
+              <Button type="button" variant="ghost" onClick={() => setPdfLocale(null)}>{t.quotes.form.cancel}</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </QuotesPage>
+  )
+}

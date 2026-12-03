@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
+import type { QuoteRepository } from '@/features/quotes/domain/quote-repository'
 import {
   emptyQuoteForm,
   quoteToForm,
@@ -19,7 +20,24 @@ import {
 } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
-import { appQuotePath, paths } from '@/shared/constants/paths'
+import { appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
+
+async function uploadPcbFiles(
+  repository: QuoteRepository,
+  quote: { id: string; assembly: { cards: { id: string }[] } | null },
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+): Promise<void> {
+  const saved = quote.assembly?.cards ?? []
+  await Promise.all(
+    input.assembly.cards.map(async (card, index) => {
+      const file = files.get(card.key)
+      const cardId = saved[index]?.id
+      if (!file || !cardId) return
+      await repository.uploadPcbImage(quote.id, cardId, file)
+    }),
+  )
+}
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
@@ -102,7 +120,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     focusFirstQuoteField(errors)
   }
 
-  async function handleSubmit(input: QuoteFormValues) {
+  async function handleSubmit(input: QuoteFormValues, pcbFiles: ReadonlyMap<string, File>) {
     setFieldErrors({})
     setBanner(null)
     setVersionConflict(false)
@@ -119,7 +137,10 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
       try {
         const created = await repository.create(parsed.payload)
-        navigate(appQuotePath(created.id), { state: { notice: 'saved' } })
+        await uploadPcbFiles(repository, created, input, pcbFiles)
+        navigate(created.type === 'assemblies' ? appQuotePreviewPath(created.id) : appQuotePath(created.id), {
+          state: { notice: 'saved' },
+        })
       } catch (error) {
         const mapped = mapQuoteError(error)
         fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)
@@ -145,7 +166,10 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
     try {
       const updated = await repository.update(quote.id, parsed.payload)
-      navigate(appQuotePath(updated.id), { state: { notice: 'saved' } })
+      await uploadPcbFiles(repository, updated, input, pcbFiles)
+      navigate(updated.type === 'assemblies' ? appQuotePreviewPath(updated.id) : appQuotePath(updated.id), {
+        state: { notice: 'saved' },
+      })
     } catch (error) {
       const mapped = mapQuoteError(error)
       fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)
@@ -212,8 +236,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
               </Button>
             ) : undefined
           }
-          onSubmit={(input) => {
-            void handleSubmit(input)
+          onSubmit={(input, pcbFiles) => {
+            void handleSubmit(input, pcbFiles)
           }}
           onCancel={() => navigate(backTo)}
         />
@@ -223,7 +247,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <QuotesPage>
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-7xl">
         <Link to={paths.appQuotations} className={cn(AppTextStyles.link, 'inline-flex')}>
           {copy.back}
         </Link>
