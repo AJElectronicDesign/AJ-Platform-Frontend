@@ -44,6 +44,8 @@ export interface CsfImportResult {
   fiscalPostalCode: string
   tradeName: string | null
   email: string | null
+  phone: string | null
+  phoneCountryCode: string | null
   status: string
   address: {
     street: string | null
@@ -53,6 +55,8 @@ export interface CsfImportResult {
     city: string | null
     municipality: string | null
     state: string | null
+    country: string | null
+    postalCode: string | null
   }
   regimes: { code: string | null; description: string; active: boolean }[]
   warnings: { code: string; message: string }[]

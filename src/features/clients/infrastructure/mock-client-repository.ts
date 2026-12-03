@@ -628,9 +628,11 @@ export class MockClientRepository implements ClientRepository {
     return {
       rfc: 'IEN120315KX4',
       legalName: 'INDUSTRIAS ELECTRONICAS DEL NORTE',
-      fiscalPostalCode: '64000',
+      fiscalPostalCode: '43200',
       tradeName: 'INDUSTRIAS DEL NORTE',
       email: 'compras@ejemplo.com',
+      phone: '3333333333',
+      phoneCountryCode: '+52',
       status: 'ACTIVO',
       address: {
         street: 'AVENIDA EJEMPLO PONIENTE',
@@ -640,6 +642,8 @@ export class MockClientRepository implements ClientRepository {
         city: 'MONTERREY',
         municipality: 'MONTERREY',
         state: 'NUEVO LEON',
+        country: 'MX',
+        postalCode: '43200',
       },
       regimes: [{ code: '601', description: 'General de Ley Personas Morales', active: true }],
       warnings: [],

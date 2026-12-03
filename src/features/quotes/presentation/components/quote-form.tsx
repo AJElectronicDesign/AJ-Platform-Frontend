@@ -294,7 +294,8 @@ export function QuoteForm({
         ) : null}
         <div className="space-y-6">
           <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <h2 className={AppTextStyles.h3}>{copy.generalInfo}</h2>
+            <div className="assembly-fields mt-5">
               <SelectField
                 id={quoteFieldId('type')}
                 label={copy.type}
@@ -409,35 +410,39 @@ export function QuoteForm({
                   onChange={(event) => patch({ exchangeRate: event.target.value })}
                 />
               )}
-              <TextField
-                id={quoteFieldId('deliveryTime')}
-                label={copy.deliveryTime}
-                value={values.deliveryTime}
-                maxLength={200}
-                disabled={!fieldsEnabled}
-                error={fieldErrors.deliveryTime}
-                onChange={(event) => patch({ deliveryTime: event.target.value })}
-              />
-              <TextField
-                id={quoteFieldId('validUntil')}
-                label={copy.validUntil}
-                type="date"
-                value={values.validUntil}
-                disabled={!fieldsEnabled}
-                error={fieldErrors.validUntil}
-                onChange={(event) => patch({ validUntil: event.target.value })}
-              />
-              <div className="sm:col-span-2">
-                <AreaField
-                  id={quoteFieldId('notes')}
-                  label={copy.notes}
-                  value={values.notes}
-                  maxLength={2000}
-                  disabled={!fieldsEnabled}
-                  error={fieldErrors.notes}
-                  onChange={(event) => patch({ notes: event.target.value })}
-                />
-              </div>
+              {assemblyMode ? null : (
+                <>
+                  <TextField
+                    id={quoteFieldId('deliveryTime')}
+                    label={copy.deliveryTime}
+                    value={values.deliveryTime}
+                    maxLength={200}
+                    disabled={!fieldsEnabled}
+                    error={fieldErrors.deliveryTime}
+                    onChange={(event) => patch({ deliveryTime: event.target.value })}
+                  />
+                  <TextField
+                    id={quoteFieldId('validUntil')}
+                    label={copy.validUntil}
+                    type="date"
+                    value={values.validUntil}
+                    disabled={!fieldsEnabled}
+                    error={fieldErrors.validUntil}
+                    onChange={(event) => patch({ validUntil: event.target.value })}
+                  />
+                  <div className="sm:col-span-2">
+                    <AreaField
+                      id={quoteFieldId('notes')}
+                      label={copy.notes}
+                      value={values.notes}
+                      maxLength={2000}
+                      disabled={!fieldsEnabled}
+                      error={fieldErrors.notes}
+                      onChange={(event) => patch({ notes: event.target.value })}
+                    />
+                  </div>
+                </>
+              )}
               {assemblyMode ? null : (
                 <>
                   <label className="flex items-center gap-3 sm:col-span-2">

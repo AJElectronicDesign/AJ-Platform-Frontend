@@ -6,6 +6,7 @@ import {
   type SatCatalog,
   type SatCatalogEntry,
 } from '@/features/clients/domain/client'
+import { csfToFormPatch } from '@/features/clients/domain/csf-import'
 import { normalizeRfc, parseRfc, type SatPersonType } from '@/features/clients/domain/rfc'
 import {
   CLIENT_FIELD_ORDER,
@@ -91,21 +92,7 @@ export function ClientForm({
     setImportNote(copy.csfReading)
     try {
       const result = await repository.importCsf(file)
-      const regime = result.regimes.find((item) => item.active && item.code)?.code ?? ''
-      const incoming: Partial<ClientFormInput> = {
-        rfc: result.rfc,
-        legalName: result.legalName,
-        fiscalPostalCode: result.fiscalPostalCode,
-        tradeName: result.tradeName ?? '',
-        email: result.email ?? '',
-        taxRegime: regime,
-        street: result.address.street ?? '',
-        exteriorNumber: result.address.exteriorNumber ?? '',
-        interiorNumber: result.address.interiorNumber ?? '',
-        colonia: result.address.colonia ?? '',
-        city: result.address.city ?? '',
-        state: result.address.state ?? '',
-      }
+      const incoming = csfToFormPatch(result)
       const extra = result.existingClient ? ` ${copy.csfExisting} ${result.existingClient.legalName}` : ''
       const warning = result.warnings.map((item) => item.code).join(', ')
       setImportNote(`${copy.csfDone}${extra}${warning ? ` ${warning}` : ''}`)
@@ -505,7 +492,23 @@ export function ClientForm({
   )
 }
 
-type CsfKey = 'rfc' | 'legalName' | 'fiscalPostalCode' | 'tradeName' | 'email' | 'taxRegime' | 'street' | 'exteriorNumber' | 'interiorNumber' | 'colonia' | 'city' | 'state'
+type CsfKey =
+  | 'rfc'
+  | 'legalName'
+  | 'fiscalPostalCode'
+  | 'postalCode'
+  | 'tradeName'
+  | 'email'
+  | 'phone'
+  | 'phoneCountryCode'
+  | 'taxRegime'
+  | 'street'
+  | 'exteriorNumber'
+  | 'interiorNumber'
+  | 'colonia'
+  | 'city'
+  | 'state'
+  | 'country'
 
 interface CsfChange {
   key: CsfKey
@@ -522,14 +525,17 @@ function dropEmpty(incoming: Partial<ClientFormInput>): Partial<ClientFormInput>
 function csfChanges(
   current: ClientFormInput,
   incoming: Partial<ClientFormInput>,
-  copy: { rfc: string; legalName: string; fiscalPostalCode: string; tradeName: string; email: string; taxRegime: string; street: string; exteriorNumber: string; interiorNumber: string; colonia: string; city: string; state: string },
+  copy: Record<CsfKey, string>,
 ): CsfChange[] {
   const labels: Record<CsfKey, string> = {
     rfc: copy.rfc,
     legalName: copy.legalName,
     fiscalPostalCode: copy.fiscalPostalCode,
+    postalCode: copy.postalCode,
     tradeName: copy.tradeName,
     email: copy.email,
+    phone: copy.phone,
+    phoneCountryCode: copy.phoneCountryCode,
     taxRegime: copy.taxRegime,
     street: copy.street,
     exteriorNumber: copy.exteriorNumber,
@@ -537,6 +543,7 @@ function csfChanges(
     colonia: copy.colonia,
     city: copy.city,
     state: copy.state,
+    country: copy.country,
   }
   return (Object.keys(labels) as CsfKey[]).flatMap((key) => {
     const next = incoming[key]?.trim() ?? ''

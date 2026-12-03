@@ -18,7 +18,7 @@ import {
   type PaymentTerms,
   type UsdMxnRate,
 } from '@/features/quotes/domain/assembly'
-import { canonicalizeDecimal, normalizeDecimalInput } from '@/features/quotes/domain/money'
+import { canonicalizeDecimal, multiplyHalfAway, normalizeDecimalInput } from '@/features/quotes/domain/money'
 import { SelectField, TextField } from '@/features/clients/presentation/components/form-field'
 import { formatDecimal, formatQuoteDate } from '@/features/quotes/presentation/format'
 import { quoteFieldId } from '@/features/quotes/presentation/messages'
@@ -105,7 +105,7 @@ export function AssemblyCalculator({
           <h2 className={AppTextStyles.h3}>{copy.quoteData}</h2>
           <p className={cn(AppTextStyles.caption, 'mt-2')}>{copy.quoteDataHint}</p>
           {profileFailed ? <p className={cn(AppTextStyles.caption, 'mt-2')}>{copy.profileDefaults}</p> : null}
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="assembly-fields mt-5">
             <TextField id={quoteFieldId('assembly.issuedOn')} label={copy.issuedOn} type="date" value={assembly.issuedOn} disabled={disabled} error={fieldErrors['assembly.issuedOn']} onChange={(event) => patch({ issuedOn: event.target.value })} />
             <TextField id={quoteFieldId('assembly.quantity')} label={copy.quantity} inputMode="numeric" value={assembly.quantity} disabled={disabled} error={fieldErrors['assembly.quantity']} onChange={(event) => patch({ quantity: event.target.value })} />
             <SelectField id={quoteFieldId('currency')} label={t.quotes.form.currency} hint={copy.currencyHint} value={currency} disabled={disabled} error={fieldErrors.currency} onChange={(event) => onCurrency(event.target.value === 'MXN' || event.target.value === 'USD' ? event.target.value : '')}>
@@ -113,6 +113,8 @@ export function AssemblyCalculator({
               <option value="MXN">MXN</option>
               <option value="USD">USD</option>
             </SelectField>
+          </div>
+          <div className="assembly-fields mt-4 sm:grid-cols-3">
             <TextField id={quoteFieldId('assembly.usdSellRate')} label={copy.sellRate} hint={sellHint(copy, rateStatus, assembly, rate, locale, usdLocked)} inputMode="decimal" value={assembly.usdSellRate} readOnly={usdLocked} disabled={disabled} error={fieldErrors['assembly.usdSellRate']} onChange={(event) => editSell(event.target.value)} />
             <TextField id={quoteFieldId('assembly.usdBuyRate')} label={copy.buyRate} hint={copy.buyRateHint} inputMode="decimal" value={assembly.usdBuyRate} disabled={disabled} error={fieldErrors['assembly.usdBuyRate']} onChange={(event) => { onBuyEdited(); patch({ usdBuyRate: event.target.value }) }} />
             <SelectField id={quoteFieldId('assembly.paymentTerms')} label={copy.paymentTerms} hint={copy.paymentTermsHint} value={assembly.paymentTerms} disabled={disabled} error={fieldErrors['assembly.paymentTerms']} onChange={(event) => { if (isPaymentTerms(event.target.value)) editTerms(event.target.value) }}>
@@ -130,9 +132,8 @@ export function AssemblyCalculator({
               <span className={cn(AppTextStyles.caption, 'mt-1 block')}>{copy.addVatHint}</span>
             </span>
           </label>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="assembly-fields mt-4">
             <TextField id="assembly-iva-factor" label={copy.ivaFactor} value={iva} readOnly hint={copy.ivaLocked} inputClassName={calcClass} />
-            <TextField id={quoteFieldId('assembly.ajComponents')} label={copy.ajComponents} inputMode="decimal" value={assembly.ajComponents} disabled={disabled} error={fieldErrors['assembly.ajComponents']} onChange={(event) => { onFactorsEdited(); patch({ ajComponents: event.target.value }) }} />
           </div>
         </section>
 
@@ -142,7 +143,7 @@ export function AssemblyCalculator({
       <aside className="rounded-3xl border border-border bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <h2 className={AppTextStyles.h3}>{copy.cardsTitle}</h2>
-          <Button type="button" size="sm" disabled={disabled || assembly.cards.length >= 20} onClick={() => { const next = [...assembly.cards, emptyCard(`${copy.cardsTitle} ${assembly.cards.length + 1}`)]; patch({ cards: next }); setActive(next.length - 1) }}>
+          <Button type="button" size="sm" className="assembly-card-button" disabled={disabled || assembly.cards.length >= 20} onClick={() => { const next = [...assembly.cards, emptyCard(`${copy.cardsTitle} ${assembly.cards.length + 1}`)]; patch({ cards: next }); setActive(next.length - 1) }}>
             {copy.addCard}
           </Button>
         </div>
@@ -152,8 +153,8 @@ export function AssemblyCalculator({
             <li key={item.key} className={cn('rounded-2xl border p-3', itemIndex === index ? 'border-brand-500 bg-brand-50' : 'border-border')}>
               <p className="font-medium text-ink">{item.name || `${copy.cardsTitle} ${itemIndex + 1}`}</p>
               <div className="mt-2 flex gap-2">
-                <Button type="button" size="sm" variant="secondary" onClick={() => setActive(itemIndex)}>{copy.editCard}</Button>
-                <Button type="button" size="sm" variant="ghost" disabled={disabled || assembly.cards.length === 1} onClick={() => { patch({ cards: assembly.cards.filter((entry) => entry.key !== item.key) }); setActive(0) }}>{copy.removeCard}</Button>
+                <Button type="button" size="sm" variant="secondary" className="assembly-card-button" onClick={() => setActive(itemIndex)}>{copy.editCard}</Button>
+                <Button type="button" size="sm" variant="ghost" className="assembly-card-button" disabled={disabled || assembly.cards.length === 1} onClick={() => { patch({ cards: assembly.cards.filter((entry) => entry.key !== item.key) }); setActive(0) }}>{copy.removeCard}</Button>
               </div>
             </li>
           ))}
@@ -196,26 +197,30 @@ function CardEditor({
   }
   return (
     <section className="space-y-6 rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
-      <TextField id={quoteFieldId(`${base}.name`)} label={copy.serviceName} value={card.name} disabled={disabled} error={fieldErrors[`${base}.name`]} onChange={(event) => onChange({ name: event.target.value })} />
+      <TextField id={quoteFieldId(`${base}.name`)} label={copy.cardName} value={card.name} disabled={disabled} error={fieldErrors[`${base}.name`]} onChange={(event) => onChange({ name: event.target.value })} />
       <div>
         <h3 className={AppTextStyles.h3}>{copy.componentsTitle}</h3>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="assembly-fields mt-4">
           <TextField id={quoteFieldId(`${base}.components.excelName`)} label={copy.excelName} value={card.components.excelName} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, excelName: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.components.mpnCount`)} label={copy.mpnCount} inputMode="numeric" value={card.components.mpnCount} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, mpnCount: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.components.unavailableCount`)} label={copy.unavailableCount} inputMode="numeric" value={card.components.unavailableCount} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, unavailableCount: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.components.leadTime`)} label={copy.leadTime} value={card.components.leadTime} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, leadTime: event.target.value } })} />
-          <TextField id={quoteFieldId(`${base}.components.mouserUsd`)} label={copy.mouserCost} inputMode="decimal" value={card.components.mouserUsd} disabled={disabled} error={fieldErrors[`${base}.components.mouserUsd`]} onChange={(event) => onChange({ components: { ...card.components, mouserUsd: event.target.value } })} />
-          <TextField id={`mouser-aj-${card.key}`} label={copy.mouserAj} value={shown(calculated?.components.mouserAjUsd)} readOnly inputClassName={calcClass} />
           <TextField id={quoteFieldId('assembly.isrComponents')} label={copy.isrComponents} hint={copy.isrComponentsHint} inputMode="decimal" value={assembly.isrComponents} disabled={disabled} onChange={(event) => factor({ isrComponents: event.target.value })} />
+          <TextField id={quoteFieldId(`${base}.components.mouserUsd`)} label={copy.mouserCost} inputMode="decimal" value={card.components.mouserUsd} disabled={disabled} error={fieldErrors[`${base}.components.mouserUsd`]} onChange={(event) => onChange({ components: { ...card.components, mouserUsd: event.target.value } })} />
           <TextField id={quoteFieldId('assembly.dhlComponentsUsd')} label={copy.dhlComponents} inputMode="decimal" value={assembly.dhlComponentsUsd} disabled={disabled} onChange={(event) => factor({ dhlComponentsUsd: event.target.value })} />
-          <TextField id={quoteFieldId('assembly.ajDigikey')} label={copy.ajDigikey} inputMode="decimal" value={assembly.ajDigikey} disabled={disabled} onChange={(event) => factor({ ajDigikey: event.target.value })} />
+          <TextField id={`mouser-iva-${card.key}`} label={copy.mouserIva} value={mouserIvaShown(card.components.mouserUsd, assembly.addVat, calculated?.components.mouserIvaUsd)} readOnly inputClassName={calcClass} />
+          <TextField id={quoteFieldId('assembly.ajComponents')} label={copy.ajComponents} inputMode="decimal" value={assembly.ajComponents} disabled={disabled} error={fieldErrors['assembly.ajComponents']} onChange={(event) => factor({ ajComponents: event.target.value })} />
+          <TextField id={`mouser-aj-${card.key}`} label={copy.mouserAj} value={shown(calculated?.components.mouserAjUsd)} readOnly inputClassName={calcClass} />
         </div>
         <div className="mt-4 flex items-center justify-between">
           <h4 className={AppTextStyles.bodyMd}>{copy.digikeyTitle}</h4>
           <Button type="button" size="sm" variant="secondary" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: [...card.components.digikey, newDigikeyRow()] } })}>{copy.addDigikey}</Button>
         </div>
+        <div className="assembly-fields mt-4">
+          <TextField id={quoteFieldId('assembly.ajDigikey')} label={copy.ajDigikey} inputMode="decimal" value={assembly.ajDigikey} disabled={disabled} onChange={(event) => factor({ ajDigikey: event.target.value })} />
+        </div>
         {card.components.digikey.map((row, rowIndex) => (
-          <div key={row.key} className="mt-3 grid items-end gap-3 sm:grid-cols-4">
+          <div key={row.key} className="assembly-fields assembly-fields-4 mt-3">
             <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.digikeyUsd`)} label={copy.digikeyCost} inputMode="decimal" value={row.digikeyUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, digikeyUsd: event.target.value } : item) } })} />
             <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.taxesEuaUsd`)} label={copy.taxesEua} inputMode="decimal" value={row.taxesEuaUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, taxesEuaUsd: event.target.value } : item) } })} />
             <TextField id={`dk-aj-${row.key}`} label={copy.digikeyAj} value={shown(calculated?.components.digikey[rowIndex]?.ajUsd)} readOnly inputClassName={calcClass} />
@@ -225,7 +230,7 @@ function CardEditor({
       </div>
       <div>
         <h3 className={AppTextStyles.h3}>{copy.pcbTitle}</h3>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="assembly-fields mt-4">
           <TextField id={quoteFieldId(`${base}.pcb.name`)} label={copy.pcbName} value={card.pcb.name} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, name: event.target.value } })} />
           <SelectField id={quoteFieldId(`${base}.pcb.layers`)} label={copy.layers} value={card.pcb.layers} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, layers: event.target.value } })}>
             <option value="">{copy.layerEmpty}</option>
@@ -237,7 +242,7 @@ function CardEditor({
             {PCB_COLOR_VALUES.map((value) => <option key={value} value={value}>{value}</option>)}
           </SelectField>
           <TextField id={quoteFieldId(`${base}.pcb.leadTime`)} label={copy.leadTime} value={card.pcb.leadTime} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, leadTime: event.target.value } })} />
-          <div className="block space-y-2 text-sm">
+          <div className="assembly-field block space-y-2 text-sm">
             <span className={AppTextStyles.label}>{copy.imageName}</span>
             <FilePicker
               accept="image/png,image/jpeg"
@@ -260,8 +265,7 @@ function CardEditor({
       </div>
       <div>
         <h3 className={AppTextStyles.h3}>{copy.assemblyTitle}</h3>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <TextField id={quoteFieldId(`${base}.assemblyService.name`)} label={copy.serviceName} value={card.assemblyService.name} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, name: event.target.value } })} />
+        <div className="assembly-fields mt-4">
           <SelectField id={quoteFieldId(`${base}.assemblyService.layers`)} label={copy.layers} value={card.assemblyService.layers} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, layers: event.target.value } })}>
             <option value="">{copy.layerEmpty}</option>
             {ASSEMBLY_LAYER_VALUES.map((value) => <option key={value} value={value}>{value}</option>)}
@@ -283,6 +287,12 @@ function CardEditor({
 
 function shown(value: string | undefined): string {
   return value ? formatDecimal(value) : '—'
+}
+
+function mouserIvaShown(cost: string, addVat: boolean, serverValue: string | undefined): string {
+  if (serverValue) return formatDecimal(serverValue)
+  const computed = multiplyHalfAway(cost, addVat ? '1.16' : '1')
+  return computed ? formatDecimal(computed) : '—'
 }
 
 function sameRate(raw: string, fetched: string): boolean {

@@ -503,6 +503,7 @@ export interface AssemblyCatalog {
   editCard: string
   removeCard: string
   cardsTitle: string
+  cardName: string
   cardsEmpty: string
   issuedOn: string
   isrComponents: string
@@ -684,6 +685,7 @@ export interface QuotesCatalog {
     contactsLoading: string
     contactsUnavailable: string
     type: string
+    generalInfo: string
     projectName: string
     requestedBy: string
     requestedByManual: string
