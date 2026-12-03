@@ -121,7 +121,6 @@ export const quotes: QuotesCatalog = {
     size: 'Tamaño',
     color: 'Color',
     imageName: 'Imagen (PNG)',
-    imageHint: 'Solo se guarda el nombre del archivo.',
     chooseFile: 'Elegir archivo',
     purchaseCost: 'Compra de PCB (USD)',
     shippingCost: 'Envío de PCB (USD)',

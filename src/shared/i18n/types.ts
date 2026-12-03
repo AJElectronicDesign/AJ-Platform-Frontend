@@ -551,7 +551,6 @@ export interface AssemblyCatalog {
   size: string
   color: string
   imageName: string
-  imageHint: string
   chooseFile: string
   purchaseCost: string
   shippingCost: string

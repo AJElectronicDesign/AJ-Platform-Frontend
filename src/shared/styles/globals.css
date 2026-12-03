@@ -265,8 +265,7 @@
 }
 
 .dark input[readonly],
-.dark textarea[readonly],
-.dark .bg-brand-50 {
+.dark textarea[readonly] {
   background-color: #ffffff !important;
   color: #1c1917 !important;
   border-color: #44403c !important;

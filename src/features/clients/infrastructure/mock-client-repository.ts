@@ -133,7 +133,7 @@ function seed(): void {
     },
     '3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11',
     {
-      hasLogo: true,
+      hasLogo: false,
       contacts: [
         acmeContact,
         {

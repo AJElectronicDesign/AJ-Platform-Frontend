@@ -50,6 +50,10 @@ describe('AssemblyCalculator', () => {
     expect(screen.getByDisplayValue('1.16')).toHaveProperty('readOnly', true)
     expect(screen.queryByText(es.assembly.calcLines)).toBeNull()
     expect(screen.queryByText(es.assembly.manualItems)).toBeNull()
+    expect(screen.queryByText('Solo se guarda el nombre del archivo.')).toBeNull()
+    expect(screen.getByLabelText(es.assembly.pcbAjUsd).className).toContain('bg-brand-50')
+    expect(screen.getByLabelText(es.assembly.mouserAj).className).toContain('bg-brand-50')
+    expect(screen.getByLabelText(es.assembly.assemblyAjUsd).className).toContain('bg-brand-50')
   })
 
   it('adds a second card', () => {

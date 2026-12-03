@@ -161,6 +161,52 @@ describe('quote sheet', () => {
     expect(notesForLocale(defaultSheetNotes('es'), 'en')).toBe(defaultSheetNotes('en'))
   })
 
+  it('does not reserve logo space when the client has no logo', () => {
+    const source = preview()
+    source.rows = Array.from({ length: 23 }, (_, index) => ({
+      position: index + 1,
+      kind: 'custom' as const,
+      cardId: null,
+      description: `Linea ${index + 1}`,
+      quantity: '1.0000',
+      unitPrice: '1.0000',
+      lineTotal: '1.00',
+    }))
+    const sheet = buildSheet({
+      preview: source,
+      folio: 'Robert_004',
+      currency: 'MXN',
+      cards: [],
+      shippingCompany: 'Bosch',
+    })
+    expect(sheet.hasClientLogo).toBe(false)
+    expect(sheet.pages[0]?.rows).toHaveLength(23)
+  })
+
+  it('reserves space for the data block only when a client logo exists', () => {
+    const source = preview()
+    source.rows = Array.from({ length: 23 }, (_, index) => ({
+      position: index + 1,
+      kind: 'custom' as const,
+      cardId: null,
+      description: `Linea ${index + 1}`,
+      quantity: '1.0000',
+      unitPrice: '1.0000',
+      lineTotal: '1.00',
+    }))
+    const sheet = buildSheet({
+      preview: source,
+      folio: 'Robert_004',
+      currency: 'MXN',
+      cards: [],
+      shippingCompany: 'Bosch',
+      hasClientLogo: true,
+    })
+    expect(sheet.hasClientLogo).toBe(true)
+    expect(sheet.pages[0]?.rows).toHaveLength(22)
+    expect(sheet.pages[1]?.rows.map((row) => row.sourceIndex)).toContain(22)
+  })
+
   it('keeps a saved multiline description', () => {
     const source = preview()
     source.rows[0].description = 'Components "Editada"\n10 MPN PUESTOS EN MEXICO'
