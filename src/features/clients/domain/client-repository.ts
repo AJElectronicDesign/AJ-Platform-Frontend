@@ -1,3 +1,4 @@
+import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
 import type {
   ClientDetail,
   ClientList,
@@ -33,4 +34,5 @@ export interface ClientRepository {
   ): Promise<ClientContact>
   deleteContact(clientId: string, contactId: string): Promise<void>
   getSatCatalog(options?: ClientRequestOptions): Promise<SatCatalog>
+  getPricingProfile(id: string, options?: ClientRequestOptions): Promise<PricingProfile>
 }

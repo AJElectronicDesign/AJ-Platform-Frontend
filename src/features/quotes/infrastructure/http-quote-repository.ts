@@ -1,3 +1,4 @@
+import type { AssemblyCalculation, CalculateAssemblyBody, UsdMxnRate } from '@/features/quotes/domain/assembly'
 import type {
   CreateQuotePayload,
   ListQuotesQuery,
@@ -8,7 +9,12 @@ import type {
   QuoteTransitionPayload,
 } from '@/features/quotes/domain/quote'
 import type { QuoteRepository, QuoteRequestOptions } from '@/features/quotes/domain/quote-repository'
-import { parseQuoteEnvelope, parseQuoteList } from '@/features/quotes/infrastructure/parse-quote'
+import {
+  parseAssemblyCalculation,
+  parseQuoteEnvelope,
+  parseQuoteList,
+  parseUsdMxnRate,
+} from '@/features/quotes/infrastructure/parse-quote'
 import { httpRequest } from '@/shared/infrastructure/http/http-client'
 
 function quotePath(id: string, suffix = ''): string {
@@ -82,5 +88,17 @@ export class HttpQuoteRepository implements QuoteRepository {
     return httpRequest<unknown>(quotePath(id, '/revert-to-draft'), { method: 'POST', body }).then(
       parseQuoteEnvelope,
     )
+  }
+
+  calculateAssembly(body: CalculateAssemblyBody, options?: QuoteRequestOptions): Promise<AssemblyCalculation> {
+    return httpRequest<unknown>('/quotes/assembly/calculate', {
+      method: 'POST',
+      body,
+      signal: options?.signal,
+    }).then(parseAssemblyCalculation)
+  }
+
+  usdMxn(options?: QuoteRequestOptions): Promise<UsdMxnRate> {
+    return httpRequest<unknown>('/exchange-rates/usd-mxn', { signal: options?.signal }).then(parseUsdMxnRate)
   }
 }

@@ -1,3 +1,4 @@
+import type { AssemblyCalculation, CalculateAssemblyBody, UsdMxnRate } from '@/features/quotes/domain/assembly'
 import type {
   CreateQuotePayload,
   ListQuotesQuery,
@@ -23,4 +24,6 @@ export interface QuoteRepository {
   accept(id: string, body: AcceptQuotePayload): Promise<QuoteDetail>
   reject(id: string, body: QuoteTransitionPayload): Promise<QuoteDetail>
   revertToDraft(id: string, body: QuoteTransitionPayload): Promise<QuoteDetail>
+  calculateAssembly(body: CalculateAssemblyBody, options?: QuoteRequestOptions): Promise<AssemblyCalculation>
+  usdMxn(options?: QuoteRequestOptions): Promise<UsdMxnRate>
 }

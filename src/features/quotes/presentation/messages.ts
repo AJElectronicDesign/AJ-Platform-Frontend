@@ -54,11 +54,7 @@ export function mappedToFieldErrors(
   const errors: Record<string, string> = {}
 
   for (const [path, code] of Object.entries(mapped.fieldDetailCodes)) {
-    const translated = detailCodeMessage(copy, code)
-
-    if (translated) {
-      errors[path] = translated
-    }
+    errors[path] = detailCodeMessage(copy, code) ?? copy.detailCodes.UNKNOWN_DETAIL
   }
 
   for (const [path, code] of Object.entries(mapped.fieldCodes)) {
@@ -73,9 +69,9 @@ export function mappedToFieldErrors(
     }
   }
 
-  for (const [path, message] of Object.entries(mapped.fieldMessages)) {
+  for (const path of Object.keys(mapped.fieldMessages)) {
     if (!errors[path]) {
-      errors[path] = message
+      errors[path] = copy.detailCodes.UNKNOWN_DETAIL
     }
   }
 
@@ -120,12 +116,14 @@ export function quoteBannerMessage(copy: QuotesCatalog, mapped: MappedQuoteError
       return copy.errors.certificatePrefixTaken
     case 'order_folio_exists':
       return copy.errors.orderFolioExists
+    case 'exchange_unavailable':
+      return copy.errors.exchangeUnavailable
     case 'validation':
-      return mapped.bannerMessage || copy.errors.validation
+      return copy.errors.validation
     case null:
-      return mapped.bannerMessage
+      return null
     default:
-      return mapped.bannerMessage || copy.errors.unknown
+      return copy.errors.unknown
   }
 }
 

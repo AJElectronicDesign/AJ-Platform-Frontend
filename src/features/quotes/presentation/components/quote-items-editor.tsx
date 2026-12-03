@@ -22,6 +22,8 @@ export function QuoteItemsEditor({
   lineTotals,
   errors,
   disabled,
+  title,
+  intro,
   onChange,
 }: {
   items: QuoteLineForm[]
@@ -29,6 +31,8 @@ export function QuoteItemsEditor({
   lineTotals: readonly (string | null)[]
   errors: Record<string, string>
   disabled?: boolean
+  title?: string
+  intro?: string
   onChange: (items: QuoteLineForm[]) => void
 }) {
   const { t } = useI18n()
@@ -57,7 +61,10 @@ export function QuoteItemsEditor({
   return (
     <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className={AppTextStyles.h3}>{copy.items}</h2>
+        <div>
+          <h2 className={AppTextStyles.h3}>{title ?? copy.items}</h2>
+          {intro ? <p className={cn(AppTextStyles.caption, 'mt-1')}>{intro}</p> : null}
+        </div>
         <Button
           type="button"
           size="sm"
@@ -83,8 +90,8 @@ export function QuoteItemsEditor({
               <tr>
                 <th scope="col" className="px-2 py-2 font-medium">{copy.description}</th>
                 <th scope="col" className="w-32 px-2 py-2 font-medium">{copy.quantity}</th>
-                <th scope="col" className="w-36 px-2 py-2 font-medium">{copy.unitPrice}</th>
-                <th scope="col" className="w-36 px-2 py-2 font-medium">{copy.lineTotal}</th>
+                <th scope="col" className="w-36 px-2 py-2 font-medium">{`${copy.unitPrice} (${currency})`}</th>
+                <th scope="col" className="w-36 px-2 py-2 font-medium">{`${copy.lineTotal} (${currency})`}</th>
                 <th scope="col" className="w-40 px-2 py-2 font-medium">
                   <span className="sr-only">{copy.items}</span>
                 </th>

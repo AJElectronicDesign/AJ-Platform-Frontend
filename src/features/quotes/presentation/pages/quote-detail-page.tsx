@@ -7,6 +7,7 @@ import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
 import { quoteActionState } from '@/features/quotes/domain/status-actions'
 import { AcceptQuoteDialog } from '@/features/quotes/presentation/components/accept-quote-dialog'
+import { AssemblyDetail } from '@/features/quotes/presentation/components/assembly-detail'
 import { QuoteStatusBadge } from '@/features/quotes/presentation/components/quote-status-badge'
 import { QuoteTotals } from '@/features/quotes/presentation/components/quote-totals'
 import {
@@ -400,6 +401,8 @@ export function QuoteDetailPage() {
                 ) : null}
               </section>
 
+              {quote.assembly ? <AssemblyDetail assembly={quote.assembly} currency={quote.currency} /> : null}
+
               <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
                 <h2 className={AppTextStyles.h3}>{copy.items}</h2>
                 {sortedItems.length === 0 ? (
@@ -412,14 +415,21 @@ export function QuoteDetailPage() {
                         <tr>
                           <th scope="col" className="px-2 py-2 font-medium">{copy.description}</th>
                           <th scope="col" className="px-2 py-2 font-medium">{copy.quantity}</th>
-                          <th scope="col" className="px-2 py-2 font-medium">{copy.unitPrice}</th>
-                          <th scope="col" className="px-2 py-2 font-medium">{copy.lineTotal}</th>
+                          <th scope="col" className="px-2 py-2 font-medium">{`${copy.unitPrice} (${quote.currency})`}</th>
+                          <th scope="col" className="px-2 py-2 font-medium">{`${copy.lineTotal} (${quote.currency})`}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {sortedItems.map((item) => (
                           <tr key={item.id} className="border-b border-border last:border-0">
-                            <th scope="row" className="px-2 py-3 font-medium text-ink">{item.description}</th>
+                            <th scope="row" className="px-2 py-3 font-medium whitespace-pre-line text-ink">
+                              {item.source === 'calc' ? (
+                                <span className="mb-1 block text-xs font-semibold tracking-wide text-brand-800 uppercase">
+                                  {t.quotes.assembly.sourceCalc}
+                                </span>
+                              ) : null}
+                              {item.description}
+                            </th>
                             <td className="px-2 py-3 text-ink-muted">{formatDecimal(item.quantity)}</td>
                             <td className="px-2 py-3 text-ink-muted">{formatDecimal(item.unitPrice)}</td>
                             <td className="px-2 py-3 font-medium text-ink">{formatMoney(item.lineTotal, quote.currency)}</td>
@@ -484,15 +494,20 @@ export function QuoteDetailPage() {
               </section>
             </div>
 
-            <QuoteTotals
-              title={copy.total}
-              currency={quote.currency}
-              subtotal={quote.subtotal}
-              vatAmount={quote.vatAmount}
-              total={quote.total}
-              includeVat={quote.includeVat}
-              vatPercent={vatRateToPercent(quote.vatRate)}
-            />
+            <div className="space-y-3">
+              <QuoteTotals
+                title={copy.total}
+                currency={quote.currency}
+                subtotal={quote.subtotal}
+                vatAmount={quote.vatAmount}
+                total={quote.total}
+                includeVat={quote.includeVat}
+                vatPercent={vatRateToPercent(quote.vatRate)}
+              />
+              {quote.assembly?.showVatLegend ? (
+                <p className={cn(AppTextStyles.bodySm, 'px-1')}>{t.quotes.assembly.vatLegend}</p>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}

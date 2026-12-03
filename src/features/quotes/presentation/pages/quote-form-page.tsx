@@ -223,7 +223,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <QuotesPage>
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-7xl">
         <Link to={paths.appQuotations} className={cn(AppTextStyles.link, 'inline-flex')}>
           {copy.back}
         </Link>

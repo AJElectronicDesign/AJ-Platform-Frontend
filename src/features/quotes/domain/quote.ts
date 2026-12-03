@@ -1,4 +1,15 @@
 import type { Currency } from '@/features/clients/domain/client'
+import {
+  assemblyFromResource,
+  emptyAssemblyForm,
+  mexicoCityDate,
+  mexicoCityToday,
+  type AssemblyFormValues,
+  type AssemblyInput,
+  type AssemblyResource,
+  type CalcSection,
+  type ItemSource,
+} from '@/features/quotes/domain/assembly'
 import { trimTrailingZeros, vatRateToPercent } from '@/features/quotes/domain/money'
 
 export const QUOTE_TYPES = ['assemblies', 'projects', 'services_material'] as const
@@ -33,6 +44,8 @@ export interface QuoteItem {
   quantity: string
   unitPrice: string
   lineTotal: string
+  source: ItemSource
+  calcSection: CalcSection | null
 }
 
 export interface Quote {
@@ -79,6 +92,8 @@ export interface Quote {
 export interface QuoteDetail extends Quote {
   notes: string | null
   items: QuoteItem[]
+  /** Null when the quote was not priced with the assembly calculator. */
+  assembly: AssemblyResource | null
 }
 
 export interface QuoteList {
@@ -119,6 +134,8 @@ export interface CreateQuotePayload {
   includeVat: boolean
   vatRate: string
   items: QuoteItemInput[]
+  /** Sent only for type `assemblies`. The server prices these lines and prepends them. */
+  assembly?: AssemblyInput
 }
 
 export interface PatchQuotePayload {
@@ -136,6 +153,8 @@ export interface PatchQuotePayload {
   includeVat: boolean
   vatRate: string
   items: QuoteItemInput[]
+  /** Object replaces the calculator. Null removes it. Omit only when the field is left untouched. */
+  assembly?: AssemblyInput | null
   version: string
 }
 
@@ -171,6 +190,7 @@ export interface QuoteFormValues {
   includeVat: boolean
   vatPercent: string
   items: QuoteLineForm[]
+  assembly: AssemblyFormValues
 }
 
 export function emptyQuoteForm(clientId = ''): QuoteFormValues {
@@ -190,6 +210,7 @@ export function emptyQuoteForm(clientId = ''): QuoteFormValues {
     includeVat: true,
     vatPercent: DEFAULT_VAT_PERCENT,
     items: [],
+    assembly: emptyAssemblyForm(),
   }
 }
 
@@ -210,6 +231,7 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
     includeVat: quote.includeVat,
     vatPercent: vatRateToPercent(quote.vatRate),
     items: quote.items
+      .filter((item) => item.source !== 'calc')
       .slice()
       .sort((left, right) => left.position - right.position)
       .map((item) => ({
@@ -218,6 +240,9 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
         quantity: trimTrailingZeros(item.quantity),
         unitPrice: trimTrailingZeros(item.unitPrice),
       })),
+    assembly: quote.assembly
+      ? assemblyFromResource(quote.assembly, mexicoCityDate(quote.createdAt) || mexicoCityToday())
+      : emptyAssemblyForm(),
   }
 }
 

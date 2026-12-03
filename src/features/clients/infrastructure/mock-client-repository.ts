@@ -17,6 +17,8 @@ import type {
   ClientRepository,
   ClientRequestOptions,
 } from '@/features/clients/domain/client-repository'
+import { defaultPricingProfile } from '@/features/clients/domain/pricing-profile'
+import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
 import { isGenericRfc } from '@/features/clients/domain/rfc'
 import { CFDI_USES, TAX_REGIMES } from '@/features/clients/infrastructure/sat-catalog-data'
 import { ApiError } from '@/shared/infrastructure/http/api-error'
@@ -615,5 +617,9 @@ export class MockClientRepository implements ClientRepository {
       taxRegimes: TAX_REGIMES.map((entry) => ({ ...entry })),
       cfdiUses: CFDI_USES.map((entry) => ({ ...entry })),
     }
+  }
+
+  async getPricingProfile(id: string): Promise<PricingProfile> {
+    return defaultPricingProfile(id)
   }
 }
