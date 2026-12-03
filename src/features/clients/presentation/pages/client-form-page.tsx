@@ -201,6 +201,7 @@ export function ClientFormPage({ mode }: { mode: 'create' | 'edit' }) {
           <div className="mt-8">
             <ClientForm
               key={`${mode}-${client?.id ?? 'new'}-${client?.version ?? '0'}-${formKey}`}
+              mode={mode}
               initial={initial}
               catalog={catalog}
               submitting={submitting}

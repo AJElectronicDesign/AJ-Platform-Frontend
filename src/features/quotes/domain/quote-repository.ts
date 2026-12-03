@@ -30,4 +30,5 @@ export interface QuoteRepository {
   getPreview(id: string, locale: PreviewLocale, options?: QuoteRequestOptions): Promise<QuotePreview>
   savePreview(id: string, body: SavePreviewBody): Promise<QuotePreview>
   uploadPcbImage(quoteId: string, cardId: string, file: File): Promise<void>
+  getPcbImage(quoteId: string, cardId: string, options?: QuoteRequestOptions): Promise<Blob>
 }

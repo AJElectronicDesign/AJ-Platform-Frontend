@@ -18,6 +18,7 @@ import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { cn } from '@/shared/utils/cn'
 import { Button } from '@/shared/ui/button'
+import { FilePicker } from '@/shared/ui/file-picker'
 
 function optionsFor(
   entries: readonly SatCatalogEntry[],
@@ -38,6 +39,7 @@ export function ClientForm({
   bannerAction,
   onSubmit,
   onCancel,
+  mode = 'create',
 }: {
   initial: ClientFormInput
   catalog: SatCatalog
@@ -47,15 +49,16 @@ export function ClientForm({
   bannerAction?: ReactNode
   onSubmit: (input: ClientFormInput, logo: File | null) => void
   onCancel: () => void
+  mode?: 'create' | 'edit'
 }) {
   const { t } = useI18n()
   const copy = t.clients.form
   const repository = useClientRepository()
-  const fileRef = useRef<HTMLInputElement>(null)
   const [values, setValues] = useState(initial)
   const [logo, setLogo] = useState<File | null>(null)
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState<string | null>(null)
+  const [pending, setPending] = useState<CsfChange[] | null>(null)
   const mounted = useRef(false)
   const parsedRfc = parseRfc(values.rfc)
   const personType = parsedRfc.ok ? parsedRfc.personType : null
@@ -89,25 +92,30 @@ export function ClientForm({
     try {
       const result = await repository.importCsf(file)
       const regime = result.regimes.find((item) => item.active && item.code)?.code ?? ''
-      setValues((current) => ({
-        ...current,
-        rfc: result.rfc || current.rfc,
-        legalName: result.legalName || current.legalName,
-        fiscalPostalCode: result.fiscalPostalCode || current.fiscalPostalCode,
-        tradeName: result.tradeName ?? current.tradeName,
-        email: result.email ?? current.email,
-        taxRegime: regime || current.taxRegime,
-        street: result.address.street ?? current.street,
-        exteriorNumber: result.address.exteriorNumber ?? current.exteriorNumber,
-        interiorNumber: result.address.interiorNumber ?? current.interiorNumber,
-        colonia: result.address.colonia ?? current.colonia,
-        city: result.address.city ?? current.city,
-        state: result.address.state ?? current.state,
-        currency: current.currency || 'MXN',
-      }))
+      const incoming: Partial<ClientFormInput> = {
+        rfc: result.rfc,
+        legalName: result.legalName,
+        fiscalPostalCode: result.fiscalPostalCode,
+        tradeName: result.tradeName ?? '',
+        email: result.email ?? '',
+        taxRegime: regime,
+        street: result.address.street ?? '',
+        exteriorNumber: result.address.exteriorNumber ?? '',
+        interiorNumber: result.address.interiorNumber ?? '',
+        colonia: result.address.colonia ?? '',
+        city: result.address.city ?? '',
+        state: result.address.state ?? '',
+      }
       const extra = result.existingClient ? ` ${copy.csfExisting} ${result.existingClient.legalName}` : ''
       const warning = result.warnings.map((item) => item.code).join(', ')
       setImportNote(`${copy.csfDone}${extra}${warning ? ` ${warning}` : ''}`)
+      if (mode === 'edit') {
+        const changes = csfChanges(values, incoming, copy)
+        setPending(changes)
+        if (changes.length === 0) setImportNote(copy.csfNoChanges)
+      } else {
+        setValues((current) => ({ ...current, ...dropEmpty(incoming), currency: current.currency || 'MXN' }))
+      }
     } catch {
       setImportNote(t.clients.errors.unknown)
     } finally {
@@ -129,18 +137,11 @@ export function ClientForm({
             <h2 className={AppTextStyles.h3}>{copy.csfTitle}</h2>
             <p className={cn(AppTextStyles.caption, 'mt-1')}>{importNote ?? copy.csfBody}</p>
           </div>
-          <Button type="button" disabled={submitting || importing} onClick={() => fileRef.current?.click()}>
-            {importing ? copy.csfReading : copy.csfButton}
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
+          <FilePicker
             accept="application/pdf"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              if (file) void importCertificate(file)
-            }}
+            disabled={submitting || importing}
+            buttonLabel={importing ? copy.csfReading : copy.csfButton}
+            onFile={(file) => void importCertificate(file)}
           />
         </div>
       </section>
@@ -425,17 +426,72 @@ export function ClientForm({
           <span className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-dashed border-border text-xs text-ink-muted">
             {logo ? logo.name.slice(0, 8) : copy.logoEmpty}
           </span>
-          <label className="inline-flex h-10 cursor-pointer items-center rounded-full border border-border px-4 text-sm font-semibold">
-            {copy.logoChoose}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
-            />
-          </label>
+          <FilePicker
+            accept="image/png,image/jpeg,image/webp"
+            fileName={logo?.name}
+            disabled={submitting}
+            buttonLabel={copy.logoChoose}
+            onFile={setLogo}
+          />
         </div>
       </section>
+
+      {pending ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="csf-compare-title">
+          <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-3xl bg-white p-6 text-ink shadow-sm">
+            <h2 id="csf-compare-title" className={AppTextStyles.h3}>{copy.csfCompareTitle}</h2>
+            <p className={cn(AppTextStyles.caption, 'mt-2')}>{copy.csfCompareBody}</p>
+            {pending.length === 0 ? (
+              <p className="mt-4 text-sm">{copy.csfNoChanges}</p>
+            ) : (
+              <table className="mt-4 w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-ink-muted">
+                    <th className="py-2" />
+                    <th>{copy.csfField}</th>
+                    <th>{copy.csfCurrent}</th>
+                    <th>{copy.csfCertificate}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pending.map((change) => (
+                    <tr key={change.key} className="border-b border-border align-top">
+                      <td className="py-2">
+                        <input
+                          type="checkbox"
+                          checked={change.checked}
+                          onChange={(event) =>
+                            setPending((current) =>
+                              current?.map((item) => (item.key === change.key ? { ...item, checked: event.target.checked } : item)) ?? null,
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="py-2">{change.label}</td>
+                      <td className="py-2">{change.current || '—'}</td>
+                      <td className="py-2">{change.next}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setPending(null)}>{copy.cancel}</Button>
+              <Button
+                type="button"
+                disabled={!pending.some((item) => item.checked)}
+                onClick={() => {
+                  const selected = Object.fromEntries(pending.filter((item) => item.checked).map((item) => [item.key, item.next]))
+                  setValues((current) => ({ ...current, ...selected }))
+                  setPending(null)
+                }}
+              >
+                {copy.csfApply.replace('{count}', String(pending.filter((item) => item.checked).length))}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={submitting}>
@@ -447,6 +503,46 @@ export function ClientForm({
       </div>
     </form>
   )
+}
+
+type CsfKey = 'rfc' | 'legalName' | 'fiscalPostalCode' | 'tradeName' | 'email' | 'taxRegime' | 'street' | 'exteriorNumber' | 'interiorNumber' | 'colonia' | 'city' | 'state'
+
+interface CsfChange {
+  key: CsfKey
+  label: string
+  current: string
+  next: string
+  checked: boolean
+}
+
+function dropEmpty(incoming: Partial<ClientFormInput>): Partial<ClientFormInput> {
+  return Object.fromEntries(Object.entries(incoming).filter(([, value]) => value != null && value !== ''))
+}
+
+function csfChanges(
+  current: ClientFormInput,
+  incoming: Partial<ClientFormInput>,
+  copy: { rfc: string; legalName: string; fiscalPostalCode: string; tradeName: string; email: string; taxRegime: string; street: string; exteriorNumber: string; interiorNumber: string; colonia: string; city: string; state: string },
+): CsfChange[] {
+  const labels: Record<CsfKey, string> = {
+    rfc: copy.rfc,
+    legalName: copy.legalName,
+    fiscalPostalCode: copy.fiscalPostalCode,
+    tradeName: copy.tradeName,
+    email: copy.email,
+    taxRegime: copy.taxRegime,
+    street: copy.street,
+    exteriorNumber: copy.exteriorNumber,
+    interiorNumber: copy.interiorNumber,
+    colonia: copy.colonia,
+    city: copy.city,
+    state: copy.state,
+  }
+  return (Object.keys(labels) as CsfKey[]).flatMap((key) => {
+    const next = incoming[key]?.trim() ?? ''
+    if (!next || next === current[key].trim()) return []
+    return [{ key, label: labels[key], current: current[key], next, checked: true }]
+  })
 }
 
 function FormSection({ title, children }: { title: string; children: ReactNode }) {

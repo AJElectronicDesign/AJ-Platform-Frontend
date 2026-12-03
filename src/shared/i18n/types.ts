@@ -66,6 +66,8 @@ export interface CommonCatalog {
     light: string
     dark: string
   }
+  chooseFile: string
+  noFile: string
 }
 
 export interface NavigationCatalog {
@@ -322,6 +324,13 @@ export interface ClientsCatalog {
     csfReading: string
     csfDone: string
     csfExisting: string
+    csfCompareTitle: string
+    csfCompareBody: string
+    csfField: string
+    csfCurrent: string
+    csfCertificate: string
+    csfApply: string
+    csfNoChanges: string
     logoTitle: string
     logoHint: string
     logoChoose: string

@@ -124,4 +124,11 @@ export class HttpQuoteRepository implements QuoteRepository {
       body,
     })
   }
+
+  getPcbImage(quoteId: string, cardId: string, options?: QuoteRequestOptions): Promise<Blob> {
+    return httpRequest<Blob>(quotePath(quoteId, `/cards/${encodeURIComponent(cardId)}/pcb-image`), {
+      responseType: 'blob',
+      signal: options?.signal,
+    })
+  }
 }

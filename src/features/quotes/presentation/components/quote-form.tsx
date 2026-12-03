@@ -40,7 +40,7 @@ export function QuoteForm({
   fieldErrors: Record<string, string>
   banner: string | null
   bannerAction?: ReactNode
-  onSubmit: (values: QuoteFormValues) => void
+  onSubmit: (values: QuoteFormValues, pcbFiles: ReadonlyMap<string, File>) => void
   onCancel: () => void
 }) {
   const { t } = useI18n()
@@ -126,6 +126,7 @@ export function QuoteForm({
   const assemblyMode = values.type === 'assemblies'
   const preview = previewQuoteTotals(values.items, assemblyMode ? false : values.includeVat, values.vatPercent)
   const selectedContact = client?.contacts.find((contact) => contact.id === values.requestedByContactId) ?? null
+  const pcbFiles = useRef(new Map<string, File>())
   const previousMxn = useRef<{
     sell: string
     buy: string
@@ -255,7 +256,7 @@ export function QuoteForm({
       return
     }
 
-    onSubmit(values)
+    onSubmit(values, pcbFiles.current)
   }
 
   return (
@@ -484,6 +485,9 @@ export function QuoteForm({
               }}
               onFactorsEdited={resources.markFactorsTouched}
               onTermsEdited={resources.markTermsTouched}
+              onPcbFile={(cardKey, file) => {
+                pcbFiles.current.set(cardKey, file)
+              }}
             />
           ) : null}
 

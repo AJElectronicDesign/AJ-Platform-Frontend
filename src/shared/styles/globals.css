@@ -244,18 +244,32 @@
   border-color: #334155;
 }
 
-.dark input,
+.dark input:not([type='checkbox']):not([type='radio']),
 .dark select,
 .dark textarea {
-  background-color: #0f172a;
-  color: #f8fafc;
-  border-color: #334155;
+  background-color: #f5f1e8 !important;
+  color: #1c1917 !important;
+  border-color: #78716c !important;
+  caret-color: #1c1917;
+  color-scheme: light;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #78716c !important;
+}
+
+.dark option {
+  background-color: #f5f1e8;
+  color: #1c1917;
 }
 
 .dark input[readonly],
+.dark textarea[readonly],
 .dark .bg-brand-50 {
-  background-color: #134e4a;
-  color: #ccfbf1;
+  background-color: #ffffff !important;
+  color: #1c1917 !important;
+  border-color: #44403c !important;
 }
 
 .dark .bg-surface-muted {
@@ -264,6 +278,304 @@
 
 .dark .shadow-sm {
   --tw-shadow-color: rgb(0 0 0 / 0.35);
+}
+
+.quote-sheet-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.quote-sheet {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  padding: 8mm 12mm 36mm;
+  background: #fff !important;
+  color: #1c1917 !important;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+  font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden;
+}
+
+.quote-sheet .sheet-top {
+  position: relative;
+  height: 28mm;
+}
+
+.quote-sheet .sheet-logo {
+  position: absolute;
+  top: 1mm;
+  left: 0;
+  width: 18mm;
+  height: 18mm;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-header-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(100% - 22mm);
+  height: 26mm;
+  object-fit: fill;
+  object-position: right center;
+}
+
+.quote-sheet .sheet-date {
+  position: absolute;
+  top: 18mm;
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0;
+  margin: 0;
+  font-size: 9pt;
+  white-space: nowrap;
+}
+
+.quote-sheet .sheet-date-hit {
+  position: relative;
+}
+
+.quote-sheet .sheet-date-hit input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.quote-sheet .sheet-client-logo {
+  position: absolute;
+  top: 28mm;
+  right: 12mm;
+  width: 14mm;
+  height: 14mm;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-intro {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  align-items: start;
+  gap: 4mm;
+  margin-top: 6mm;
+}
+
+.quote-sheet .sheet-project,
+.quote-sheet .sheet-meta p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.quote-sheet .sheet-project {
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-meta {
+  text-align: right;
+  font-size: 9pt;
+}
+
+.quote-sheet .sheet-intro.has-logo .sheet-meta {
+  padding-right: 16mm;
+}
+
+.quote-sheet .sheet-title {
+  margin: 4mm 0 2mm;
+  text-align: center;
+  font-size: 13pt;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.quote-sheet .sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8pt;
+}
+
+.quote-sheet .sheet-table th,
+.quote-sheet .sheet-table td {
+  border: 0.25mm solid #6b7280;
+  vertical-align: middle;
+  padding: 1mm 1.5mm;
+}
+
+.quote-sheet .sheet-table th {
+  text-align: center;
+  font-weight: 700;
+  background: #f3f4f6;
+}
+
+.quote-sheet .sheet-table td:first-child {
+  vertical-align: top;
+}
+
+.quote-sheet .sheet-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.quote-sheet .sheet-strong {
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-line {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.quote-sheet .sheet-line-title {
+  color: #4b5563;
+}
+
+.quote-sheet .sheet-line-muted,
+.quote-sheet .sheet-line-lead {
+  color: #9ca3af;
+  padding-left: 4mm;
+}
+
+.quote-sheet .sheet-line-lead {
+  text-decoration: underline;
+}
+
+.quote-sheet .sheet-pcb {
+  display: block;
+  width: 42mm;
+  height: 16mm;
+  margin: 1mm 0 1mm 4mm;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-closing {
+  margin-top: 4mm;
+}
+
+.quote-sheet .sheet-total {
+  margin: 0;
+  text-align: right;
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-sign {
+  margin-top: 4mm;
+  text-align: center;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-sign p,
+.quote-sheet .sheet-notes-label {
+  margin: 0;
+}
+
+.quote-sheet .sheet-notes-label {
+  margin-top: 3mm;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-notes {
+  display: block;
+  width: 100%;
+  min-height: 18mm;
+  font-size: 7pt;
+  font-weight: 700;
+  line-height: 1.35;
+  resize: none;
+}
+
+.quote-sheet .sheet-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 34mm;
+}
+
+.quote-sheet .sheet-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 58mm;
+  height: auto;
+}
+
+.quote-sheet .sheet-page {
+  position: absolute;
+  bottom: 6mm;
+  left: 12mm;
+  margin: 0;
+  font-size: 9pt;
+}
+
+.quote-sheet .sheet-address {
+  position: absolute;
+  right: 0;
+  bottom: 8mm;
+  left: 0;
+  text-align: center;
+  font-size: 8pt;
+  color: #5c3317;
+}
+
+.quote-sheet .sheet-address p {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.quote-sheet .sheet-contact {
+  color: #1d4ed8;
+}
+
+.quote-sheet input,
+.quote-sheet textarea,
+.quote-sheet select,
+.dark .quote-sheet input,
+.dark .quote-sheet textarea,
+.dark .quote-sheet select {
+  background: transparent !important;
+  color: inherit !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+}
+
+.quote-sheet .sheet-meta input,
+.quote-sheet .sheet-meta select,
+.quote-sheet .sheet-project input {
+  display: inline;
+  width: auto;
+  max-width: 75mm;
+  text-align: right;
+  field-sizing: content;
+}
+
+.quote-sheet .sheet-project input {
+  font-weight: 700;
+  text-align: left;
+}
+
+.quote-sheet .sheet-date input:not([type='date']) {
+  width: auto;
+  min-width: 0;
+  text-align: left;
+}
+
+
+.quote-sheet input:focus,
+.quote-sheet textarea:focus,
+.quote-sheet select:focus {
+  outline: 1px solid #0f766e;
+  background: #f8fffe !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

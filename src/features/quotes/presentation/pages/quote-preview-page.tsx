@@ -1,25 +1,32 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/presentation/use-auth'
+import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
-import type { PreviewLocale, PreviewRow, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
+import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
 import { buildQuotePdf, downloadPdf } from '@/features/quotes/presentation/pdf/quote-pdf'
+import { QuoteSheet } from '@/features/quotes/presentation/pdf/quote-sheet'
+import { notesForLocale } from '@/features/quotes/presentation/pdf/sheet-model'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
 import { appQuotePath } from '@/shared/constants/paths'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
+
 export function QuotePreviewPage() {
   const { t, locale } = useI18n()
   const copy = t.quotes.assembly
   const params = useParams()
   const quoteId = params.quoteId ?? ''
   const repository = useQuoteRepository()
+  const clients = useClientRepository()
   const { user } = useAuth()
   const [quote, setQuote] = useState<QuoteDetail | null>(null)
   const [preview, setPreview] = useState<QuotePreview | null>(null)
   const [pdfLocale, setPdfLocale] = useState<PreviewLocale | null>(null)
+  const [pcbUrls, setPcbUrls] = useState<Record<string, string>>({})
+  const [clientLogoUrl, setClientLogoUrl] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -30,25 +37,44 @@ export function QuotePreviewPage() {
       repository.get(quoteId, { signal: controller.signal }),
       repository.getPreview(quoteId, language, { signal: controller.signal }),
     ])
-      .then(([nextQuote, nextPreview]) => {
-        if (!controller.signal.aborted) {
-          setQuote(nextQuote)
-          setPreview(nextPreview)
+      .then(async ([nextQuote, nextPreview]) => {
+        if (controller.signal.aborted) return
+        setQuote(nextQuote)
+        setPreview({
+          ...nextPreview,
+          notes: notesForLocale(nextPreview.notes, nextPreview.locale === 'en' ? 'en' : 'es'),
+        })
+        const urls: Record<string, string> = {}
+        await Promise.all(
+          (nextQuote.assembly?.cards ?? [])
+            .filter((card) => card.pcb.hasImage)
+            .map(async (card) => {
+              try {
+                const blob = await repository.getPcbImage(nextQuote.id, card.id)
+                urls[card.id] = URL.createObjectURL(blob)
+              } catch {
+                // The PCB image is optional. The sheet still renders without it.
+              }
+            }),
+        )
+        if (!controller.signal.aborted) setPcbUrls(urls)
+        if (clients) {
+          try {
+            const detail = await clients.get(nextQuote.clientId)
+            if (detail.hasLogo && !controller.signal.aborted) {
+              const blob = await clients.getLogo(nextQuote.clientId)
+              setClientLogoUrl(URL.createObjectURL(blob))
+            }
+          } catch {
+            setClientLogoUrl(null)
+          }
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) setMessage(t.quotes.errors.unknown)
       })
     return () => controller.abort()
-  }, [locale, quoteId, repository, t.quotes.errors.unknown])
-
-  function patchRow(index: number, partial: Partial<PreviewRow>) {
-    setPreview((current) =>
-      current
-        ? { ...current, rows: current.rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...partial } : row)) }
-        : current,
-    )
-  }
+  }, [clients, locale, quoteId, repository, t.quotes.errors.unknown])
 
   function bodyFrom(current: QuotePreview, language: PreviewLocale): SavePreviewBody {
     return {
@@ -61,7 +87,7 @@ export function QuotePreviewPage() {
       requestedByName: current.requestedByName,
       requestedByEmail: current.requestedByEmail,
       paymentTerms: current.paymentTerms,
-      notes: current.notes,
+      notes: notesForLocale(current.notes, language),
       addVat: current.addVat,
       rows: current.rows.map((row) => ({
         kind: row.kind,
@@ -91,18 +117,52 @@ export function QuotePreviewPage() {
   }
 
   async function download(language: PreviewLocale) {
-    if (!quote) return
+    if (!quote || !preview) return
     setBusy(true)
     setPdfLocale(null)
     try {
-      const loaded = preview && preview.locale === language ? preview : await repository.getPreview(quoteId, language)
-      const document = {
+      const loaded = preview.locale === language ? preview : await repository.getPreview(quoteId, language)
+      const document: QuotePreview = {
         ...loaded,
+        locale: language,
+        notes: notesForLocale(loaded.notes, language),
         signedByName: loaded.signedByName ?? user?.name ?? null,
         signedByEmail: loaded.signedByEmail ?? user?.email ?? null,
         signedAt: loaded.signedAt ?? new Date().toISOString(),
       }
-      const bytes = await buildQuotePdf({ preview: document, folio: quote.folio, currency: quote.currency })
+      const pcbImages: Record<string, Uint8Array> = {}
+      await Promise.all(
+        (quote.assembly?.cards ?? [])
+          .filter((card) => card.pcb.hasImage)
+          .map(async (card) => {
+            try {
+              const blob = await repository.getPcbImage(quote.id, card.id)
+              pcbImages[card.id] = new Uint8Array(await blob.arrayBuffer())
+            } catch {
+              // Optional image.
+            }
+          }),
+      )
+      let clientLogo: Uint8Array | null = null
+      if (clients) {
+        try {
+          const detail = await clients.get(quote.clientId)
+          if (detail.hasLogo) {
+            clientLogo = new Uint8Array(await (await clients.getLogo(quote.clientId)).arrayBuffer())
+          }
+        } catch {
+          clientLogo = null
+        }
+      }
+      const bytes = await buildQuotePdf({
+        preview: document,
+        folio: quote.folio,
+        currency: quote.currency,
+        cards: quote.assembly?.cards ?? [],
+        shippingCompany: quote.client.tradeName || document.companyName,
+        clientLogo,
+        pcbImages,
+      })
       downloadPdf(bytes, `${quote.folio}-${language}.pdf`)
     } catch {
       setMessage(t.quotes.errors.unknown)
@@ -111,9 +171,18 @@ export function QuotePreviewPage() {
     }
   }
 
+  const shown = preview
+    ? {
+        ...preview,
+        signedByName: preview.signedByName ?? user?.name ?? null,
+        signedByEmail: preview.signedByEmail ?? user?.email ?? null,
+        signedAt: preview.signedAt ?? new Date().toISOString(),
+      }
+    : null
+
   return (
     <QuotesPage>
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-[220mm]">
         <Link to={quote ? appQuotePath(quote.id) : '/app/cotizaciones'} className={AppTextStyles.link}>
           {t.quotes.detail.backToList}
         </Link>
@@ -129,42 +198,18 @@ export function QuotePreviewPage() {
           </div>
         </div>
         {message ? <p className="mt-4 text-sm text-ink-muted">{message}</p> : null}
-        {preview ? (
-          <div className="mt-6 space-y-4 rounded-3xl border border-border bg-white p-5 text-ink shadow-sm">
-            <p className="text-sm">{preview.issuedOn}, {preview.city}</p>
-            <p className="font-semibold">{preview.issuer.legalName}</p>
-            <p>{copy.serviceName}: {preview.projectName}</p>
-            <p>{t.quotes.detail.client}: {preview.companyName}</p>
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-ink-muted">
-                  <th className="py-2">{t.quotes.form.description}</th>
-                  <th>{t.quotes.form.unitPrice}</th>
-                  <th>{t.quotes.form.quantity}</th>
-                  <th>{t.quotes.form.lineTotal}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((row, index) => (
-                  <tr key={`${row.kind}-${index}`} className="border-b border-border align-top">
-                    <td className="py-2">
-                      <textarea className="w-full rounded-xl border border-border bg-white p-2" value={row.description} onChange={(event) => patchRow(index, { description: event.target.value })} />
-                    </td>
-                    <td><input className="w-28 rounded-xl border border-border p-2" value={row.unitPrice} onChange={(event) => patchRow(index, { unitPrice: event.target.value })} /></td>
-                    <td><input className="w-24 rounded-xl border border-border p-2" value={row.quantity} onChange={(event) => patchRow(index, { quantity: event.target.value })} /></td>
-                    <td className="tabular-nums">{row.lineTotal}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {preview.showVatBreakdown ? (
-              <p>{t.quotes.detail.subtotal} {preview.subtotal} · {t.quotes.detail.vat} {preview.vatAmount}</p>
-            ) : null}
-            <p className="text-lg font-bold">{t.quotes.detail.total} {preview.total} {quote?.currency}</p>
-            <label className="block text-sm">
-              {t.quotes.form.notes}
-              <textarea className="mt-1 w-full rounded-xl border border-border p-2" value={preview.notes ?? ''} onChange={(event) => setPreview({ ...preview, notes: event.target.value })} />
-            </label>
+        {shown && quote ? (
+          <div className="mt-6 overflow-x-auto">
+            <QuoteSheet
+              preview={shown}
+              folio={quote.folio}
+              currency={quote.currency}
+              cards={quote.assembly?.cards ?? []}
+              shippingCompany={quote.client.tradeName || shown.companyName}
+              clientLogoUrl={clientLogoUrl}
+              pcbUrls={pcbUrls}
+              onChange={setPreview}
+            />
           </div>
         ) : (
           <p className="mt-8">{t.quotes.detail.loading}</p>

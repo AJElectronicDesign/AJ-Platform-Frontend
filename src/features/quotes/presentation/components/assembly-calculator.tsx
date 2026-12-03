@@ -26,6 +26,7 @@ import { useI18n } from '@/shared/i18n'
 import type { AssemblyCatalog } from '@/shared/i18n/types'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
+import { FilePicker } from '@/shared/ui/file-picker'
 import { cn } from '@/shared/utils/cn'
 
 const calcClass = 'border-brand-100 bg-brand-50 font-semibold text-brand-900'
@@ -46,6 +47,7 @@ export function AssemblyCalculator({
   onFactorsEdited,
   onTermsEdited,
   buyFollowsSell,
+  onPcbFile,
 }: {
   assembly: AssemblyFormValues
   currency: Currency | ''
@@ -62,6 +64,7 @@ export function AssemblyCalculator({
   onBuyEdited: () => void
   onFactorsEdited: () => void
   onTermsEdited: () => void
+  onPcbFile?: (cardKey: string, file: File) => void
 }) {
   const { t, locale } = useI18n()
   const copy = t.quotes.assembly
@@ -133,7 +136,7 @@ export function AssemblyCalculator({
           </div>
         </section>
 
-        {card ? <CardEditor card={card} index={index} disabled={disabled} fieldErrors={fieldErrors} copy={copy} money={money} calculated={calculated} onChange={patchCard} onFactorsEdited={onFactorsEdited} assembly={assembly} onAssembly={patch} /> : null}
+        {card ? <CardEditor card={card} index={index} disabled={disabled} fieldErrors={fieldErrors} copy={copy} money={money} calculated={calculated} onChange={patchCard} onFactorsEdited={onFactorsEdited} assembly={assembly} onAssembly={patch} onPcbFile={onPcbFile} /> : null}
       </div>
 
       <aside className="rounded-3xl border border-border bg-white p-4 shadow-sm">
@@ -171,6 +174,7 @@ function CardEditor({
   onFactorsEdited,
   assembly,
   onAssembly,
+  onPcbFile,
 }: {
   card: CardFormValues
   index: number
@@ -183,6 +187,7 @@ function CardEditor({
   onFactorsEdited: () => void
   assembly: AssemblyFormValues
   onAssembly: (partial: Partial<AssemblyFormValues>) => void
+  onPcbFile?: (cardKey: string, file: File) => void
 }) {
   const base = `assembly.cards.${index}`
   function factor(partial: Partial<AssemblyFormValues>) {
@@ -232,11 +237,19 @@ function CardEditor({
             {PCB_COLOR_VALUES.map((value) => <option key={value} value={value}>{value}</option>)}
           </SelectField>
           <TextField id={quoteFieldId(`${base}.pcb.leadTime`)} label={copy.leadTime} value={card.pcb.leadTime} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, leadTime: event.target.value } })} />
-          <label className="block space-y-2 text-sm">
+          <div className="block space-y-2 text-sm">
             <span className={AppTextStyles.label}>{copy.imageName}</span>
-            <input type="file" accept="image/png,image/jpeg" disabled={disabled} onChange={(event) => { const file = event.target.files?.[0]; if (file) onChange({ pcb: { ...card.pcb, imageFilename: file.name } }) }} />
-            <span className={AppTextStyles.caption}>{card.pcb.hasImage ? copy.imageHint : card.pcb.imageFilename || copy.imageHint}</span>
-          </label>
+            <FilePicker
+              accept="image/png,image/jpeg"
+              disabled={disabled}
+              fileName={card.pcb.imageFilename || (card.pcb.hasImage ? copy.imageHint : null)}
+              onFile={(file) => {
+                onPcbFile?.(card.key, file)
+                onChange({ pcb: { ...card.pcb, imageFilename: file.name } })
+              }}
+            />
+            <span className={AppTextStyles.caption}>{copy.imageHint}</span>
+          </div>
           <TextField id={quoteFieldId(`${base}.pcb.purchaseUsd`)} label={copy.purchaseCost} inputMode="decimal" value={card.pcb.purchaseUsd} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, purchaseUsd: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.pcb.shippingUsd`)} label={copy.shippingCost} inputMode="decimal" value={card.pcb.shippingUsd} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, shippingUsd: event.target.value } })} />
           <TextField id={quoteFieldId('assembly.isrPcb')} label={copy.isrPcb} inputMode="decimal" value={assembly.isrPcb} disabled={disabled} onChange={(event) => factor({ isrPcb: event.target.value })} />

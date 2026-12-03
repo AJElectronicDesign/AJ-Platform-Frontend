@@ -24,4 +24,6 @@ export const common: CommonCatalog = {
     light: 'Modo claro',
     dark: 'Modo oscuro',
   },
+  chooseFile: 'Elegir archivo',
+  noFile: 'Sin archivo',
 }
