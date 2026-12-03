@@ -80,10 +80,10 @@ export function QuotePreviewPage() {
     return {
       locale: language,
       issuedOn: current.issuedOn,
-      city: current.city,
-      projectName: current.projectName,
-      companyName: current.companyName,
-      attentionTo: current.attentionTo,
+      city: current.city ?? '',
+      projectName: current.projectName ?? quote?.projectName ?? '',
+      companyName: current.companyName ?? '',
+      attentionTo: current.attentionTo ?? '',
       requestedByName: current.requestedByName,
       requestedByEmail: current.requestedByEmail,
       paymentTerms: current.paymentTerms,
@@ -125,6 +125,7 @@ export function QuotePreviewPage() {
       const document: QuotePreview = {
         ...loaded,
         locale: language,
+        projectName: loaded.projectName ?? quote.projectName,
         notes: notesForLocale(loaded.notes, language),
         signedByName: loaded.signedByName ?? user?.name ?? null,
         signedByEmail: loaded.signedByEmail ?? user?.email ?? null,
@@ -159,7 +160,7 @@ export function QuotePreviewPage() {
         folio: quote.folio,
         currency: quote.currency,
         cards: quote.assembly?.cards ?? [],
-        shippingCompany: quote.client.tradeName || document.companyName,
+        shippingCompany: quote.client.tradeName || document.companyName || '',
         clientLogo,
         pcbImages,
       })
@@ -174,6 +175,7 @@ export function QuotePreviewPage() {
   const shown = preview
     ? {
         ...preview,
+        projectName: preview.projectName ?? quote?.projectName ?? null,
         signedByName: preview.signedByName ?? user?.name ?? null,
         signedByEmail: preview.signedByEmail ?? user?.email ?? null,
         signedAt: preview.signedAt ?? new Date().toISOString(),
@@ -205,7 +207,7 @@ export function QuotePreviewPage() {
               folio={quote.folio}
               currency={quote.currency}
               cards={quote.assembly?.cards ?? []}
-              shippingCompany={quote.client.tradeName || shown.companyName}
+              shippingCompany={quote.client.tradeName || shown.companyName || ''}
               clientLogoUrl={clientLogoUrl}
               pcbUrls={pcbUrls}
               onChange={setPreview}

@@ -35,10 +35,12 @@ export interface QuotePreview {
   persisted: boolean
   locale: PreviewLocale
   issuedOn: string
-  city: string
-  projectName: string
-  companyName: string
-  attentionTo: string
+  /** Null when calculate builds a preview before a city is known. */
+  city: string | null
+  /** Null on calculate: the live request has no saved project name. */
+  projectName: string | null
+  companyName: string | null
+  attentionTo: string | null
   requestedByName: string | null
   requestedByEmail: string | null
   paymentTerms: PaymentTerms

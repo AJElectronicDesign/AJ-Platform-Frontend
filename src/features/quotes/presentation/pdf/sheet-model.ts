@@ -111,9 +111,10 @@ export function formatLongDate(iso: string, locale: SheetLocale): string {
   return `${titled} ${day}, ${year}`
 }
 
-export function formatIssuedLine(iso: string, city: string, locale: SheetLocale): string {
-  const place = city.replace(/,\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '')
-  return `${formatLongDate(iso, locale)}, ${place}.`
+export function formatIssuedLine(iso: string, city: string | null, locale: SheetLocale): string {
+  const place = (city ?? '').replace(/,\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '')
+  const date = formatLongDate(iso, locale)
+  return place ? `${date}, ${place}.` : `${date}.`
 }
 
 export function formatSignedAt(iso: string | null): string {
@@ -174,10 +175,10 @@ export function buildSheet(input: {
   return {
     locale,
     issuedLine: formatIssuedLine(input.preview.issuedOn, input.preview.city, locale),
-    projectName: input.preview.projectName,
+    projectName: input.preview.projectName ?? '',
     folio: input.folio,
-    companyName: input.preview.companyName,
-    attentionTo: input.preview.attentionTo,
+    companyName: input.preview.companyName ?? '',
+    attentionTo: input.preview.attentionTo ?? '',
     requestedByEmail: input.preview.requestedByEmail ?? '',
     requestedByName: input.preview.requestedByName ?? '',
     paymentTerms: input.preview.paymentTerms,

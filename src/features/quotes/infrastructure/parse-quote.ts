@@ -25,10 +25,19 @@ import {
 
 export class InvalidQuoteResponseError extends Error {
   readonly code = 'invalid_response' as const
+  readonly field: string | null
 
-  constructor() {
-    super('The server returned an invalid quote response.')
+  constructor(field?: string) {
+    super(
+      field
+        ? `The server returned an invalid quote response at "${field}".`
+        : 'The server returned an invalid quote response.',
+    )
     this.name = 'InvalidQuoteResponseError'
+    this.field = field ?? null
+    if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
+      console.error(this.message)
+    }
   }
 }
 
@@ -44,7 +53,7 @@ function expectString(record: Record<string, unknown>, key: string): string {
   const value = record[key]
 
   if (typeof value !== 'string') {
-    throw new InvalidQuoteResponseError()
+    throw new InvalidQuoteResponseError(key)
   }
 
   return value
@@ -58,7 +67,7 @@ function expectNullableString(record: Record<string, unknown>, key: string): str
   }
 
   if (typeof value !== 'string') {
-    throw new InvalidQuoteResponseError()
+    throw new InvalidQuoteResponseError(key)
   }
 
   return value
@@ -68,7 +77,7 @@ function expectBoolean(record: Record<string, unknown>, key: string): boolean {
   const value = record[key]
 
   if (typeof value !== 'boolean') {
-    throw new InvalidQuoteResponseError()
+    throw new InvalidQuoteResponseError(key)
   }
 
   return value
@@ -260,7 +269,7 @@ function readCalcSection(record: Record<string, unknown>): QuoteItem['calcSectio
   }
 
   if (typeof record.calcSection !== 'string' || !isCalcSection(record.calcSection)) {
-    throw new InvalidQuoteResponseError()
+    throw new InvalidQuoteResponseError('calcSection')
   }
 
   return record.calcSection
@@ -274,7 +283,7 @@ function expectNullableNumber(record: Record<string, unknown>, key: string): num
   }
 
   if (typeof value !== 'number' || !Number.isInteger(value)) {
-    throw new InvalidQuoteResponseError()
+    throw new InvalidQuoteResponseError(key)
   }
 
   return value
@@ -418,6 +427,7 @@ function parseCalcLine(value: unknown): CalcPreviewLine {
     lineTotal: expectString(record, 'lineTotal'),
     source: readSource(record),
     calcSection: readCalcSection(record),
+    ...('cardId' in record ? { cardId: expectNullableString(record, 'cardId') } : {}),
   }
 }
 
@@ -447,18 +457,18 @@ export function parseQuotePreview(value: unknown): QuotePreview {
   const locale = record.locale
   const paymentTerms = record.paymentTerms
 
-  if (typeof locale !== 'string' || !isPreviewLocale(locale)) throw new InvalidQuoteResponseError()
-  if (typeof paymentTerms !== 'string' || !isPaymentTerms(paymentTerms)) throw new InvalidQuoteResponseError()
-  if (!Array.isArray(rows)) throw new InvalidQuoteResponseError()
+  if (typeof locale !== 'string' || !isPreviewLocale(locale)) throw new InvalidQuoteResponseError('locale')
+  if (typeof paymentTerms !== 'string' || !isPaymentTerms(paymentTerms)) throw new InvalidQuoteResponseError('paymentTerms')
+  if (!Array.isArray(rows)) throw new InvalidQuoteResponseError('rows')
 
   return {
     persisted: expectBoolean(record, 'persisted'),
     locale,
     issuedOn: expectString(record, 'issuedOn'),
-    city: expectString(record, 'city'),
-    projectName: expectString(record, 'projectName'),
-    companyName: expectString(record, 'companyName'),
-    attentionTo: expectString(record, 'attentionTo'),
+    city: expectNullableString(record, 'city'),
+    projectName: expectNullableString(record, 'projectName'),
+    companyName: expectNullableString(record, 'companyName'),
+    attentionTo: expectNullableString(record, 'attentionTo'),
     requestedByName: expectNullableString(record, 'requestedByName'),
     requestedByEmail: expectNullableString(record, 'requestedByEmail'),
     paymentTerms,
@@ -469,8 +479,8 @@ export function parseQuotePreview(value: unknown): QuotePreview {
       const item = asRecord(row)
       const kind = item.kind
       const position = item.position
-      if (typeof kind !== 'string' || !isPreviewKind(kind)) throw new InvalidQuoteResponseError()
-      if (typeof position !== 'number' || !Number.isInteger(position)) throw new InvalidQuoteResponseError()
+      if (typeof kind !== 'string' || !isPreviewKind(kind)) throw new InvalidQuoteResponseError('rows.kind')
+      if (typeof position !== 'number' || !Number.isInteger(position)) throw new InvalidQuoteResponseError('rows.position')
       return {
         position,
         kind,

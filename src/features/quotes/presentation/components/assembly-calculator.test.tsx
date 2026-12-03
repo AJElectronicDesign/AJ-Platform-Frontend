@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { emptyAssemblyForm } from '@/features/quotes/domain/assembly'
+import { emptyAssemblyForm, type AssemblyCalculation } from '@/features/quotes/domain/assembly'
 import { AssemblyCalculator } from '@/features/quotes/presentation/components/assembly-calculator'
 import { I18nProvider } from '@/shared/i18n'
 import { ThemeProvider } from '@/shared/theme/theme-context'
 import { quotes as es } from '@/shared/i18n/locales/es/quotes'
 import { quotes as en } from '@/shared/i18n/locales/en/quotes'
 
-function renderCalculator(locale: 'es' | 'en') {
+function renderCalculator(locale: 'es' | 'en', preview: AssemblyCalculation | null = null) {
   window.localStorage.setItem('aj-locale', locale)
   window.localStorage.setItem('aj-theme', 'light')
   const onChange = vi.fn()
@@ -24,7 +24,7 @@ function renderCalculator(locale: 'es' | 'en') {
           currency="MXN"
           disabled={false}
           fieldErrors={{}}
-          preview={null}
+          preview={preview}
           rate={{ rate: '20.000000', date: '2026-12-02', source: 'frankfurter', cached: false }}
           rateStatus="ready"
           profile={null}
@@ -54,6 +54,56 @@ describe('AssemblyCalculator', () => {
     expect(screen.getByLabelText(es.assembly.pcbAjUsd).className).toContain('bg-brand-50')
     expect(screen.getByLabelText(es.assembly.mouserAj).className).toContain('bg-brand-50')
     expect(screen.getByLabelText(es.assembly.assemblyAjUsd).className).toContain('bg-brand-50')
+  })
+
+  it('shows the server Mouser amount when the calculation includes it', () => {
+    const assembly = emptyAssemblyForm()
+    assembly.cards[0].components.mouserUsd = '100'
+    window.localStorage.setItem('aj-locale', 'es')
+    window.localStorage.setItem('aj-theme', 'light')
+    const preview = {
+      currency: 'MXN',
+      subtotal: '0.00',
+      vatAmount: '0.00',
+      total: '0.00',
+      lines: [],
+      preview: null,
+      assembly: {
+        cards: [
+          {
+            components: { mouserAjUsd: '127.60', digikey: [] },
+            pcb: { ajUsd: '0.00' },
+            assemblyService: { ajUsd: '0.00' },
+          },
+        ],
+      },
+    } as unknown as AssemblyCalculation
+
+    render(
+      <I18nProvider>
+        <ThemeProvider>
+          <AssemblyCalculator
+            assembly={assembly}
+            currency="MXN"
+            disabled={false}
+            fieldErrors={{}}
+            preview={preview}
+            rate={null}
+            rateStatus="idle"
+            profile={null}
+            profileFailed={false}
+            buyFollowsSell
+            onChange={vi.fn()}
+            onCurrency={vi.fn()}
+            onBuyEdited={vi.fn()}
+            onFactorsEdited={vi.fn()}
+            onTermsEdited={vi.fn()}
+          />
+        </ThemeProvider>
+      </I18nProvider>,
+    )
+
+    expect(screen.getByLabelText(es.assembly.mouserAj)).toHaveProperty('value', '127.60')
   })
 
   it('adds a second card', () => {
