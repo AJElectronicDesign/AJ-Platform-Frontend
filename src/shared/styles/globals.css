@@ -384,6 +384,7 @@
 
 .quote-sheet .sheet-top {
   position: relative;
+  z-index: 1;
   height: 28mm;
 }
 
@@ -434,12 +435,16 @@
   position: absolute;
   top: 28mm;
   right: 12mm;
+  z-index: 0;
   width: 14mm;
   height: 14mm;
   object-fit: contain;
+  pointer-events: none;
 }
 
 .quote-sheet .sheet-intro {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1.15fr;
   align-items: start;
@@ -468,6 +473,8 @@
 }
 
 .quote-sheet .sheet-title {
+  position: relative;
+  z-index: 1;
   margin: 4mm 0 2mm;
   text-align: center;
   font-size: 13pt;
@@ -476,9 +483,12 @@
 }
 
 .quote-sheet .sheet-table {
+  position: relative;
+  z-index: 1;
   width: 100%;
   border-collapse: collapse;
   font-size: 8pt;
+  color: #000;
 }
 
 .quote-sheet .sheet-table th,
@@ -486,6 +496,7 @@
   border: 0.25mm solid #6b7280;
   vertical-align: middle;
   padding: 1mm 1.5mm;
+  color: #000;
 }
 
 .quote-sheet .sheet-table th {
@@ -513,13 +524,14 @@
   text-align: left;
 }
 
-.quote-sheet .sheet-line-title {
-  color: #4b5563;
+.quote-sheet .sheet-line-title,
+.quote-sheet .sheet-line-muted,
+.quote-sheet .sheet-line-lead {
+  color: #000;
 }
 
 .quote-sheet .sheet-line-muted,
 .quote-sheet .sheet-line-lead {
-  color: #9ca3af;
   padding-left: 4mm;
 }
 
@@ -539,11 +551,30 @@
   margin-top: 4mm;
 }
 
-.quote-sheet .sheet-total {
-  margin: 0;
-  text-align: right;
+.quote-sheet .sheet-totals {
+  width: 78mm;
+  margin-left: auto;
+  border-collapse: collapse;
+  border: 0.35mm solid #4b5563;
+}
+
+.quote-sheet .sheet-totals td {
+  border: 0.3mm solid #4b5563;
+  padding: 1.4mm 2.6mm;
   font-size: 10pt;
+  color: #000;
+  background: #ffffff;
+}
+
+.quote-sheet .sheet-totals .sheet-totals-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.quote-sheet .sheet-totals .sheet-totals-grand td {
   font-weight: 700;
+  color: #ffffff;
+  background: #1f7a3a;
 }
 
 .quote-sheet .sheet-sign {
@@ -596,6 +627,7 @@
   left: 12mm;
   margin: 0;
   font-size: 9pt;
+  color: #000;
 }
 
 .quote-sheet .sheet-address {
@@ -605,7 +637,7 @@
   left: 0;
   text-align: center;
   font-size: 8pt;
-  color: #5c3317;
+  color: #000;
 }
 
 .quote-sheet .sheet-address p {
@@ -614,7 +646,7 @@
 }
 
 .quote-sheet .sheet-contact {
-  color: #1d4ed8;
+  color: #000;
 }
 
 .quote-sheet input,

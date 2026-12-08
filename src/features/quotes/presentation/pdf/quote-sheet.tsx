@@ -6,9 +6,9 @@ import {
   notesForLocale,
   sheetMoney,
   sheetQuantity,
+  sheetTotalLines,
   termsLabel,
   textLines,
-  totalCaption,
   type SheetLine,
   type SheetModel,
   type SheetRow,
@@ -244,15 +244,19 @@ function Closing({ sheet, onNotes }: { sheet: SheetModel; onNotes: (notes: strin
   const signed = sheet.locale === 'en' ? 'Digitally signed by' : 'Firmado digitalmente por'
   const email = 'Email'
   const date = sheet.locale === 'en' ? 'Date' : 'Fecha'
+  const totals = sheetTotalLines(sheet)
   return (
     <div className="sheet-closing">
-      {sheet.showVatBreakdown ? (
-        <p className="sheet-total">{`${sheet.locale === 'en' ? 'Subtotal' : 'Subtotal'} ${sheetMoney(sheet.subtotal)}`}</p>
-      ) : null}
-      {sheet.showVatBreakdown ? (
-        <p className="sheet-total">{`${sheet.locale === 'en' ? 'VAT 16%' : 'IVA 16%'} ${sheetMoney(sheet.vatAmount)}`}</p>
-      ) : null}
-      <p className="sheet-total">{`${totalCaption(sheet.currency, sheet.locale, !sheet.showVatBreakdown)} ${sheetMoney(sheet.total)}`}</p>
+      <table className="sheet-totals">
+        <tbody>
+          {totals.map((row) => (
+            <tr key={row.label} className={row.emphasis ? 'sheet-totals-grand' : undefined}>
+              <td>{row.label}</td>
+              <td className="sheet-totals-amount">{row.amount}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {sheet.signedByName ? (
         <div className="sheet-sign">
           <p>{`${signed}: ${sheet.signedByName}`}</p>

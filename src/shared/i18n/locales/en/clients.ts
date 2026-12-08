@@ -159,7 +159,7 @@ export const clients: ClientsCatalog = {
     quotePrefixExists: 'A client with this quote prefix already exists.',
     versionConflict: 'Someone else edited this client. Reload the data before saving again.',
     reload: 'Reload data',
-    network: 'The server could not be reached. Try again.',
+    network: 'No connection. Try again.',
     forbidden: 'You do not have permission for this action.',
     notFound: 'This client could not be found.',
     unknown: 'The operation could not be completed.',

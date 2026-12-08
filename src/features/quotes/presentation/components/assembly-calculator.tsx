@@ -312,7 +312,7 @@ function sellHint(copy: AssemblyCatalog, status: 'idle' | 'loading' | 'ready' | 
   if (usdLocked) return copy.sellLocked
   if (assembly.exchangeRateSource === 'frankfurter' && assembly.exchangeRateDate) {
     const base = copy.rateFrankfurter.replace('{date}', formatQuoteDate(assembly.exchangeRateDate, locale))
-    return rate?.cached ? `${base} · ${copy.rateCached}` : base
+    return rate?.cached && copy.rateCached ? `${base} · ${copy.rateCached}` : base
   }
   if (status === 'loading') return copy.rateLoading
   if (status === 'unavailable') return copy.rateUnavailable

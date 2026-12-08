@@ -1,5 +1,6 @@
 import type { CardResource, PaymentTerms } from '@/features/quotes/domain/assembly'
 import type { PreviewKind, QuotePreview } from '@/features/quotes/domain/preview'
+import { getCatalog } from '@/shared/i18n'
 
 export type SheetLocale = 'es' | 'en'
 
@@ -36,6 +37,8 @@ export interface SheetModel {
   rows: SheetRow[]
   pages: SheetPage[]
   showVatBreakdown: boolean
+  /** True when prices already include VAT, so the footer shows only Total. */
+  addVat: boolean
   currency: string
   subtotal: string
   vatAmount: string
@@ -154,9 +157,28 @@ export function termsLabel(terms: PaymentTerms, locale: SheetLocale): string {
   return TERMS[locale][terms]
 }
 
-export function totalCaption(currency: string, locale: SheetLocale, excludingVat: boolean): string {
-  if (!excludingVat) return `Total ${currency}`
-  return locale === 'es' ? `Total ${currency} * Sin IVA` : `Total ${currency} * Excluding VAT`
+export interface SheetTotalLine {
+  label: string
+  amount: string
+  emphasis: boolean
+}
+
+/** Footer rows. `addVat` false shows Subtotal, VAT and Total. `addVat` true shows only Total. */
+export function sheetTotalLines(sheet: {
+  locale: SheetLocale
+  addVat: boolean
+  subtotal: string
+  vatAmount: string
+  total: string
+}): SheetTotalLine[] {
+  const copy = getCatalog(sheet.locale).quotes.form
+  const total = { label: copy.total, amount: sheetMoney(sheet.total), emphasis: true }
+  if (sheet.addVat) return [total]
+  return [
+    { label: copy.subtotal, amount: sheetMoney(sheet.subtotal), emphasis: false },
+    { label: copy.vat, amount: sheetMoney(sheet.vatAmount), emphasis: false },
+    total,
+  ]
 }
 
 export function buildSheet(input: {
@@ -171,7 +193,7 @@ export function buildSheet(input: {
   const rows = composeRows(input.preview, input.cards, input.shippingCompany, locale)
   const hasClientLogo = input.hasClientLogo ?? false
   const notes = notesForLocale(input.preview.notes, locale)
-  const closingMm = closingHeight(input.preview.showVatBreakdown, Boolean(input.preview.signedByName), notes)
+  const closingMm = closingHeight(input.preview.addVat, Boolean(input.preview.signedByName), notes)
   return {
     locale,
     issuedLine: formatIssuedLine(input.preview.issuedOn, input.preview.city, locale),
@@ -185,6 +207,7 @@ export function buildSheet(input: {
     rows,
     pages: paginate(rows, closingMm, hasClientLogo),
     showVatBreakdown: input.preview.showVatBreakdown,
+    addVat: input.preview.addVat,
     currency: input.currency,
     subtotal: input.preview.subtotal,
     vatAmount: input.preview.vatAmount,
@@ -393,8 +416,8 @@ function paginate(rows: SheetRow[], closingMm: number, hasClientLogo: boolean): 
   return pages
 }
 
-function closingHeight(showVatBreakdown: boolean, signed: boolean, notes: string): number {
-  const totals = showVatBreakdown ? 16 : 8
+function closingHeight(addVat: boolean, signed: boolean, notes: string): number {
+  const totals = addVat ? 12 : 26
   const signature = signed ? 16 : 0
   const noteLines = notes ? notes.split('\n').length : 0
   return totals + signature + (noteLines > 0 ? 6 + noteLines * 3.4 : 0)

@@ -7,8 +7,8 @@ import {
   rowHeightMm,
   sheetMoney,
   sheetQuantity,
+  sheetTotalLines,
   termsLabel,
-  totalCaption,
   type SheetLine,
   type SheetModel,
   type SheetPage,
@@ -21,12 +21,12 @@ import headerUrl from '@/shared/assets/images/quote/header-bar.png'
 const PAGE_WIDTH = 595.28
 const PAGE_HEIGHT = 841.89
 const INK = rgb(0.1, 0.12, 0.14)
-const MUTED = rgb(0.45, 0.48, 0.52)
-const LEAD = rgb(0.55, 0.58, 0.62)
+const BLACK = rgb(0, 0, 0)
 const LINE = rgb(0.45, 0.5, 0.55)
-const BROWN = rgb(0.36, 0.22, 0.14)
-const BLUE = rgb(0.12, 0.33, 0.7)
 const RULE = rgb(0.75, 0.78, 0.8)
+const PAPER = rgb(1, 1, 1)
+const GREEN = rgb(0.12, 0.48, 0.23)
+const WHITE = rgb(1, 1, 1)
 
 const mm = (value: number) => (value * 72) / 25.4
 
@@ -141,7 +141,7 @@ function drawPage(
   model.rows.forEach((row) => {
     cursor = drawRow(page, row, left, right, cursor, font, bold, images)
   })
-  if (model.closing) drawClosing(page, sheet, left, right, cursor, bold)
+  if (model.closing) drawClosing(page, sheet, left, right, cursor, font, bold)
   drawFooter(page, sheet, index + 1, sheet.pages.length, footer, font)
 }
 
@@ -181,9 +181,9 @@ function drawRow(
     textTop = drawLine(page, line, left + mm(2), textTop, font, images)
   })
   const amountY = top - height / 2 - 3
-  drawRight(page, sheetMoney(row.unitPrice), cols.qty - mm(2), amountY, font, 8, INK)
-  drawRight(page, sheetQuantity(row.quantity), cols.total - mm(2), amountY, font, 8, INK)
-  drawRight(page, sheetMoney(row.lineTotal), right - mm(2), amountY, bold, 8, INK)
+  drawRight(page, sheetMoney(row.unitPrice), cols.qty - mm(2), amountY, font, 8, BLACK)
+  drawRight(page, sheetQuantity(row.quantity), cols.total - mm(2), amountY, font, 8, BLACK)
+  drawRight(page, sheetMoney(row.lineTotal), right - mm(2), amountY, bold, 8, BLACK)
   return cursor + heightMm
 }
 
@@ -196,39 +196,46 @@ function drawLine(page: PDFPage, line: SheetLine, x: number, cursor: number, fon
     return cursor + 22
   }
   const indent = line.tone === 'title' ? 0 : mm(4)
-  const color = line.tone === 'title' ? MUTED : LEAD
   const y = PAGE_HEIGHT - mm(cursor)
-  page.drawText(line.text, { x: x + indent, y, size: 8, font, color })
+  page.drawText(line.text, { x: x + indent, y, size: 8, font, color: BLACK })
   if (line.tone === 'lead') {
     const width = font.widthOfTextAtSize(line.text, 8)
     page.drawLine({
       start: { x: x + indent, y: y - 1.5 },
       end: { x: x + indent + width, y: y - 1.5 },
       thickness: 0.4,
-      color,
+      color: BLACK,
     })
   }
   return cursor + 4.2
 }
 
-function drawClosing(page: PDFPage, sheet: SheetModel, left: number, right: number, cursor: number, bold: PDFFont) {
-  let y = cursor + 6
-  if (sheet.showVatBreakdown) {
-    drawRight(page, `${sheet.locale === 'en' ? 'Subtotal' : 'Subtotal'} ${sheetMoney(sheet.subtotal)}`, right, PAGE_HEIGHT - mm(y), bold, 9, INK)
-    y += 4.5
-    drawRight(page, `${sheet.locale === 'en' ? 'VAT 16%' : 'IVA 16%'} ${sheetMoney(sheet.vatAmount)}`, right, PAGE_HEIGHT - mm(y), bold, 9, INK)
-    y += 4.5
+function drawClosing(page: PDFPage, sheet: SheetModel, left: number, right: number, cursor: number, font: PDFFont, bold: PDFFont) {
+  const lines = sheetTotalLines(sheet)
+  const tableWidth = mm(78)
+  const rowHeight = mm(7)
+  const x = right - tableWidth
+  let top = PAGE_HEIGHT - mm(cursor + 4)
+  for (const line of lines) {
+    const y = top - rowHeight
+    const color = line.emphasis ? WHITE : BLACK
+    const face = line.emphasis ? bold : font
+    page.drawRectangle({
+      x,
+      y,
+      width: tableWidth,
+      height: rowHeight,
+      borderColor: LINE,
+      borderWidth: 0.7,
+      color: line.emphasis ? GREEN : PAPER,
+    })
+    const textY = y + mm(2.2)
+    page.drawText(line.label, { x: x + mm(2.5), y: textY, size: 10, font: face, color })
+    const amountWidth = face.widthOfTextAtSize(line.amount, 10)
+    page.drawText(line.amount, { x: x + tableWidth - mm(2.5) - amountWidth, y: textY, size: 10, font: face, color })
+    top = y
   }
-  drawRight(
-    page,
-    `${totalCaption(sheet.currency, sheet.locale, !sheet.showVatBreakdown)} ${sheetMoney(sheet.total)}`,
-    right,
-    PAGE_HEIGHT - mm(y),
-    bold,
-    10,
-    INK,
-  )
-  y += 8
+  let y = cursor + 4 + lines.length * 7 + 6
   if (sheet.signedByName) {
     const signed = sheet.locale === 'en' ? 'Digitally signed by' : 'Firmado digitalmente por'
     const date = sheet.locale === 'en' ? 'Date' : 'Fecha'
@@ -272,18 +279,17 @@ function drawFooter(page: PDFPage, sheet: SheetModel, pageNumber: number, total:
   const width = mm(58)
   const height = width * (footer.height / footer.width)
   page.drawImage(footer, { x: PAGE_WIDTH - width, y: 0, width, height })
-  page.drawText(`${pageNumber}/${total}`, { x: mm(12), y: mm(8), size: 9, font, color: INK })
+  page.drawText(`${pageNumber}/${total}`, { x: mm(12), y: mm(8), size: 9, font, color: BLACK })
   const lines = [...sheet.addressLines, `Tel: ${sheet.phone}`, sheet.email]
   lines.forEach((line, index) => {
     const size = 8
     const textWidth = font.widthOfTextAtSize(line, size)
-    const blue = index >= lines.length - 2
     page.drawText(line, {
       x: (PAGE_WIDTH - textWidth) / 2,
       y: mm(28 - index * 3.3),
       size,
       font,
-      color: blue ? BLUE : BROWN,
+      color: BLACK,
     })
   })
 }
@@ -295,7 +301,7 @@ function columns(left: number, right: number) {
 
 function center(page: PDFPage, text: string, from: number, to: number, y: number, font: PDFFont, size: number) {
   const width = font.widthOfTextAtSize(text, size)
-  page.drawText(text, { x: from + (to - from - width) / 2, y, size, font, color: INK })
+  page.drawText(text, { x: from + (to - from - width) / 2, y, size, font, color: BLACK })
 }
 
 function drawRight(page: PDFPage, text: string, right: number, y: number, font: PDFFont, size: number, color: ReturnType<typeof rgb>) {

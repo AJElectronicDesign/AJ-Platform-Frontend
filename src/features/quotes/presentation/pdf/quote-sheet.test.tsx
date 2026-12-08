@@ -97,9 +97,37 @@ describe('QuoteSheet totals', () => {
     fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '2' } })
 
     expect(screen.getByLabelText('Cantidad')).toHaveProperty('value', '2')
+    expect(screen.getByText('Subtotal')).toBeTruthy()
+    expect(screen.getByText('IVA')).toBeTruthy()
+    expect(screen.getByText('Total')).toBeTruthy()
     expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0)
-    expect(screen.getByText('IVA 16% $16.00')).toBeTruthy()
-    expect(screen.getByText('Total MXN $116.00')).toBeTruthy()
+    expect(screen.getByText('$16.00')).toBeTruthy()
+    expect(screen.getByText('$116.00')).toBeTruthy()
+    expect(screen.queryByText(/sin IVA|con IVA/i)).toBeNull()
+  })
+
+  it('shows only Total when prices already include VAT', () => {
+    const initial = { ...shippingPreview(), addVat: true, showVatBreakdown: false, vatAmount: '0.00', total: '50.00' }
+    function Included() {
+      const [value, setValue] = useState(initial)
+      return (
+        <QuoteSheet
+          preview={value}
+          folio="GMB_00008"
+          currency="MXN"
+          cards={[]}
+          shippingCompany="GMB"
+          clientLogoUrl={null}
+          pcbUrls={{}}
+          vatRate="0.1600"
+          onChange={setValue}
+        />
+      )
+    }
+    render(<Included />)
+    expect(screen.getByText('Total')).toBeTruthy()
+    expect(screen.queryByText('Subtotal')).toBeNull()
+    expect(screen.queryByText('IVA')).toBeNull()
   })
 })
 

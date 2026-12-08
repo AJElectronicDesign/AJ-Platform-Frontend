@@ -159,7 +159,7 @@ export const clients: ClientsCatalog = {
     quotePrefixExists: 'Ya existe un cliente con este prefijo de cotización.',
     versionConflict: 'Alguien más editó este cliente. Recarga los datos antes de volver a guardar.',
     reload: 'Recargar datos',
-    network: 'No hay conexión con el servidor. Intenta de nuevo.',
+    network: 'No hay conexión. Intenta de nuevo.',
     forbidden: 'No tienes permiso para esta acción.',
     notFound: 'No encontramos este cliente.',
     unknown: 'No se pudo completar la operación.',

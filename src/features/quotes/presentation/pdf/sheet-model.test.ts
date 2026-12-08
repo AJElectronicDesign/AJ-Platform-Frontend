@@ -8,7 +8,7 @@ import {
   formatIssuedLine,
   formatLongDate,
   notesForLocale,
-  totalCaption,
+  sheetTotalLines,
 } from '@/features/quotes/presentation/pdf/sheet-model'
 
 function card(): CardResource {
@@ -133,7 +133,26 @@ describe('quote sheet', () => {
     expect(sheet.rows[1].lines.some((line) => line.kind === 'image')).toBe(true)
     expect(sheet.rows[3].lines.some((line) => line.kind === 'image')).toBe(true)
     expect(sheet.notes).toBe(defaultSheetNotes('es'))
-    expect(totalCaption('MXN', 'es', true)).toBe('Total MXN * Sin IVA')
+    expect(sheetTotalLines(sheet).map((line) => line.label)).toEqual(['Total'])
+  })
+
+  it('lists subtotal, VAT and total when VAT is added on top', () => {
+    const sheet = buildSheet({
+      preview: { ...preview(), addVat: false, showVatBreakdown: true, vatAmount: '3203.26', total: '23218.66' },
+      folio: 'Robert_004',
+      currency: 'MXN',
+      cards: [card()],
+      shippingCompany: 'Bosch',
+    })
+    expect(sheetTotalLines(sheet).map((line) => line.label)).toEqual(['Subtotal', 'IVA', 'Total'])
+    const english = buildSheet({
+      preview: { ...preview('en'), addVat: false, showVatBreakdown: true },
+      folio: 'Robert_004',
+      currency: 'MXN',
+      cards: [card()],
+      shippingCompany: 'Bosch',
+    })
+    expect(sheetTotalLines(english).map((line) => line.label)).toEqual(['Subtotal', 'VAT', 'Total'])
   })
 
   it('builds a complete English sheet without Spanish row labels', () => {
