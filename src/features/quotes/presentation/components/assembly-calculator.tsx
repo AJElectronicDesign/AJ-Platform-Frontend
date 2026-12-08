@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Currency } from '@/features/clients/domain/client'
 import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
 import {
@@ -18,7 +18,7 @@ import {
   type PaymentTerms,
   type UsdMxnRate,
 } from '@/features/quotes/domain/assembly'
-import { componentAmounts } from '@/features/quotes/domain/component-amounts'
+import { assemblyServiceAmounts, componentAmounts, pcbAmounts } from '@/features/quotes/domain/component-amounts'
 import { canonicalizeDecimal, normalizeDecimalInput } from '@/features/quotes/domain/money'
 import { SelectField, TextField } from '@/features/clients/presentation/components/form-field'
 import { formatDecimal, formatQuoteDate } from '@/features/quotes/presentation/format'
@@ -75,7 +75,7 @@ export function AssemblyCalculator({
   const money = currency || 'MXN'
   const usdLocked = currency === 'USD'
   const iva = assembly.addVat ? '1.16' : '1'
-  const calculated = preview?.assembly.cards[index]
+  void preview
 
   function patch(partial: Partial<AssemblyFormValues>) {
     onChange({ ...assembly, ...partial })
@@ -158,7 +158,7 @@ export function AssemblyCalculator({
           </div>
         </section>
 
-        {card ? <CardEditor card={card} index={index} currency={currency} disabled={disabled} fieldErrors={fieldErrors} copy={copy} money={money} calculated={calculated} onChange={patchCard} onFactorsEdited={onFactorsEdited} assembly={assembly} onAssembly={patch} onPcbFile={onPcbFile} /> : null}
+        {card ? <CardEditor card={card} index={index} currency={currency} disabled={disabled} fieldErrors={fieldErrors} copy={copy} money={money} onChange={patchCard} onFactorsEdited={onFactorsEdited} assembly={assembly} onAssembly={patch} onPcbFile={onPcbFile} /> : null}
       </div>
     </div>
   )
@@ -171,7 +171,6 @@ function CardEditor({
   disabled,
   fieldErrors,
   copy,
-  calculated,
   onChange,
   onFactorsEdited,
   assembly,
@@ -185,7 +184,6 @@ function CardEditor({
   fieldErrors: Record<string, string>
   copy: AssemblyCatalog
   money: string
-  calculated: AssemblyCalculation['assembly']['cards'][number] | undefined
   onChange: (partial: Partial<CardFormValues>) => void
   onFactorsEdited: () => void
   assembly: AssemblyFormValues
@@ -206,6 +204,27 @@ function CardEditor({
     currency,
   })
   const moneyCode = currency === 'USD' ? 'USD' : 'MXN'
+  const shared = {
+    ivaFactor,
+    sellRate: assembly.usdSellRate,
+    quantity: assembly.quantity,
+    currency,
+  }
+  const pcbMoney = pcbAmounts({
+    purchaseUsd: card.pcb.purchaseUsd,
+    shippingUsd: card.pcb.shippingUsd,
+    isrPcb: assembly.isrPcb,
+    releaseFactor: assembly.releaseFactor,
+    dhlPcbUsd: assembly.dhlPcbUsd,
+    ajPcb: assembly.ajPcb,
+    ...shared,
+  })
+  const assemblyMoney = assemblyServiceAmounts({
+    costUsd: card.assemblyService.costUsd,
+    isrAssembly: assembly.isrAssembly,
+    ajAssembly: assembly.ajAssembly,
+    ...shared,
+  })
   function factor(partial: Partial<AssemblyFormValues>) {
     onFactorsEdited()
     onAssembly(partial)
@@ -215,59 +234,60 @@ function CardEditor({
       <div className="assembly-fields">
         <TextField id={quoteFieldId(`${base}.name`)} label={copy.cardName} className="field-span-2" value={card.name} disabled={disabled} error={fieldErrors[`${base}.name`]} onChange={(event) => onChange({ name: event.target.value })} />
       </div>
-      <div>
+      <div className="space-y-4">
         <h3 className={AppTextStyles.h3}>{copy.componentsTitle}</h3>
-        <div className="assembly-fields mt-4">
-          <TextField id={quoteFieldId(`${base}.components.excelName`)} label={copy.excelName} value={card.components.excelName} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, excelName: event.target.value } })} />
+        <CardBlock title={copy.blockGeneral}>
+          <TextField id={quoteFieldId(`${base}.components.excelName`)} label={copy.excelName} className="field-span-2" value={card.components.excelName} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, excelName: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.components.mpnCount`)} label={copy.mpnCount} inputMode="numeric" value={card.components.mpnCount} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, mpnCount: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.components.unavailableCount`)} label={copy.unavailableCount} inputMode="numeric" value={card.components.unavailableCount} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, unavailableCount: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.components.leadTime`)} label={copy.leadTime} value={card.components.leadTime} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, leadTime: event.target.value } })} />
-        </div>
-        <div className="component-groups mt-4">
-          <div className="component-group">
-            <TextField id={quoteFieldId('assembly.isrComponents')} label={copy.isrComponents} hint={copy.isrComponentsHint} inputMode="decimal" value={assembly.isrComponents} disabled={disabled} onChange={(event) => factor({ isrComponents: event.target.value })} />
-            <TextField id={quoteFieldId('assembly.dhlComponentsUsd')} label={copy.dhlComponents} inputMode="decimal" value={assembly.dhlComponentsUsd} disabled={disabled} onChange={(event) => factor({ dhlComponentsUsd: event.target.value })} />
-            <TextField id={quoteFieldId('assembly.ajComponents')} label={copy.ajComponents} inputMode="decimal" value={assembly.ajComponents} disabled={disabled} error={fieldErrors['assembly.ajComponents']} onChange={(event) => factor({ ajComponents: event.target.value })} />
-            <TextField id={quoteFieldId('assembly.ajDigikey')} label={copy.ajDigikey} inputMode="decimal" value={assembly.ajDigikey} disabled={disabled} onChange={(event) => factor({ ajDigikey: event.target.value })} />
+        </CardBlock>
+        <CardBlock title={copy.blockFactors}>
+          <TextField id={`components-iva-${card.key}`} label={copy.ivaFactor} value={ivaFactor} readOnly inputClassName={calcClass} />
+          <TextField id={quoteFieldId('assembly.isrComponents')} label={copy.isrComponents} inputMode="decimal" value={assembly.isrComponents} disabled={disabled} onChange={(event) => factor({ isrComponents: event.target.value })} />
+          <TextField id={quoteFieldId('assembly.dhlComponentsUsd')} label={copy.dhlComponents} inputMode="decimal" value={assembly.dhlComponentsUsd} disabled={disabled} onChange={(event) => factor({ dhlComponentsUsd: event.target.value })} />
+          <TextField id={quoteFieldId('assembly.ajComponents')} label={copy.ajComponents} inputMode="decimal" value={assembly.ajComponents} disabled={disabled} error={fieldErrors['assembly.ajComponents']} onChange={(event) => factor({ ajComponents: event.target.value })} />
+          <TextField id={quoteFieldId('assembly.ajDigikey')} label={copy.ajDigikey} inputMode="decimal" value={assembly.ajDigikey} disabled={disabled} onChange={(event) => factor({ ajDigikey: event.target.value })} />
+        </CardBlock>
+        <CardBlock title={copy.blockCosts}>
+          <div className="field-span-full space-y-3">
+            <h5 className="font-medium text-ink">{copy.mouserGroup}</h5>
+            <div className="assembly-fields">
+              <TextField id={quoteFieldId(`${base}.components.mouserUsd`)} label={copy.mouserCost} inputMode="decimal" value={card.components.mouserUsd} disabled={disabled} error={fieldErrors[`${base}.components.mouserUsd`]} onChange={(event) => onChange({ components: { ...card.components, mouserUsd: event.target.value } })} />
+              <TextField id={`mouser-iva-${card.key}`} label={copy.mouserIva} value={shown(amounts.mouserIvaUsd)} readOnly inputClassName={calcClass} />
+              <TextField id={`mouser-aj-${card.key}`} label={copy.mouserAj} value={shown(amounts.mouserAjUsd)} readOnly inputClassName={calcClass} />
+            </div>
           </div>
-          <div className="component-group">
-            <TextField id={quoteFieldId(`${base}.components.mouserUsd`)} label={copy.mouserCost} inputMode="decimal" value={card.components.mouserUsd} disabled={disabled} error={fieldErrors[`${base}.components.mouserUsd`]} onChange={(event) => onChange({ components: { ...card.components, mouserUsd: event.target.value } })} />
-            <TextField id={`mouser-iva-${card.key}`} label={copy.mouserIva} value={shown(amounts.mouserIvaUsd)} readOnly inputClassName={calcClass} />
-            <TextField id={`mouser-aj-${card.key}`} label={copy.mouserAj} value={shown(amounts.mouserAjUsd)} readOnly inputClassName={calcClass} />
+          <div className="field-span-full space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h5 className="font-medium text-ink">{copy.digikeyTitle}</h5>
+              <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: [...card.components.digikey, newDigikeyRow()] } })}>{copy.addDigikey}</Button>
+            </div>
+            {card.components.digikey.map((row, rowIndex) => (
+              <div key={row.key} className="assembly-fields">
+                <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.digikeyUsd`)} label={copy.digikeyCost} inputMode="decimal" value={row.digikeyUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, digikeyUsd: event.target.value } : item) } })} />
+                <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.taxesEuaUsd`)} label={copy.taxesEua} inputMode="decimal" value={row.taxesEuaUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, taxesEuaUsd: event.target.value } : item) } })} />
+                <TextField id={`dk-aj-${row.key}`} label={copy.digikeyAj} value={shown(amounts.digikeyAjUsd[rowIndex])} readOnly inputClassName={calcClass} />
+                <Button type="button" size="sm" variant="ghost" className="assembly-card-button" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: card.components.digikey.filter((item) => item.key !== row.key) } })}>{copy.removeDigikey}</Button>
+              </div>
+            ))}
           </div>
-        </div>
-        <div className="mt-4 flex items-center justify-between">
-          <h4 className={AppTextStyles.bodyMd}>{copy.digikeyTitle}</h4>
-          <Button type="button" size="sm" variant="secondary" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: [...card.components.digikey, newDigikeyRow()] } })}>{copy.addDigikey}</Button>
-        </div>
-        {card.components.digikey.map((row, rowIndex) => (
-          <div key={row.key} className="assembly-fields assembly-fields-4 mt-3">
-            <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.digikeyUsd`)} label={copy.digikeyCost} inputMode="decimal" value={row.digikeyUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, digikeyUsd: event.target.value } : item) } })} />
-            <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.taxesEuaUsd`)} label={copy.taxesEua} inputMode="decimal" value={row.taxesEuaUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, taxesEuaUsd: event.target.value } : item) } })} />
-            <TextField id={`dk-aj-${row.key}`} label={copy.digikeyAj} value={shown(amounts.digikeyAjUsd[rowIndex])} readOnly inputClassName={calcClass} />
-            <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: card.components.digikey.filter((item) => item.key !== row.key) } })}>{copy.removeDigikey}</Button>
-          </div>
-        ))}
-        <div className="assembly-fields mt-4">
+        </CardBlock>
+        <CardBlock title={copy.blockTotals}>
           <TextField id={`components-total-usd-${card.key}`} label={copy.totalComponentsUsd} value={shown(amounts.totalUsd)} readOnly inputClassName={calcClass} />
           <TextField id={`components-total-currency-${card.key}`} label={copy.totalComponentsCurrency.replace('{currency}', moneyCode)} value={shown(amounts.totalCurrency)} readOnly inputClassName={calcClass} />
           <TextField id={`components-per-piece-${card.key}`} label={copy.perComponent.replace('{currency}', moneyCode)} value={shown(amounts.perPiece)} readOnly inputClassName={calcClass} />
-        </div>
+        </CardBlock>
       </div>
-      <div>
+      <div className="space-y-4">
         <h3 className={AppTextStyles.h3}>{copy.pcbTitle}</h3>
-        <div className="assembly-fields mt-4">
+        <CardBlock title={copy.blockGeneral}>
           <TextField id={quoteFieldId(`${base}.pcb.name`)} label={copy.pcbName} className="field-span-2" value={card.pcb.name} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, name: event.target.value } })} />
           <SelectField id={quoteFieldId(`${base}.pcb.layers`)} label={copy.layers} value={card.pcb.layers} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, layers: event.target.value } })}>
             <option value="">{copy.layerEmpty}</option>
             {PCB_LAYER_VALUES.map((value) => <option key={value} value={value}>{value}</option>)}
           </SelectField>
           <TextField id={quoteFieldId(`${base}.pcb.size`)} label={copy.size} value={card.pcb.size} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, size: event.target.value } })} />
-          <SelectField id={quoteFieldId(`${base}.pcb.color`)} label={copy.color} value={card.pcb.color} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, color: event.target.value } })}>
-            <option value="">{copy.colorEmpty}</option>
-            {PCB_COLOR_VALUES.map((value) => <option key={value} value={value}>{value}</option>)}
-          </SelectField>
-          <TextField id={quoteFieldId(`${base}.pcb.leadTime`)} label={copy.leadTime} value={card.pcb.leadTime} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, leadTime: event.target.value } })} />
           <div className="assembly-field block space-y-2 text-sm">
             <span className={AppTextStyles.label}>{copy.imageName}</span>
             <FilePicker
@@ -280,18 +300,37 @@ function CardEditor({
               }}
             />
           </div>
-          <TextField id={quoteFieldId(`${base}.pcb.purchaseUsd`)} label={copy.purchaseCost} inputMode="decimal" value={card.pcb.purchaseUsd} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, purchaseUsd: event.target.value } })} />
-          <TextField id={quoteFieldId(`${base}.pcb.shippingUsd`)} label={copy.shippingCost} inputMode="decimal" value={card.pcb.shippingUsd} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, shippingUsd: event.target.value } })} />
+          <SelectField id={quoteFieldId(`${base}.pcb.color`)} label={copy.color} value={card.pcb.color} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, color: event.target.value } })}>
+            <option value="">{copy.colorEmpty}</option>
+            {PCB_COLOR_VALUES.map((value) => <option key={value} value={value}>{value}</option>)}
+          </SelectField>
+          <TextField id={quoteFieldId(`${base}.pcb.leadTime`)} label={copy.leadTime} value={card.pcb.leadTime} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, leadTime: event.target.value } })} />
+        </CardBlock>
+        <CardBlock title={copy.blockFactors}>
+          <TextField id={`pcb-iva-${card.key}`} label={copy.ivaFactor} value={ivaFactor} readOnly inputClassName={calcClass} />
           <TextField id={quoteFieldId('assembly.isrPcb')} label={copy.isrPcb} inputMode="decimal" value={assembly.isrPcb} disabled={disabled} onChange={(event) => factor({ isrPcb: event.target.value })} />
           <TextField id={quoteFieldId('assembly.dhlPcbUsd')} label={copy.dhlPcb} inputMode="decimal" value={assembly.dhlPcbUsd} disabled={disabled} onChange={(event) => factor({ dhlPcbUsd: event.target.value })} />
           <TextField id={quoteFieldId('assembly.ajPcb')} label={copy.ajPcb} inputMode="decimal" value={assembly.ajPcb} disabled={disabled} onChange={(event) => factor({ ajPcb: event.target.value })} />
           <TextField id={quoteFieldId('assembly.releaseFactor')} label={copy.releaseFactor} inputMode="decimal" value={assembly.releaseFactor} disabled={disabled} onChange={(event) => factor({ releaseFactor: event.target.value })} />
-          <TextField id={`pcb-aj-${card.key}`} label={copy.pcbAjUsd} value={shown(calculated?.pcb.ajUsd)} readOnly inputClassName={calcClass} />
-        </div>
+        </CardBlock>
+        <CardBlock title={copy.blockCosts}>
+          <TextField id={quoteFieldId(`${base}.pcb.purchaseUsd`)} label={copy.purchaseCost} inputMode="decimal" value={card.pcb.purchaseUsd} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, purchaseUsd: event.target.value } })} />
+          <TextField id={quoteFieldId(`${base}.pcb.shippingUsd`)} label={copy.shippingCost} inputMode="decimal" value={card.pcb.shippingUsd} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, shippingUsd: event.target.value } })} />
+          <TextField id={`pcb-tax-${card.key}`} label={copy.taxUsd} value={shown(pcbMoney.taxUsd)} readOnly inputClassName={calcClass} />
+          <TextField id={`pcb-release-${card.key}`} label={copy.releaseUsd} value={shown(pcbMoney.extraUsd)} readOnly inputClassName={calcClass} />
+          <TextField id={`pcb-total-usd-${card.key}`} label={copy.pcbTotalUsd} value={shown(pcbMoney.totalUsd)} readOnly inputClassName={calcClass} />
+        </CardBlock>
+        <CardBlock title={copy.blockTotals}>
+          <TextField id={`pcb-aj-${card.key}`} label={copy.pcbAjUsd} value={shown(pcbMoney.ajUsd)} readOnly inputClassName={calcClass} />
+          <PendingField label={copy.pcbAjTotalPending} note={copy.pendingValue} />
+          <TextField id={`pcb-total-currency-${card.key}`} label={copy.totalInCurrency.replace('{currency}', moneyCode)} value={shown(pcbMoney.totalCurrency)} readOnly inputClassName={calcClass} />
+          <TextField id={`pcb-per-${card.key}`} label={copy.perPcb.replace('{currency}', moneyCode)} value={shown(pcbMoney.perPiece)} readOnly inputClassName={calcClass} />
+        </CardBlock>
       </div>
-      <div>
+      <div className="space-y-4">
         <h3 className={AppTextStyles.h3}>{copy.assemblyTitle}</h3>
-        <div className="assembly-fields mt-4">
+        <CardBlock title={copy.blockGeneral}>
+          <TextField id={quoteFieldId(`${base}.assemblyService.name`)} label={copy.serviceName} className="field-span-2" value={card.assemblyService.name} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, name: event.target.value } })} />
           <SelectField id={quoteFieldId(`${base}.assemblyService.layers`)} label={copy.layers} value={card.assemblyService.layers} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, layers: event.target.value } })}>
             <option value="">{copy.layerEmpty}</option>
             {ASSEMBLY_LAYER_VALUES.map((value) => <option key={value} value={value}>{value}</option>)}
@@ -300,14 +339,42 @@ function CardEditor({
           <TextField id={quoteFieldId(`${base}.assemblyService.smt`)} label={copy.smt} inputMode="numeric" value={card.assemblyService.smt} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, smt: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.assemblyService.th`)} label={copy.th} inputMode="numeric" value={card.assemblyService.th} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, th: event.target.value } })} />
           <TextField id={quoteFieldId(`${base}.assemblyService.leadTime`)} label={copy.leadTime} value={card.assemblyService.leadTime} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, leadTime: event.target.value } })} />
-          <TextField id={quoteFieldId(`${base}.assemblyService.costUsd`)} label={copy.assemblyCost} inputMode="decimal" value={card.assemblyService.costUsd} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, costUsd: event.target.value } })} />
+        </CardBlock>
+        <CardBlock title={copy.blockFactors}>
+          <TextField id={`assembly-iva-${card.key}`} label={copy.ivaFactor} value={ivaFactor} readOnly inputClassName={calcClass} />
           <TextField id={quoteFieldId('assembly.isrAssembly')} label={copy.isrAssembly} inputMode="decimal" value={assembly.isrAssembly} disabled={disabled} onChange={(event) => factor({ isrAssembly: event.target.value })} />
-          <TextField id={quoteFieldId('assembly.dhlAssemblyUsd')} label={copy.dhlAssembly} hint={copy.dhlAssemblyHint} inputMode="decimal" value={assembly.dhlAssemblyUsd} disabled={disabled} onChange={(event) => factor({ dhlAssemblyUsd: event.target.value })} />
           <TextField id={quoteFieldId('assembly.ajAssembly')} label={copy.ajAssembly} inputMode="decimal" value={assembly.ajAssembly} disabled={disabled} onChange={(event) => factor({ ajAssembly: event.target.value })} />
-          <TextField id={`asm-aj-${card.key}`} label={copy.assemblyAjUsd} value={shown(calculated?.assemblyService.ajUsd)} readOnly inputClassName={calcClass} />
-        </div>
+          <TextField id={quoteFieldId('assembly.dhlAssemblyUsd')} label={copy.dhlAssembly} inputMode="decimal" value={assembly.dhlAssemblyUsd} disabled={disabled} onChange={(event) => factor({ dhlAssemblyUsd: event.target.value })} />
+        </CardBlock>
+        <CardBlock title={copy.blockCosts}>
+          <TextField id={quoteFieldId(`${base}.assemblyService.costUsd`)} label={copy.assemblyCost} inputMode="decimal" value={card.assemblyService.costUsd} disabled={disabled} onChange={(event) => onChange({ assemblyService: { ...card.assemblyService, costUsd: event.target.value } })} />
+          <TextField id={`asm-tax-${card.key}`} label={copy.taxUsd} value={shown(assemblyMoney.taxUsd)} readOnly inputClassName={calcClass} />
+          <TextField id={`asm-aj-${card.key}`} label={copy.assemblyAjUsd} value={shown(assemblyMoney.ajUsd)} readOnly inputClassName={calcClass} />
+        </CardBlock>
+        <CardBlock title={copy.blockTotals}>
+          <TextField id={`asm-total-${card.key}`} label={copy.totalInCurrency.replace('{currency}', moneyCode)} value={shown(assemblyMoney.totalCurrency)} readOnly inputClassName={calcClass} />
+          <TextField id={`asm-per-${card.key}`} label={copy.perAssembly.replace('{currency}', moneyCode)} value={shown(assemblyMoney.perPiece)} readOnly inputClassName={calcClass} />
+        </CardBlock>
       </div>
     </section>
+  )
+}
+
+function CardBlock({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-border p-4">
+      <h4 className="font-semibold text-ink">{title}</h4>
+      <div className="assembly-fields mt-4">{children}</div>
+    </div>
+  )
+}
+
+function PendingField({ label, note }: { label: string; note: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border px-3 py-3">
+      <span className="text-sm font-medium text-ink">{label}</span>
+      <p className="mt-2 text-sm text-ink-muted">{note}</p>
+    </div>
   )
 }
 

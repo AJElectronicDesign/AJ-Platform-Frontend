@@ -107,3 +107,96 @@ function divideMoney(cents: bigint, quantity: bigint): bigint {
   const remainder = cents % quantity
   return remainder * 2n >= quantity ? quotient + 1n : quotient
 }
+
+export interface SectionAmounts {
+  taxUsd: string | null
+  extraUsd: string | null
+  totalUsd: string | null
+  ajUsd: string | null
+  totalCurrency: string | null
+  perPiece: string | null
+}
+
+/** PCB costs from CONTRATO_ENSAMBLES_V2. `extraUsd` is the release amount. */
+export function pcbAmounts(input: {
+  purchaseUsd: string
+  shippingUsd: string
+  ivaFactor: string
+  isrPcb: string
+  releaseFactor: string
+  dhlPcbUsd: string
+  ajPcb: string
+  sellRate: string
+  quantity: string
+  currency: string
+}): SectionAmounts {
+  const purchase = money(input.purchaseUsd) ?? 0n
+  const shipping = money(input.shippingUsd) ?? 0n
+  const iva = factor(input.ivaFactor)
+  const isr = factor(input.isrPcb)
+  const releaseFactor = factor(input.releaseFactor)
+  const dhl = money(input.dhlPcbUsd) ?? 0n
+  const aj = factor(input.ajPcb)
+  if (iva == null || isr == null || releaseFactor == null || aj == null) {
+    return blankSection()
+  }
+  if (money(input.purchaseUsd) == null && input.purchaseUsd.trim()) return blankSection()
+  if (money(input.shippingUsd) == null && input.shippingUsd.trim()) return blankSection()
+  const tax = mulTwoFactors(purchase + shipping, iva, isr)
+  const release = mulFactor(tax, releaseFactor) + dhl
+  const total = tax + release
+  const ajUsd = mulFactor(total, aj)
+  return finishSection(tax, release, total, ajUsd, input.sellRate, input.quantity, input.currency)
+}
+
+/** Assembly service costs from CONTRATO_ENSAMBLES_V2. `extraUsd` is the AJ amount. */
+export function assemblyServiceAmounts(input: {
+  costUsd: string
+  ivaFactor: string
+  isrAssembly: string
+  ajAssembly: string
+  sellRate: string
+  quantity: string
+  currency: string
+}): SectionAmounts {
+  const cost = money(input.costUsd) ?? 0n
+  const iva = factor(input.ivaFactor)
+  const isr = factor(input.isrAssembly)
+  const aj = factor(input.ajAssembly)
+  if (iva == null || isr == null || aj == null) return blankSection()
+  if (money(input.costUsd) == null && input.costUsd.trim()) return blankSection()
+  const tax = mulTwoFactors(cost, iva, isr)
+  const ajUsd = mulFactor(tax, aj)
+  return finishSection(tax, ajUsd, ajUsd, ajUsd, input.sellRate, input.quantity, input.currency)
+}
+
+function blankSection(): SectionAmounts {
+  return { taxUsd: null, extraUsd: null, totalUsd: null, ajUsd: null, totalCurrency: null, perPiece: null }
+}
+
+function finishSection(
+  tax: bigint,
+  extra: bigint,
+  total: bigint,
+  ajUsd: bigint,
+  sellRate: string,
+  quantity: string,
+  currency: string,
+): SectionAmounts {
+  const rate = currency === 'USD' ? 1_000_000n : rateOf(sellRate)
+  const totalCurrency = rate == null ? null : mulRate(ajUsd, rate)
+  const pieces = pieceCount(quantity)
+  const perPiece = totalCurrency != null && pieces != null ? divideMoney(totalCurrency, pieces) : null
+  return {
+    taxUsd: formatScaled(tax, 2),
+    extraUsd: formatScaled(extra, 2),
+    totalUsd: formatScaled(total, 2),
+    ajUsd: formatScaled(ajUsd, 2),
+    totalCurrency: totalCurrency == null ? null : formatScaled(totalCurrency, 2),
+    perPiece: perPiece == null ? null : formatScaled(perPiece, 2),
+  }
+}
+
+function mulTwoFactors(cents: bigint, leftScale4: bigint, rightScale4: bigint): bigint {
+  return roundHalfAwayFromZero(cents * leftScale4 * rightScale4, 10, 2)
+}
