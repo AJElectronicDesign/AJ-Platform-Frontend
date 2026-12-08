@@ -151,5 +151,18 @@ describe('parseAssemblyCalculation', () => {
     expect(parsed.assembly.cards[0]?.pcb.hasImage).toBe(false)
     expect(parsed.assembly.cards[0]?.components.mouserAjUsd).toBe('127.60')
     expect(parsed.lines[0]?.cardId).toBeNull()
+    expect(parsed.assembly.includeComponents).toBe(true)
+    expect(parsed.assembly.includePcb).toBe(true)
+  })
+
+  it('loads saved section flags and defaults them to true when the response omits them', () => {
+    const withFlags = calculateResponse()
+    Object.assign(withFlags.assembly, { includeComponents: false, includePcb: true })
+    expect(parseAssemblyCalculation(withFlags).assembly.includeComponents).toBe(false)
+    expect(parseAssemblyCalculation(withFlags).assembly.includePcb).toBe(true)
+
+    const omitted = calculateResponse()
+    expect(parseAssemblyCalculation(omitted).assembly.includeComponents).toBe(true)
+    expect(parseAssemblyCalculation(omitted).assembly.includePcb).toBe(true)
   })
 })

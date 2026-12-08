@@ -26,6 +26,18 @@ export interface AssemblyFieldIssue {
   key: AssemblyIssueKey
 }
 
+function readSectionFactor(raw: string, path: string, issues: AssemblyFieldIssue[], included: boolean): string | null {
+  if (included) return readFactor(raw, path, issues)
+  const ignored: AssemblyFieldIssue[] = []
+  return readFactor(raw, path, ignored) ?? '1.0000'
+}
+
+function readSectionMoney(raw: string, path: string, issues: AssemblyFieldIssue[], included: boolean): string | null {
+  if (included) return readMoney(raw, path, issues, true)
+  const ignored: AssemblyFieldIssue[] = []
+  return readMoney(raw, path, ignored, true) ?? '0.00'
+}
+
 function push(issues: AssemblyFieldIssue[], path: string, key: AssemblyIssueKey): void {
   issues.push({ path, key })
 }
@@ -98,30 +110,18 @@ function readText(raw: string, max: number, path: string, issues: AssemblyFieldI
   return trimmed
 }
 
-function readCard(card: CardFormValues, index: number, issues: AssemblyFieldIssue[]): AssemblyCardInput | null {
+function readCard(
+  card: CardFormValues,
+  index: number,
+  issues: AssemblyFieldIssue[],
+  includeComponents: boolean,
+  includePcb: boolean,
+): AssemblyCardInput | null {
   const base = `assembly.cards.${index}`
   const before = issues.length
   const name = readText(card.name, 160, `${base}.name`, issues)
-  const excelName = readText(card.components.excelName, 160, `${base}.components.excelName`, issues)
-  const lead = readText(card.components.leadTime, 120, `${base}.components.leadTime`, issues)
-  const mpnCount = readCount(card.components.mpnCount, `${base}.components.mpnCount`, issues)
-  const unavailable = readCount(card.components.unavailableCount, `${base}.components.unavailableCount`, issues)
-  const mouser = readMoney(card.components.mouserUsd, `${base}.components.mouserUsd`, issues, true)
-  const digikey: { digikeyUsd: string; taxesEuaUsd: string }[] = []
-  card.components.digikey.forEach((row, rowIndex) => {
-    if (!row.digikeyUsd.trim() && !row.taxesEuaUsd.trim()) return
-    const amount = readMoney(row.digikeyUsd, `${base}.components.digikey.${rowIndex}.digikeyUsd`, issues, false)
-    const taxes = readMoney(row.taxesEuaUsd, `${base}.components.digikey.${rowIndex}.taxesEuaUsd`, issues, true)
-    if (amount && taxes) digikey.push({ digikeyUsd: amount, taxesEuaUsd: taxes })
-  })
-  if (digikey.length > 50) push(issues, `${base}.components.digikey`, 'assemblyDigikey')
-  const pcbName = readText(card.pcb.name, 160, `${base}.pcb.name`, issues)
-  const layers = readText(card.pcb.layers, 40, `${base}.pcb.layers`, issues)
-  const size = readText(card.pcb.size, 80, `${base}.pcb.size`, issues)
-  const color = readText(card.pcb.color, 40, `${base}.pcb.color`, issues)
-  const pcbLead = readText(card.pcb.leadTime, 120, `${base}.pcb.leadTime`, issues)
-  const purchase = readMoney(card.pcb.purchaseUsd, `${base}.pcb.purchaseUsd`, issues, true)
-  const shipping = readMoney(card.pcb.shippingUsd, `${base}.pcb.shippingUsd`, issues, true)
+  const components = readComponents(card, index, issues, includeComponents)
+  const pcb = readPcb(card, index, issues, includePcb)
   const serviceName = readText(card.assemblyService.name, 160, `${base}.assemblyService.name`, issues)
   const serviceLayers = readText(card.assemblyService.layers, 40, `${base}.assemblyService.layers`, issues)
   const serviceLead = readText(card.assemblyService.leadTime, 120, `${base}.assemblyService.leadTime`, issues)
@@ -132,18 +132,8 @@ function readCard(card: CardFormValues, index: number, issues: AssemblyFieldIssu
   if (
     issues.length > before ||
     name == null ||
-    excelName === undefined ||
-    lead === undefined ||
-    mpnCount === undefined ||
-    unavailable === undefined ||
-    !mouser ||
-    pcbName === undefined ||
-    layers === undefined ||
-    size === undefined ||
-    color === undefined ||
-    pcbLead === undefined ||
-    !purchase ||
-    !shipping ||
+    !components ||
+    !pcb ||
     serviceName === undefined ||
     serviceLayers === undefined ||
     serviceLead === undefined ||
@@ -156,8 +146,8 @@ function readCard(card: CardFormValues, index: number, issues: AssemblyFieldIssu
   }
   return {
     name,
-    components: { excelName, mpnCount, unavailableCount: unavailable, leadTime: lead, mouserUsd: mouser, digikey },
-    pcb: { name: pcbName, layers, size, color, leadTime: pcbLead, purchaseUsd: purchase, shippingUsd: shipping },
+    components,
+    pcb,
     assemblyService: {
       name: serviceName,
       layers: serviceLayers,
@@ -168,6 +158,75 @@ function readCard(card: CardFormValues, index: number, issues: AssemblyFieldIssu
       costUsd: cost,
     },
   }
+}
+
+function readComponents(
+  card: CardFormValues,
+  index: number,
+  issues: AssemblyFieldIssue[],
+  included: boolean,
+): AssemblyCardInput['components'] | null {
+  const base = `assembly.cards.${index}`
+  const bucket = included ? issues : []
+  const excelName = readText(card.components.excelName, 160, `${base}.components.excelName`, bucket)
+  const lead = readText(card.components.leadTime, 120, `${base}.components.leadTime`, bucket)
+  const mpnCount = readCount(card.components.mpnCount, `${base}.components.mpnCount`, bucket)
+  const unavailable = readCount(card.components.unavailableCount, `${base}.components.unavailableCount`, bucket)
+  const mouser = readMoney(card.components.mouserUsd, `${base}.components.mouserUsd`, bucket, true)
+  const digikey: { digikeyUsd: string; taxesEuaUsd: string }[] = []
+  card.components.digikey.forEach((row, rowIndex) => {
+    if (!row.digikeyUsd.trim() && !row.taxesEuaUsd.trim()) return
+    const amount = readMoney(row.digikeyUsd, `${base}.components.digikey.${rowIndex}.digikeyUsd`, bucket, false)
+    const taxes = readMoney(row.taxesEuaUsd, `${base}.components.digikey.${rowIndex}.taxesEuaUsd`, bucket, true)
+    if (amount && taxes) digikey.push({ digikeyUsd: amount, taxesEuaUsd: taxes })
+  })
+  if (digikey.length > 50) push(bucket, `${base}.components.digikey`, 'assemblyDigikey')
+  if (!included) {
+    return {
+      excelName: excelName === undefined ? null : excelName,
+      mpnCount: mpnCount === undefined ? null : mpnCount,
+      unavailableCount: unavailable === undefined ? null : unavailable,
+      leadTime: lead === undefined ? null : lead,
+      mouserUsd: mouser ?? '0.00',
+      digikey: digikey.slice(0, 50),
+    }
+  }
+  if (excelName === undefined || lead === undefined || mpnCount === undefined || unavailable === undefined || !mouser) {
+    return null
+  }
+  return { excelName, mpnCount, unavailableCount: unavailable, leadTime: lead, mouserUsd: mouser, digikey }
+}
+
+function readPcb(
+  card: CardFormValues,
+  index: number,
+  issues: AssemblyFieldIssue[],
+  included: boolean,
+): AssemblyCardInput['pcb'] | null {
+  const base = `assembly.cards.${index}`
+  const bucket = included ? issues : []
+  const pcbName = readText(card.pcb.name, 160, `${base}.pcb.name`, bucket)
+  const layers = readText(card.pcb.layers, 40, `${base}.pcb.layers`, bucket)
+  const size = readText(card.pcb.size, 80, `${base}.pcb.size`, bucket)
+  const color = readText(card.pcb.color, 40, `${base}.pcb.color`, bucket)
+  const pcbLead = readText(card.pcb.leadTime, 120, `${base}.pcb.leadTime`, bucket)
+  const purchase = readMoney(card.pcb.purchaseUsd, `${base}.pcb.purchaseUsd`, bucket, true)
+  const shipping = readMoney(card.pcb.shippingUsd, `${base}.pcb.shippingUsd`, bucket, true)
+  if (!included) {
+    return {
+      name: pcbName === undefined ? null : pcbName,
+      layers: layers === undefined ? null : layers,
+      size: size === undefined ? null : size,
+      color: color === undefined ? null : color,
+      leadTime: pcbLead === undefined ? null : pcbLead,
+      purchaseUsd: purchase ?? '0.00',
+      shippingUsd: shipping ?? '0.00',
+    }
+  }
+  if (pcbName === undefined || layers === undefined || size === undefined || color === undefined || pcbLead === undefined || !purchase || !shipping) {
+    return null
+  }
+  return { name: pcbName, layers, size, color, leadTime: pcbLead, purchaseUsd: purchase, shippingUsd: shipping }
 }
 
 export function readAssemblyInput(
@@ -194,19 +253,19 @@ export function readAssemblyInput(
   if (!isPaymentTerms(form.paymentTerms)) push(issues, 'assembly.paymentTerms', 'assemblyTerms')
   const issued = form.issuedOn.trim()
   if (issued && !/^\d{4}-\d{2}-\d{2}$/.test(issued)) push(issues, 'assembly.issuedOn', 'validUntil')
-  const isrComponents = readFactor(form.isrComponents, 'assembly.isrComponents', issues)
-  const dhlComponents = readMoney(form.dhlComponentsUsd, 'assembly.dhlComponentsUsd', issues, true)
-  const isrPcb = readFactor(form.isrPcb, 'assembly.isrPcb', issues)
-  const dhlPcb = readMoney(form.dhlPcbUsd, 'assembly.dhlPcbUsd', issues, true)
+  const isrComponents = readSectionFactor(form.isrComponents, 'assembly.isrComponents', issues, form.includeComponents)
+  const dhlComponents = readSectionMoney(form.dhlComponentsUsd, 'assembly.dhlComponentsUsd', issues, form.includeComponents)
+  const isrPcb = readSectionFactor(form.isrPcb, 'assembly.isrPcb', issues, form.includePcb)
+  const dhlPcb = readSectionMoney(form.dhlPcbUsd, 'assembly.dhlPcbUsd', issues, form.includePcb)
   const isrAssembly = readFactor(form.isrAssembly, 'assembly.isrAssembly', issues)
   const dhlAssembly = readMoney(form.dhlAssemblyUsd, 'assembly.dhlAssemblyUsd', issues, true)
-  const ajComponents = readFactor(form.ajComponents, 'assembly.ajComponents', issues)
-  const ajDigikey = readFactor(form.ajDigikey, 'assembly.ajDigikey', issues)
-  const ajPcb = readFactor(form.ajPcb, 'assembly.ajPcb', issues)
+  const ajComponents = readSectionFactor(form.ajComponents, 'assembly.ajComponents', issues, form.includeComponents)
+  const ajDigikey = readSectionFactor(form.ajDigikey, 'assembly.ajDigikey', issues, form.includeComponents)
+  const ajPcb = readSectionFactor(form.ajPcb, 'assembly.ajPcb', issues, form.includePcb)
   const ajAssembly = readFactor(form.ajAssembly, 'assembly.ajAssembly', issues)
-  const release = readFactor(form.releaseFactor, 'assembly.releaseFactor', issues)
+  const release = readSectionFactor(form.releaseFactor, 'assembly.releaseFactor', issues, form.includePcb)
   if (form.cards.length < 1 || form.cards.length > 20) push(issues, 'assembly.cards', 'assemblyCards')
-  const cards = form.cards.map((card, index) => readCard(card, index, issues))
+  const cards = form.cards.map((card, index) => readCard(card, index, issues, form.includeComponents, form.includePcb))
   const source = currency === 'USD' ? 'manual' : form.exchangeRateSource
   let exchangeRateDate: string | null = null
   if (source === 'frankfurter') {
@@ -242,6 +301,8 @@ export function readAssemblyInput(
     exchangeRateDate,
     paymentTerms: form.paymentTerms,
     addVat: form.addVat,
+    includeComponents: form.includeComponents,
+    includePcb: form.includePcb,
     issuedOn: issued || null,
     isrComponents,
     dhlComponentsUsd: dhlComponents,

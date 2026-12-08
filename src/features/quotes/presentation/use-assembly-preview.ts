@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { readAssemblyInput } from '@/features/quotes/domain/assembly-input'
 import type { AssemblyCalculation, AssemblyFormValues } from '@/features/quotes/domain/assembly'
+import { applyIncludedSections } from '@/features/quotes/domain/included-sections'
 import type { Currency } from '@/features/clients/domain/client'
 import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
 import { quoteBannerMessage } from '@/features/quotes/presentation/messages'
@@ -67,7 +68,8 @@ export function useAssemblyPreview({
             return
           }
 
-          setPreview(next)
+          const body = JSON.parse(serialized) as { assembly: AssemblyFormValues }
+          setPreview(applyIncludedSections(next, body.assembly))
           setError(null)
           setStatus('ready')
         })

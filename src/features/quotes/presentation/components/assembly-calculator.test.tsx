@@ -48,6 +48,8 @@ describe('AssemblyCalculator', () => {
     renderCalculator('es')
     expect(screen.getByRole('button', { name: es.assembly.addCard })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: new RegExp(es.assembly.addVat) })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: es.assembly.addComponents })).toHaveProperty('checked', true)
+    expect(screen.getByRole('checkbox', { name: es.assembly.addPcb })).toHaveProperty('checked', true)
     expect(screen.getAllByDisplayValue('1.16').every((field) => field.hasAttribute('readonly'))).toBe(true)
     expect(screen.queryByText(es.assembly.calcLines)).toBeNull()
     expect(screen.queryByText(es.assembly.manualItems)).toBeNull()
@@ -208,6 +210,57 @@ describe('AssemblyCalculator', () => {
     expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '227.37')
     expect(screen.getByLabelText('Total Components (MXN)')).toHaveProperty('value', '4,547.46')
     expect(screen.getByLabelText('Per Component (MXN)')).toHaveProperty('value', '454.75')
+  })
+
+  it('hides a section without clearing it, and can show assembly alone, with PCB, or with components', () => {
+    window.localStorage.setItem('aj-locale', 'es')
+    window.localStorage.setItem('aj-theme', 'light')
+
+    function Harness() {
+      const [assembly, setAssembly] = useState(emptyAssemblyForm)
+      return (
+        <I18nProvider>
+          <ThemeProvider>
+            <AssemblyCalculator
+              assembly={assembly}
+              currency="MXN"
+              disabled={false}
+              fieldErrors={{}}
+              preview={null}
+              rate={null}
+              rateStatus="idle"
+              profile={null}
+              profileFailed={false}
+              buyFollowsSell
+              onChange={setAssembly}
+              onCurrency={vi.fn()}
+              onBuyEdited={vi.fn()}
+              onFactorsEdited={vi.fn()}
+              onTermsEdited={vi.fn()}
+            />
+          </ThemeProvider>
+        </I18nProvider>
+      )
+    }
+
+    render(<Harness />)
+    fireEvent.change(screen.getByLabelText(es.assembly.mouserCost), { target: { value: '175.01' } })
+    fireEvent.change(screen.getByLabelText(es.assembly.purchaseCost), { target: { value: '60.6' } })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: es.assembly.addPcb }))
+    expect(screen.queryByRole('heading', { level: 3, name: es.assembly.pcbTitle })).toBeNull()
+    expect(screen.queryByLabelText(es.assembly.purchaseCost)).toBeNull()
+    expect(screen.getByRole('heading', { level: 3, name: es.assembly.componentsTitle })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: es.assembly.assemblyTitle })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: es.assembly.addComponents }))
+    expect(screen.queryByRole('heading', { level: 3, name: es.assembly.componentsTitle })).toBeNull()
+    expect(screen.getByRole('heading', { level: 3, name: es.assembly.assemblyTitle })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: es.assembly.addComponents }))
+    expect(screen.getByLabelText(es.assembly.mouserCost)).toHaveProperty('value', '175.01')
+    fireEvent.click(screen.getByRole('checkbox', { name: es.assembly.addPcb }))
+    expect(screen.getByLabelText(es.assembly.purchaseCost)).toHaveProperty('value', '60.6')
   })
 
   it('adds a second card', () => {

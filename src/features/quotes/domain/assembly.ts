@@ -127,6 +127,8 @@ export interface AssemblyFormValues {
   exchangeRateDate: string
   paymentTerms: PaymentTerms | ''
   addVat: boolean
+  includeComponents: boolean
+  includePcb: boolean
   isrComponents: string
   dhlComponentsUsd: string
   isrPcb: string
@@ -192,6 +194,8 @@ export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
     exchangeRateDate: '',
     paymentTerms: '',
     addVat: true,
+    includeComponents: true,
+    includePcb: true,
     isrComponents: trimTrailingZeros(defaults.isrFactor),
     dhlComponentsUsd: trimTrailingZeros(defaults.dhlUsd),
     isrPcb: trimTrailingZeros(defaults.isrFactor),
@@ -313,6 +317,8 @@ export interface AssemblyResource {
   exchangeRateDate: string | null
   paymentTerms: PaymentTerms
   addVat: boolean
+  includeComponents: boolean
+  includePcb: boolean
   ivaFactor: string
   issuedOn: string
   factors: {
@@ -369,6 +375,8 @@ export interface AssemblyInput {
   exchangeRateDate: string | null
   paymentTerms: PaymentTerms
   addVat: boolean
+  includeComponents: boolean
+  includePcb: boolean
   issuedOn: string | null
   isrComponents: string
   dhlComponentsUsd: string
@@ -421,6 +429,8 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
     exchangeRateDate: resource.exchangeRateDate ?? '',
     paymentTerms: resource.paymentTerms,
     addVat: resource.addVat,
+    includeComponents: resource.includeComponents,
+    includePcb: resource.includePcb,
     isrComponents: trimTrailingZeros(resource.factors.isrComponents),
     dhlComponentsUsd: trimTrailingZeros(resource.factors.dhlComponentsUsd),
     isrPcb: trimTrailingZeros(resource.factors.isrPcb),

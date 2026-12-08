@@ -146,13 +146,23 @@ export function AssemblyCalculator({
               <option value="net_120">{copy.terms.net_120}</option>
             </SelectField>
           </div>
-          <label className="mt-4 flex items-start gap-3">
-            <input id="quote-add-vat" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={assembly.addVat} disabled={disabled} onChange={(event) => patch({ addVat: event.target.checked })} />
-            <span>
-              <span className={AppTextStyles.label}>{copy.addVat}</span>
-              <span className={cn(AppTextStyles.caption, 'mt-1 block')}>{copy.addVatHint}</span>
-            </span>
-          </label>
+          <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
+            <label className="flex items-start gap-3">
+              <input id="quote-add-vat" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={assembly.addVat} disabled={disabled} onChange={(event) => patch({ addVat: event.target.checked })} />
+              <span>
+                <span className={AppTextStyles.label}>{copy.addVat}</span>
+                <span className={cn(AppTextStyles.caption, 'mt-1 block')}>{copy.addVatHint}</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input id="quote-add-components" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={assembly.includeComponents} disabled={disabled} onChange={(event) => patch({ includeComponents: event.target.checked })} />
+              <span className={AppTextStyles.label}>{copy.addComponents}</span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input id="quote-add-pcb" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={assembly.includePcb} disabled={disabled} onChange={(event) => patch({ includePcb: event.target.checked })} />
+              <span className={AppTextStyles.label}>{copy.addPcb}</span>
+            </label>
+          </div>
           <div className="assembly-fields mt-4">
             <TextField id="assembly-iva-factor" label={copy.ivaFactor} value={iva} readOnly hint={copy.ivaLocked} inputClassName={calcClass} />
           </div>
@@ -234,7 +244,7 @@ function CardEditor({
       <div className="assembly-fields">
         <TextField id={quoteFieldId(`${base}.name`)} label={copy.cardName} className="field-span-2" value={card.name} disabled={disabled} error={fieldErrors[`${base}.name`]} onChange={(event) => onChange({ name: event.target.value })} />
       </div>
-      <div className="space-y-4">
+      {assembly.includeComponents ? <div className="space-y-4">
         <h3 className={AppTextStyles.h3}>{copy.componentsTitle}</h3>
         <CardBlock title={copy.blockGeneral}>
           <TextField id={quoteFieldId(`${base}.components.excelName`)} label={copy.excelName} className="field-span-2" value={card.components.excelName} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, excelName: event.target.value } })} />
@@ -279,8 +289,8 @@ function CardEditor({
           <TextField id={`components-total-currency-${card.key}`} label={copy.totalComponentsCurrency.replace('{currency}', moneyCode)} value={shown(amounts.totalCurrency)} readOnly inputClassName={calcClass} />
           <TextField id={`components-per-piece-${card.key}`} label={copy.perComponent.replace('{currency}', moneyCode)} value={shown(amounts.perPiece)} readOnly inputClassName={calcClass} />
         </CardBlock>
-      </div>
-      <div className="space-y-4">
+      </div> : null}
+      {assembly.includePcb ? <div className="space-y-4">
         <h3 className={AppTextStyles.h3}>{copy.pcbTitle}</h3>
         <CardBlock title={copy.blockGeneral}>
           <TextField id={quoteFieldId(`${base}.pcb.name`)} label={copy.pcbName} className="field-span-2" value={card.pcb.name} disabled={disabled} onChange={(event) => onChange({ pcb: { ...card.pcb, name: event.target.value } })} />
@@ -326,7 +336,7 @@ function CardEditor({
           <TextField id={`pcb-total-currency-${card.key}`} label={copy.totalInCurrency.replace('{currency}', moneyCode)} value={shown(pcbMoney.totalCurrency)} readOnly inputClassName={calcClass} />
           <TextField id={`pcb-per-${card.key}`} label={copy.perPcb.replace('{currency}', moneyCode)} value={shown(pcbMoney.perPiece)} readOnly inputClassName={calcClass} />
         </CardBlock>
-      </div>
+      </div> : null}
       <div className="space-y-4">
         <h3 className={AppTextStyles.h3}>{copy.assemblyTitle}</h3>
         <CardBlock title={copy.blockGeneral}>

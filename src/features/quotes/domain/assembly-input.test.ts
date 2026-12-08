@@ -44,6 +44,8 @@ describe('readAssemblyInput', () => {
 
     const issues = readAssemblyInput(form, 'MXN', [])
     expect(issues?.addVat).toBe(true)
+    expect(issues?.includeComponents).toBe(true)
+    expect(issues?.includePcb).toBe(true)
     expect(issues?.paymentTerms).toBe('net_30')
     expect(issues?.cards).toHaveLength(1)
     expect(issues?.cards[0]?.components.digikey).toEqual([{ digikeyUsd: '100.00', taxesEuaUsd: '39.00' }])
@@ -68,6 +70,66 @@ describe('parseCreateQuote assembly', () => {
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
     expect(parsed.payload.assembly?.cards).toHaveLength(1)
+    expect(parsed.payload.assembly?.includeComponents).toBe(true)
+    expect(parsed.payload.assembly?.includePcb).toBe(true)
     expect(parsed.payload.exchangeRate).toBe('20.000000')
+  })
+
+  it('does not require a section that is turned off and still sends what was captured', () => {
+    const values = emptyQuoteForm('3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11')
+    values.type = 'assemblies'
+    values.currency = 'MXN'
+    values.assembly.quantity = '10'
+    values.assembly.usdSellRate = '20'
+    values.assembly.paymentTerms = 'net_60'
+    values.assembly.includeComponents = false
+    values.assembly.includePcb = false
+    values.assembly.ajComponents = ''
+    values.assembly.ajPcb = 'no'
+    values.assembly.cards[0]!.name = 'Tarjeta 1'
+    values.assembly.cards[0]!.components.mouserUsd = '175.01'
+    values.assembly.cards[0]!.pcb.purchaseUsd = 'abc'
+    values.assembly.cards[0]!.assemblyService.costUsd = '212'
+
+    const parsed = parseCreateQuote(values)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.payload.assembly?.includeComponents).toBe(false)
+    expect(parsed.payload.assembly?.includePcb).toBe(false)
+    expect(parsed.payload.assembly?.cards[0]?.components.mouserUsd).toBe('175.01')
+    expect(parsed.payload.assembly?.cards[0]?.pcb.purchaseUsd).toBe('0.00')
+    expect(parsed.payload.assembly?.cards[0]?.assemblyService.costUsd).toBe('212.00')
+  })
+
+  it('still requires the assembly section when the other two are off', () => {
+    const values = emptyQuoteForm('3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11')
+    values.type = 'assemblies'
+    values.currency = 'MXN'
+    values.assembly.quantity = '10'
+    values.assembly.usdSellRate = '20'
+    values.assembly.paymentTerms = 'net_60'
+    values.assembly.includeComponents = false
+    values.assembly.includePcb = false
+    values.assembly.ajAssembly = ''
+    values.assembly.cards[0]!.name = 'Tarjeta 1'
+
+    const parsed = parseCreateQuote(values)
+    expect(parsed.ok).toBe(false)
+  })
+
+  it('requires components only while that section is on', () => {
+    const values = emptyQuoteForm('3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11')
+    values.type = 'assemblies'
+    values.currency = 'MXN'
+    values.assembly.quantity = '10'
+    values.assembly.usdSellRate = '20'
+    values.assembly.paymentTerms = 'net_60'
+    values.assembly.includePcb = false
+    values.assembly.ajComponents = ''
+    values.assembly.cards[0]!.name = 'Tarjeta 1'
+
+    expect(parseCreateQuote(values).ok).toBe(false)
+    values.assembly.includeComponents = false
+    expect(parseCreateQuote(values).ok).toBe(true)
   })
 })

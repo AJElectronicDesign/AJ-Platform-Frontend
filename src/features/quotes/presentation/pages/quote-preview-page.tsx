@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/presentation/use-auth'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
+import { previewWithoutExcludedSections } from '@/features/quotes/domain/included-sections'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
 import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
 import { buildQuotePdf, downloadPdf } from '@/features/quotes/presentation/pdf/quote-pdf'
@@ -40,10 +41,10 @@ export function QuotePreviewPage() {
       .then(async ([nextQuote, nextPreview]) => {
         if (controller.signal.aborted) return
         setQuote(nextQuote)
-        setPreview({
+        setPreview(visiblePreview(nextQuote, {
           ...nextPreview,
           notes: notesForLocale(nextPreview.notes, nextPreview.locale === 'en' ? 'en' : 'es'),
-        })
+        }))
         const urls: Record<string, string> = {}
         await Promise.all(
           (nextQuote.assembly?.cards ?? [])
@@ -76,6 +77,14 @@ export function QuotePreviewPage() {
     return () => controller.abort()
   }, [clients, locale, quoteId, repository, t.quotes.errors.unknown])
 
+  function visiblePreview(quote: QuoteDetail, document: QuotePreview): QuotePreview {
+    return previewWithoutExcludedSections(
+      document,
+      quote.assembly ?? { includeComponents: true, includePcb: true },
+      quote.vatRate,
+    )
+  }
+
   function bodyFrom(current: QuotePreview, language: PreviewLocale): SavePreviewBody {
     return {
       locale: language,
@@ -107,7 +116,7 @@ export function QuotePreviewPage() {
     setBusy(true)
     try {
       const saved = await repository.savePreview(quoteId, bodyFrom(preview, preview.locale))
-      setPreview(saved)
+      setPreview(quote ? visiblePreview(quote, saved) : saved)
       setMessage(t.quotes.notice.saved)
     } catch {
       setMessage(t.quotes.errors.unknown)
@@ -121,7 +130,7 @@ export function QuotePreviewPage() {
     setBusy(true)
     setPdfLocale(null)
     try {
-      const loaded = preview.locale === language ? preview : await repository.getPreview(quoteId, language)
+      const loaded = preview.locale === language ? preview : visiblePreview(quote, await repository.getPreview(quoteId, language))
       const document: QuotePreview = {
         ...loaded,
         locale: language,

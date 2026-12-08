@@ -26,11 +26,19 @@ export function AssemblyDetail({ assembly, currency }: { assembly: AssemblyResou
           <article key={card.id} className="border-t border-border pt-4">
             <h3 className={AppTextStyles.h3}>{card.name}</h3>
             <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Fact label={copy.mouserCost} value={formatMoney(card.components.mouserUsd, 'USD', none)} />
-              <Fact label={copy.totalInCurrency.replace('{currency}', currency)} value={formatMoney(card.components.chargedCurrency, currency, none)} />
-              <Fact label={copy.purchaseCost} value={formatMoney(card.pcb.purchaseUsd, 'USD', none)} />
-              <Fact label={copy.shippingCost} value={formatMoney(card.pcb.shippingUsd, 'USD', none)} />
-              <Fact label={copy.pcbTitle} value={formatMoney(card.pcb.chargedCurrency, currency, none)} />
+              {assembly.includeComponents ? (
+                <>
+                  <Fact label={copy.mouserCost} value={formatMoney(card.components.mouserUsd, 'USD', none)} />
+                  <Fact label={copy.totalInCurrency.replace('{currency}', currency)} value={formatMoney(card.components.chargedCurrency, currency, none)} />
+                </>
+              ) : null}
+              {assembly.includePcb ? (
+                <>
+                  <Fact label={copy.purchaseCost} value={formatMoney(card.pcb.purchaseUsd, 'USD', none)} />
+                  <Fact label={copy.shippingCost} value={formatMoney(card.pcb.shippingUsd, 'USD', none)} />
+                  <Fact label={copy.pcbTitle} value={formatMoney(card.pcb.chargedCurrency, currency, none)} />
+                </>
+              ) : null}
               <Fact label={copy.assemblyCost} value={formatMoney(card.assemblyService.costUsd, 'USD', none)} />
               <Fact label={copy.assemblyTitle} value={formatMoney(card.assemblyService.chargedCurrency, currency, none)} />
             </dl>

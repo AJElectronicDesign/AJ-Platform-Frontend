@@ -83,6 +83,11 @@ function expectBoolean(record: Record<string, unknown>, key: string): boolean {
   return value
 }
 
+function optionalBoolean(record: Record<string, unknown>, key: string, fallback: boolean): boolean {
+  if (!(key in record) || record[key] == null) return fallback
+  return expectBoolean(record, key)
+}
+
 function expectCurrency(value: unknown): Currency {
   if (value !== 'MXN' && value !== 'USD') {
     throw new InvalidQuoteResponseError()
@@ -398,6 +403,8 @@ export function parseAssemblyResource(value: unknown): AssemblyResource {
     exchangeRateDate: expectNullableString(record, 'exchangeRateDate'),
     paymentTerms,
     addVat: expectBoolean(record, 'addVat'),
+    includeComponents: optionalBoolean(record, 'includeComponents', true),
+    includePcb: optionalBoolean(record, 'includePcb', true),
     ivaFactor: expectString(record, 'ivaFactor'),
     issuedOn: expectString(record, 'issuedOn'),
     factors: {

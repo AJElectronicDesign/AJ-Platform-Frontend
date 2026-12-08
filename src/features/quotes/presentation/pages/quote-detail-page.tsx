@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/features/clients/presentation/components/confirm-dialog'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
+import { sectionIncluded, totalsFromDisplayedLines } from '@/features/quotes/domain/included-sections'
 import { vatRateToPercent } from '@/features/quotes/domain/money'
 import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
@@ -230,7 +231,17 @@ export function QuoteDetailPage() {
   }
 
   const actions = quote ? quoteActionState(quote.status, quote.items.length, Boolean(quote.deliveryOrderId)) : null
-  const sortedItems = quote ? quote.items.slice().sort((left, right) => left.position - right.position) : []
+  const flags = quote?.assembly ?? { includeComponents: true, includePcb: true }
+  const sortedItems = quote
+    ? quote.items
+        .filter((item) => sectionIncluded(item.calcSection, flags))
+        .slice()
+        .sort((left, right) => left.position - right.position)
+    : []
+  const droppedSection = quote != null && sortedItems.length !== quote.items.length
+  const adjustedTotals = droppedSection && quote
+    ? totalsFromDisplayedLines(sortedItems.map((item) => item.lineTotal), quote.includeVat, quote.vatRate)
+    : null
 
   return (
     <QuotesPage>
@@ -506,9 +517,9 @@ export function QuoteDetailPage() {
               <QuoteTotals
                 title={copy.total}
                 currency={quote.currency}
-                subtotal={quote.subtotal}
-                vatAmount={quote.vatAmount}
-                total={quote.total}
+                subtotal={adjustedTotals?.subtotal ?? quote.subtotal}
+                vatAmount={adjustedTotals?.vatAmount ?? quote.vatAmount}
+                total={adjustedTotals?.total ?? quote.total}
                 includeVat={quote.includeVat}
                 vatPercent={vatRateToPercent(quote.vatRate)}
               />
