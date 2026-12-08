@@ -22,7 +22,7 @@ describe('componentAmounts', () => {
     expect(amounts.perPiece).toBe('255.20')
   })
 
-  it('adds Digikey as cost plus DHL, times the Digikey factor, without IVA', () => {
+  it('shows Digikey tax and AJ without adding them to the Mouser total', () => {
     const amounts = componentAmounts({
       mouserUsd: '175.01',
       ivaFactor: '1.16',
@@ -37,10 +37,11 @@ describe('componentAmounts', () => {
 
     expect(amounts.mouserIvaUsd).toBe('203.01')
     expect(amounts.mouserAjUsd).toBe('227.37')
+    expect(amounts.digikeyTaxUsd).toEqual(['34.09'])
     expect(amounts.digikeyAjUsd).toEqual(['40.22'])
-    expect(amounts.totalUsd).toBe('267.60')
-    expect(amounts.totalCurrency).toBe('5351.92')
-    expect(amounts.perPiece).toBe('535.19')
+    expect(amounts.totalUsd).toBe('227.37')
+    expect(amounts.totalCurrency).toBe('4547.46')
+    expect(amounts.perPiece).toBe('454.75')
   })
 
   it('keeps the unrounded Mouser AJ when converting 175.01 at factor 1.12', () => {

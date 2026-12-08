@@ -267,6 +267,7 @@ function CardEditor({
               <div key={row.key} className="assembly-fields">
                 <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.digikeyUsd`)} label={copy.digikeyCost} inputMode="decimal" value={row.digikeyUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, digikeyUsd: event.target.value } : item) } })} />
                 <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.taxesEuaUsd`)} label={copy.taxesEua} inputMode="decimal" value={row.taxesEuaUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, taxesEuaUsd: event.target.value } : item) } })} />
+                <TextField id={`dk-tax-${row.key}`} label={copy.digikeyTax} value={shown(amounts.digikeyTaxUsd[rowIndex])} readOnly inputClassName={calcClass} />
                 <TextField id={`dk-aj-${row.key}`} label={copy.digikeyAj} value={shown(amounts.digikeyAjUsd[rowIndex])} readOnly inputClassName={calcClass} />
                 <Button type="button" size="sm" variant="ghost" className="assembly-card-button" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: card.components.digikey.filter((item) => item.key !== row.key) } })}>{copy.removeDigikey}</Button>
               </div>

@@ -8,13 +8,15 @@ import { mulExact, parseExact, roundExactToMoney } from '@/features/quotes/domai
  * Mouser AJ  = IVA × ajComponents
  * Digikey tax = cost + dhl (a sum). AJ = that tax × ajDigikey.
  * IVA and ISR are not applied to Digikey. The EUA tax input is not part of this step.
- * Total USD  = Mouser AJ + sum of Digikey AJ
+ * Digikey tax and AJ are shown on the row and do not enter the total.
+ * Total USD  = Mouser AJ only
  * Total currency = total USD × fx (fx is 1 when the quote is USD, otherwise the sell rate)
  * Per piece = total currency / quantity
  */
 export interface ComponentAmounts {
   mouserIvaUsd: string | null
   mouserAjUsd: string | null
+  digikeyTaxUsd: (string | null)[]
   digikeyAjUsd: (string | null)[]
   totalUsd: string | null
   totalCurrency: string | null
@@ -40,22 +42,22 @@ export function componentAmounts(input: {
   const mouserIva = mouser != null && iva != null ? mulExact(mouser, iva) : null
   const mouserAj = mouserIva != null && ajComponents != null ? mulExact(mouserIva, ajComponents) : null
 
-  const digikeyAj = input.digikey.map((row) => {
+  const digikey = input.digikey.map((row) => {
     if (!row.digikeyUsd.trim()) return null
     const cost = required(row.digikeyUsd)
     if (cost == null || ajDigikey == null || dhl == null) return null
-    return mulExact(cost + dhl, ajDigikey)
+    const tax = cost + dhl
+    return { tax, aj: mulExact(tax, ajDigikey) }
   })
 
-  const parts = [mouserAj, ...digikeyAj].filter((value): value is bigint => value != null)
-  const totalUsd = parts.length > 0 ? parts.reduce((sum, value) => sum + value, 0n) : null
-  const converted = convert(totalUsd, input.sellRate, input.quantity, input.currency)
+  const converted = convert(mouserAj, input.sellRate, input.quantity, input.currency)
 
   return {
     mouserIvaUsd: show(mouserIva),
     mouserAjUsd: show(mouserAj),
-    digikeyAjUsd: digikeyAj.map(show),
-    totalUsd: show(totalUsd),
+    digikeyTaxUsd: digikey.map((row) => show(row?.tax ?? null)),
+    digikeyAjUsd: digikey.map((row) => show(row?.aj ?? null)),
+    totalUsd: show(mouserAj),
     totalCurrency: show(converted.total),
     perPiece: show(converted.perPiece),
   }

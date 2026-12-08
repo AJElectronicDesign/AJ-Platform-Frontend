@@ -158,6 +158,58 @@ describe('AssemblyCalculator', () => {
     expect(screen.getByLabelText('Per Component (MXN)')).toHaveProperty('value', '255.20')
   })
 
+  it('shows the Digikey row and keeps it out of the components total', () => {
+    window.localStorage.setItem('aj-locale', 'es')
+    window.localStorage.setItem('aj-theme', 'light')
+
+    function Harness() {
+      const [assembly, setAssembly] = useState(() => {
+        const form = emptyAssemblyForm()
+        form.usdSellRate = '20'
+        form.quantity = '10'
+        form.ajComponents = '1.12'
+        form.ajDigikey = '1.18'
+        form.dhlComponentsUsd = '0.0875'
+        form.cards[0].components.mouserUsd = '175.01'
+        form.cards[0].components.digikey = [{ key: 'dk', digikeyUsd: '34', taxesEuaUsd: '' }]
+        return form
+      })
+
+      return (
+        <I18nProvider>
+          <ThemeProvider>
+            <AssemblyCalculator
+              assembly={assembly}
+              currency="MXN"
+              disabled={false}
+              fieldErrors={{}}
+              preview={null}
+              rate={null}
+              rateStatus="idle"
+              profile={null}
+              profileFailed={false}
+              buyFollowsSell
+              onChange={setAssembly}
+              onCurrency={vi.fn()}
+              onBuyEdited={vi.fn()}
+              onFactorsEdited={vi.fn()}
+              onTermsEdited={vi.fn()}
+            />
+          </ThemeProvider>
+        </I18nProvider>
+      )
+    }
+
+    render(<Harness />)
+    expect(screen.getByLabelText(es.assembly.mouserIva)).toHaveProperty('value', '203.01')
+    expect(screen.getByLabelText(es.assembly.mouserAj)).toHaveProperty('value', '227.37')
+    expect(screen.getByLabelText(es.assembly.digikeyTax)).toHaveProperty('value', '34.09')
+    expect(screen.getByLabelText(es.assembly.digikeyAj)).toHaveProperty('value', '40.22')
+    expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '227.37')
+    expect(screen.getByLabelText('Total Components (MXN)')).toHaveProperty('value', '4,547.46')
+    expect(screen.getByLabelText('Per Component (MXN)')).toHaveProperty('value', '454.75')
+  })
+
   it('adds a second card', () => {
     const { onChange } = renderCalculator('es')
     fireEvent.click(screen.getByRole('button', { name: es.assembly.addCard }))
