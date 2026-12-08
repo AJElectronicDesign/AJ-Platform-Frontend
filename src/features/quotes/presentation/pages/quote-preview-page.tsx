@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/presentation/use-auth'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
+import { withDigikeyInPreview } from '@/features/quotes/domain/component-amounts'
 import { previewWithoutExcludedSections } from '@/features/quotes/domain/included-sections'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
 import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
@@ -78,9 +79,22 @@ export function QuotePreviewPage() {
   }, [clients, locale, quoteId, repository, t.quotes.errors.unknown])
 
   function visiblePreview(quote: QuoteDetail, document: QuotePreview): QuotePreview {
+    const assembly = quote.assembly
+    const priced = assembly
+      ? withDigikeyInPreview(document, {
+          addVat: assembly.addVat,
+          isrComponents: assembly.factors.isrComponents,
+          dhlComponentsUsd: assembly.factors.dhlComponentsUsd,
+          ajComponents: assembly.factors.ajComponents,
+          ajDigikey: assembly.factors.ajDigikey,
+          usdSellRate: assembly.usdSellRate,
+          quantity: assembly.quantity,
+          cards: assembly.cards,
+        }, quote.currency, quote.vatRate)
+      : document
     return previewWithoutExcludedSections(
-      document,
-      quote.assembly ?? { includeComponents: true, includePcb: true },
+      priced,
+      assembly ?? { includeComponents: true, includePcb: true },
       quote.vatRate,
     )
   }

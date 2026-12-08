@@ -44,7 +44,7 @@ function renderCalculator(locale: 'es' | 'en', preview: AssemblyCalculation | nu
 }
 
 describe('AssemblyCalculator', () => {
-  it('renders cards, one VAT switch and Digikey US taxes in Spanish', () => {
+  it('renders cards and the VAT switch in Spanish', () => {
     renderCalculator('es')
     expect(screen.getByRole('button', { name: es.assembly.addCard })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: new RegExp(es.assembly.addVat) })).toBeTruthy()
@@ -169,11 +169,13 @@ describe('AssemblyCalculator', () => {
         const form = emptyAssemblyForm()
         form.usdSellRate = '20'
         form.quantity = '10'
+        form.addVat = false
+        form.isrComponents = '1'
         form.ajComponents = '1.12'
         form.ajDigikey = '1.18'
         form.dhlComponentsUsd = '0.0875'
         form.cards[0].components.mouserUsd = '175.01'
-        form.cards[0].components.digikey = [{ key: 'dk', digikeyUsd: '34', taxesEuaUsd: '' }]
+        form.cards[0].components.digikey = [{ key: 'dk', digikeyUsd: '34' }]
         return form
       })
 
@@ -203,13 +205,23 @@ describe('AssemblyCalculator', () => {
     }
 
     render(<Harness />)
-    expect(screen.getByLabelText(es.assembly.mouserIva)).toHaveProperty('value', '203.01')
-    expect(screen.getByLabelText(es.assembly.mouserAj)).toHaveProperty('value', '227.37')
-    expect(screen.getByLabelText(es.assembly.digikeyTax)).toHaveProperty('value', '34.09')
-    expect(screen.getByLabelText(es.assembly.digikeyAj)).toHaveProperty('value', '40.22')
-    expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '227.37')
-    expect(screen.getByLabelText('Total Components (MXN)')).toHaveProperty('value', '4,547.46')
-    expect(screen.getByLabelText('Per Component (MXN)')).toHaveProperty('value', '454.75')
+    expect(screen.getByLabelText(es.assembly.mouserIva)).toHaveProperty('value', '175.01')
+    expect(screen.getByLabelText(es.assembly.mouserAj)).toHaveProperty('value', '196.01')
+    expect(es.assembly.digikeyTax).toBe('Impuestos (USD)')
+    expect(en.assembly.digikeyTax).toBe('Taxes (USD)')
+    expect(screen.queryByText('Taxes EUA (USD)')).toBeNull()
+    expect(document.getElementById('dk-tax-dk')).toHaveProperty('value', '34.09')
+    expect(document.getElementById('dk-aj-dk')).toHaveProperty('value', '40.22')
+    expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '236.23')
+    fireEvent.change(document.getElementById('dk-pending-cost') as HTMLInputElement, { target: { value: '123' } })
+    expect(document.getElementById('dk-pending-tax')).toHaveProperty('value', '123.09')
+    expect(document.getElementById('dk-pending-aj')).toHaveProperty('value', '145.24')
+    expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '236.23')
+    expect(screen.getByLabelText('Total Components (MXN)')).toHaveProperty('value', '4,724.69')
+    expect(screen.getByLabelText('Per Component (MXN)')).toHaveProperty('value', '472.47')
+    fireEvent.change(screen.getByLabelText(es.assembly.isrComponents), { target: { value: '2' } })
+    expect(document.getElementById('dk-tax-dk')).toHaveProperty('value', '68.09')
+    expect(document.getElementById('dk-pending-tax')).toHaveProperty('value', '246.09')
   })
 
   it('hides a section without clearing it, and can show assembly alone, with PCB, or with components', () => {

@@ -173,12 +173,11 @@ function readComponents(
   const mpnCount = readCount(card.components.mpnCount, `${base}.components.mpnCount`, bucket)
   const unavailable = readCount(card.components.unavailableCount, `${base}.components.unavailableCount`, bucket)
   const mouser = readMoney(card.components.mouserUsd, `${base}.components.mouserUsd`, bucket, true)
-  const digikey: { digikeyUsd: string; taxesEuaUsd: string }[] = []
+  const digikey: { digikeyUsd: string }[] = []
   card.components.digikey.forEach((row, rowIndex) => {
-    if (!row.digikeyUsd.trim() && !row.taxesEuaUsd.trim()) return
+    if (!row.digikeyUsd.trim()) return
     const amount = readMoney(row.digikeyUsd, `${base}.components.digikey.${rowIndex}.digikeyUsd`, bucket, false)
-    const taxes = readMoney(row.taxesEuaUsd, `${base}.components.digikey.${rowIndex}.taxesEuaUsd`, bucket, true)
-    if (amount && taxes) digikey.push({ digikeyUsd: amount, taxesEuaUsd: taxes })
+    if (amount) digikey.push({ digikeyUsd: amount })
   })
   if (digikey.length > 50) push(bucket, `${base}.components.digikey`, 'assemblyDigikey')
   if (!included) {

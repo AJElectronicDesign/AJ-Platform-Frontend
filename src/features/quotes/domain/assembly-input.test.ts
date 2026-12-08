@@ -24,7 +24,7 @@ describe('paymentTermsFromDays', () => {
 })
 
 describe('readAssemblyInput', () => {
-  it('sends cards, per-section ISR and DHL, and Digikey US taxes', () => {
+  it('sends cards, per-section ISR and DHL, and Digikey cost without US taxes', () => {
     const form = emptyAssemblyForm()
     form.quantity = '10'
     form.usdSellRate = '20'
@@ -36,7 +36,7 @@ describe('readAssemblyInput', () => {
     if (!card) throw new Error('missing card')
     card.name = 'Tarjeta 1'
     card.components.mouserUsd = '100'
-    card.components.digikey = [{ key: 'dk', digikeyUsd: '100', taxesEuaUsd: '39' }]
+    card.components.digikey = [{ key: 'dk', digikeyUsd: '100' }]
     card.pcb.purchaseUsd = '20.96'
     card.pcb.shippingUsd = '37.47'
     card.assemblyService.costUsd = '274.88'
@@ -48,7 +48,8 @@ describe('readAssemblyInput', () => {
     expect(issues?.includePcb).toBe(true)
     expect(issues?.paymentTerms).toBe('net_30')
     expect(issues?.cards).toHaveLength(1)
-    expect(issues?.cards[0]?.components.digikey).toEqual([{ digikeyUsd: '100.00', taxesEuaUsd: '39.00' }])
+    expect(issues?.cards[0]?.components.digikey).toEqual([{ digikeyUsd: '100.00' }])
+    expect(JSON.stringify(issues)).not.toContain('taxesEua')
     expect(issues?.dhlComponentsUsd).toBe('35.00')
     expect(issues?.isrComponents).toBe('1.3200')
   })

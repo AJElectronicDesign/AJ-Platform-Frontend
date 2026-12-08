@@ -81,7 +81,6 @@ export function mexicoCityDate(iso: string): string {
 export interface DigikeyFormRow {
   key: string
   digikeyUsd: string
-  taxesEuaUsd: string
 }
 
 export interface CardFormValues {
@@ -144,7 +143,7 @@ export interface AssemblyFormValues {
 }
 
 export function newDigikeyRow(): DigikeyFormRow {
-  return { key: crypto.randomUUID(), digikeyUsd: '', taxesEuaUsd: '' }
+  return { key: crypto.randomUUID(), digikeyUsd: '' }
 }
 
 export function emptyCard(name: string): CardFormValues {
@@ -253,7 +252,6 @@ export function applySellRate(
 
 export interface DigikeyResult {
   digikeyUsd: string
-  taxesEuaUsd: string
   baseUsd: string
   ajUsd: string
 }
@@ -345,7 +343,7 @@ export interface AssemblyCardInput {
     unavailableCount: number | null
     leadTime: string | null
     mouserUsd: string
-    digikey: { digikeyUsd: string; taxesEuaUsd: string }[]
+    digikey: { digikeyUsd: string }[]
   }
   pcb: {
     name: string | null
@@ -456,7 +454,6 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
         digikey: card.components.digikey.map((row) => ({
           key: crypto.randomUUID(),
           digikeyUsd: trimTrailingZeros(row.digikeyUsd),
-          taxesEuaUsd: trimTrailingZeros(row.taxesEuaUsd),
         })),
       },
       pcb: {

@@ -299,7 +299,6 @@ function parseDigikey(value: unknown): DigikeyResult {
 
   return {
     digikeyUsd: expectString(record, 'digikeyUsd'),
-    taxesEuaUsd: expectString(record, 'taxesEuaUsd'),
     baseUsd: expectString(record, 'baseUsd'),
     ajUsd: expectString(record, 'ajUsd'),
   }

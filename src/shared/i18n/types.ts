@@ -498,7 +498,6 @@ export interface AssemblyCatalog {
   addVat: string
   addVatHint: string
   ivaLocked: string
-  taxesEua: string
   addCard: string
   editCard: string
   removeCard: string

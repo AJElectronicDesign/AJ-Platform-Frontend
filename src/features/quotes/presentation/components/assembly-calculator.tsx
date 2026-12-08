@@ -201,14 +201,17 @@ function CardEditor({
   onPcbFile?: (cardKey: string, file: File) => void
 }) {
   const base = `assembly.cards.${index}`
+  const [pendingDigikey, setPendingDigikey] = useState('')
   const ivaFactor = assembly.addVat ? '1.16' : '1'
   const amounts = componentAmounts({
     mouserUsd: card.components.mouserUsd,
     ivaFactor,
+    isrComponents: assembly.isrComponents,
     ajComponents: assembly.ajComponents,
     ajDigikey: assembly.ajDigikey,
     dhlComponentsUsd: assembly.dhlComponentsUsd,
     digikey: card.components.digikey,
+    pendingDigikeyUsd: pendingDigikey,
     sellRate: assembly.usdSellRate,
     quantity: assembly.quantity,
     currency,
@@ -269,14 +272,16 @@ function CardEditor({
             </div>
           </div>
           <div className="field-span-full space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <h5 className="font-medium text-ink">{copy.digikeyTitle}</h5>
-              <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: [...card.components.digikey, newDigikeyRow()] } })}>{copy.addDigikey}</Button>
+            <h5 className="font-medium text-ink">{copy.digikeyTitle}</h5>
+            <div className="assembly-fields">
+              <TextField id="dk-pending-cost" label={copy.digikeyCost} inputMode="decimal" value={pendingDigikey} disabled={disabled} onChange={(event) => setPendingDigikey(event.target.value)} />
+              <TextField id="dk-pending-tax" label={copy.digikeyTax} value={shown(amounts.pendingDigikeyTaxUsd)} readOnly inputClassName={calcClass} />
+              <TextField id="dk-pending-aj" label={copy.digikeyAj} value={shown(amounts.pendingDigikeyAjUsd)} readOnly inputClassName={calcClass} />
+              <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled || !pendingDigikey.trim()} onClick={() => { onChange({ components: { ...card.components, digikey: [...card.components.digikey, { ...newDigikeyRow(), digikeyUsd: pendingDigikey.trim() }] } }); setPendingDigikey('') }}>{copy.addDigikey}</Button>
             </div>
             {card.components.digikey.map((row, rowIndex) => (
               <div key={row.key} className="assembly-fields">
                 <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.digikeyUsd`)} label={copy.digikeyCost} inputMode="decimal" value={row.digikeyUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, digikeyUsd: event.target.value } : item) } })} />
-                <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.taxesEuaUsd`)} label={copy.taxesEua} inputMode="decimal" value={row.taxesEuaUsd} disabled={disabled} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, taxesEuaUsd: event.target.value } : item) } })} />
                 <TextField id={`dk-tax-${row.key}`} label={copy.digikeyTax} value={shown(amounts.digikeyTaxUsd[rowIndex])} readOnly inputClassName={calcClass} />
                 <TextField id={`dk-aj-${row.key}`} label={copy.digikeyAj} value={shown(amounts.digikeyAjUsd[rowIndex])} readOnly inputClassName={calcClass} />
                 <Button type="button" size="sm" variant="ghost" className="assembly-card-button" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: card.components.digikey.filter((item) => item.key !== row.key) } })}>{copy.removeDigikey}</Button>
