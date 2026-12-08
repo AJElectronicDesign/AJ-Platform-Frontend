@@ -28,14 +28,15 @@ export function AssemblySummary({
   const showBreakdown = document ? document.showVatBreakdown : !addVat
 
   return (
-    <aside className="rounded-3xl border border-border bg-white p-5 shadow-sm lg:sticky lg:top-6">
+    <aside className="rounded-3xl border border-border bg-white p-5 shadow-sm">
       <h2 className={AppTextStyles.h3}>{copy.previewTitle}</h2>
       <p className={cn(AppTextStyles.caption, 'mt-2')}>{copy.summaryHint}</p>
       {status === 'loading' ? <p className={cn(AppTextStyles.caption, 'mt-3')}>{copy.previewLoading}</p> : null}
       {status === 'incomplete' ? <p className={cn(AppTextStyles.caption, 'mt-3')}>{copy.previewIncomplete}</p> : null}
       {error ? <p className="mt-3 text-sm text-red-600" role="alert">{error}</p> : null}
+      <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
       {document && document.rows.length > 0 ? (
-        <ul className="mt-4 space-y-3">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {document.rows.map((row) => (
             <li key={`${row.kind}-${row.position}`} className="border-b border-border pb-2">
               <p className="whitespace-pre-line text-sm text-ink">{row.description}</p>
@@ -44,9 +45,9 @@ export function AssemblySummary({
           ))}
         </ul>
       ) : (
-        <p className={cn(AppTextStyles.bodySm, 'mt-4')}>{copy.previewEmpty}</p>
+        <p className={AppTextStyles.bodySm}>{copy.previewEmpty}</p>
       )}
-      <dl className="mt-4 space-y-2">
+      <dl className="space-y-2">
         {showBreakdown ? (
           <>
             <Row label={t.quotes.detail.subtotal} value={formatMoney(document?.subtotal ?? preview?.subtotal, money, empty)} />
@@ -58,6 +59,7 @@ export function AssemblySummary({
           <dd className="text-lg font-bold tabular-nums text-ink">{formatMoney(total, money, empty)}</dd>
         </div>
       </dl>
+      </div>
     </aside>
   )
 }
