@@ -322,7 +322,6 @@ function CardEditor({
         </CardBlock>
         <CardBlock title={copy.blockTotals}>
           <TextField id={`pcb-aj-${card.key}`} label={copy.pcbAjUsd} value={shown(pcbMoney.ajUsd)} readOnly inputClassName={calcClass} />
-          <PendingField label={copy.pcbAjTotalPending} note={copy.pendingValue} />
           <TextField id={`pcb-total-currency-${card.key}`} label={copy.totalInCurrency.replace('{currency}', moneyCode)} value={shown(pcbMoney.totalCurrency)} readOnly inputClassName={calcClass} />
           <TextField id={`pcb-per-${card.key}`} label={copy.perPcb.replace('{currency}', moneyCode)} value={shown(pcbMoney.perPiece)} readOnly inputClassName={calcClass} />
         </CardBlock>
@@ -365,15 +364,6 @@ function CardBlock({ title, children }: { title: string; children: ReactNode }) 
     <div className="rounded-2xl border border-border p-4">
       <h4 className="font-semibold text-ink">{title}</h4>
       <div className="assembly-fields mt-4">{children}</div>
-    </div>
-  )
-}
-
-function PendingField({ label, note }: { label: string; note: string }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-border px-3 py-3">
-      <span className="text-sm font-medium text-ink">{label}</span>
-      <p className="mt-2 text-sm text-ink-muted">{note}</p>
     </div>
   )
 }

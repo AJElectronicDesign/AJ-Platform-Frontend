@@ -115,8 +115,6 @@ export const quotes: QuotesCatalog = {
     blockCosts: 'Costs',
     blockTotals: 'Totals',
     mouserGroup: 'Mouser',
-    pcbAjTotalPending: 'Total PCB AJ (USD)',
-    pendingValue: 'Pending',
     digikeyTitle: 'Digikey',
     digikeyHint: 'Digikey rows.',
     digikeyCost: 'Digikey (USD)',

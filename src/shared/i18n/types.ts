@@ -545,8 +545,6 @@ export interface AssemblyCatalog {
   blockCosts: string
   blockTotals: string
   mouserGroup: string
-  pcbAjTotalPending: string
-  pendingValue: string
   digikeyTitle: string
   digikeyHint: string
   digikeyCost: string
