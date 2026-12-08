@@ -693,6 +693,42 @@
   background: #f8fffe !important;
 }
 
+.quote-sheet .sheet-add-row,
+.quote-sheet .sheet-remove-row {
+  margin-top: 2mm;
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 9pt;
+  padding: 1mm 3mm;
+  cursor: pointer;
+}
+
+.quote-sheet .sheet-remove-row {
+  display: inline-block;
+  margin-top: 1mm;
+}
+
+.quote-sheet .sheet-field-error {
+  margin: 1mm 0 0;
+  color: #b91c1c;
+  font-size: 8pt;
+  line-height: 1.3;
+}
+
+.quote-sheet input[aria-invalid='true'] {
+  outline: 1px solid #b91c1c;
+}
+
+@media print {
+  .quote-sheet .sheet-add-row,
+  .quote-sheet .sheet-remove-row,
+  .quote-sheet .sheet-field-error {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -1,6 +1,7 @@
 import type { CardResource, PaymentTerms } from '@/features/quotes/domain/assembly'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
 import { repricePreview } from '@/features/quotes/domain/preview-pricing'
+import { quoteFieldId } from '@/features/quotes/presentation/messages'
 import {
   buildSheet,
   notesForLocale,
@@ -28,6 +29,7 @@ export function QuoteSheet({
   clientLogoUrl,
   pcbUrls,
   vatRate = '0.1600',
+  errors = {},
   onChange,
 }: {
   preview: QuotePreview
@@ -38,6 +40,7 @@ export function QuoteSheet({
   clientLogoUrl: string | null
   pcbUrls: Record<string, string>
   vatRate?: string
+  errors?: Record<string, string>
   onChange: (next: QuotePreview) => void
 }) {
   const sheet = buildSheet({
@@ -61,6 +64,32 @@ export function QuoteSheet({
       ...preview,
       rows: preview.rows.map((row, index) => (index === sourceIndex ? { ...row, ...partial } : row)),
     }
+    onChange(repricePreview(next, vatRate) ?? next)
+  }
+
+  function addRow() {
+    const next = {
+      ...preview,
+      rows: [
+        ...preview.rows,
+        {
+          position: preview.rows.length + 1,
+          kind: 'custom' as const,
+          cardId: null,
+          description: '',
+          quantity: '1',
+          unitPrice: '0',
+          lineTotal: '0.00',
+        },
+      ],
+    }
+    onChange(repricePreview(next, vatRate) ?? next)
+  }
+
+  function removeRow(sourceIndex: number) {
+    const row = preview.rows[sourceIndex]
+    if (!row || row.kind !== 'custom' || preview.rows.length < 2) return
+    const next = { ...preview, rows: preview.rows.filter((_, index) => index !== sourceIndex) }
     onChange(repricePreview(next, vatRate) ?? next)
   }
 
@@ -92,7 +121,11 @@ export function QuoteSheet({
               </tr>
             </thead>
             <tbody>
-              {page.rows.map((row) => (
+              {page.rows.map((row) => {
+                const descriptionError = errors[`rows.${row.sourceIndex}.description`]
+                const priceError = errors[`rows.${row.sourceIndex}.unitPrice`]
+                const quantityError = errors[`rows.${row.sourceIndex}.quantity`]
+                return (
                 <tr key={row.sourceIndex}>
                   <td>
                     {row.lines.map((line, lineIndex) => (
@@ -100,29 +133,49 @@ export function QuoteSheet({
                         key={lineIndex}
                         line={line}
                         pcbUrls={pcbUrls}
+                        id={line.kind === 'text' && textIndex(row.lines, lineIndex) === 0 ? quoteFieldId(`rows.${row.sourceIndex}.description`) : undefined}
+                        invalid={Boolean(descriptionError) && line.kind === 'text' && textIndex(row.lines, lineIndex) === 0}
                         onText={(text) => editLine(row, textIndex(row.lines, lineIndex), text)}
                       />
                     ))}
+                    {descriptionError ? <p className="sheet-field-error">{descriptionError}</p> : null}
+                    {row.kind === 'custom' ? (
+                      <button type="button" className="sheet-remove-row" onClick={() => removeRow(row.sourceIndex)}>
+                        {sheet.locale === 'en' ? 'Remove' : 'Quitar'}
+                      </button>
+                    ) : null}
                   </td>
                   <td className="sheet-num">
                     <input
+                      id={quoteFieldId(`rows.${row.sourceIndex}.unitPrice`)}
                       aria-label={sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario'}
+                      aria-invalid={Boolean(priceError)}
                       value={sheetMoney(row.unitPrice)}
                       onChange={(event) => patchRow(row.sourceIndex, { unitPrice: event.target.value.replace(/[^0-9.-]/g, '') })}
                     />
+                    {priceError ? <p className="sheet-field-error">{priceError}</p> : null}
                   </td>
                   <td className="sheet-num">
                     <input
+                      id={quoteFieldId(`rows.${row.sourceIndex}.quantity`)}
                       aria-label={sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}
+                      aria-invalid={Boolean(quantityError)}
                       value={sheetQuantity(row.quantity)}
                       onChange={(event) => patchRow(row.sourceIndex, { quantity: event.target.value })}
                     />
+                    {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
                   </td>
                   <td className="sheet-num sheet-strong">{sheetMoney(row.lineTotal)}</td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
+          {pageIndex === sheet.pages.length - 1 ? (
+            <button type="button" className="sheet-add-row" onClick={addRow}>
+              {sheet.locale === 'en' ? 'Add row' : 'Agregar fila'}
+            </button>
+          ) : null}
           {page.closing ? <Closing sheet={sheet} onNotes={(notes) => patch({ notes })} /> : null}
           <SheetFooter sheet={sheet} page={pageIndex + 1} total={sheet.pages.length} />
         </article>
@@ -220,10 +273,14 @@ function Intro({ sheet, onChange }: { sheet: SheetModel; onChange: (partial: Par
 function SheetLineView({
   line,
   pcbUrls,
+  id,
+  invalid,
   onText,
 }: {
   line: SheetLine
   pcbUrls: Record<string, string>
+  id?: string
+  invalid?: boolean
   onText: (text: string) => void
 }) {
   if (line.kind === 'image') {
@@ -232,6 +289,8 @@ function SheetLineView({
   }
   return (
     <input
+      id={id}
+      aria-invalid={invalid || undefined}
       className={`sheet-line sheet-line-${line.tone}`}
       value={line.text}
       onChange={(event) => onText(event.target.value)}

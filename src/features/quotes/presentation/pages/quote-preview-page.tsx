@@ -4,11 +4,13 @@ import { useAuth } from '@/features/auth/presentation/use-auth'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
 import { withDigikeyInPreview } from '@/features/quotes/domain/component-amounts'
 import { previewWithoutExcludedSections } from '@/features/quotes/domain/included-sections'
+import { previewRowIssues } from '@/features/quotes/domain/preview-rows'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
 import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
 import { buildQuotePdf, downloadPdf } from '@/features/quotes/presentation/pdf/quote-pdf'
 import { QuoteSheet } from '@/features/quotes/presentation/pdf/quote-sheet'
 import { notesForLocale } from '@/features/quotes/presentation/pdf/sheet-model'
+import { focusFirstQuoteField, issuesToFieldErrors } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
 import { appQuotePath } from '@/shared/constants/paths'
@@ -30,6 +32,7 @@ export function QuotePreviewPage() {
   const [pcbUrls, setPcbUrls] = useState<Record<string, string>>({})
   const [clientLogoUrl, setClientLogoUrl] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -127,6 +130,15 @@ export function QuotePreviewPage() {
 
   async function save() {
     if (!preview) return
+    const issues = previewRowIssues(preview.rows)
+    if (issues.length > 0) {
+      const errors = issuesToFieldErrors(t.quotes.validation, issues)
+      setRowErrors(errors)
+      setMessage(t.quotes.validation.review)
+      focusFirstQuoteField(errors)
+      return
+    }
+    setRowErrors({})
     setBusy(true)
     try {
       const saved = await repository.savePreview(quoteId, bodyFrom(preview, preview.locale))
@@ -234,7 +246,11 @@ export function QuotePreviewPage() {
               clientLogoUrl={clientLogoUrl}
               pcbUrls={pcbUrls}
               vatRate={quote.vatRate}
-              onChange={setPreview}
+              errors={rowErrors}
+              onChange={(next) => {
+                setRowErrors({})
+                setPreview(next)
+              }}
             />
           </div>
         ) : (

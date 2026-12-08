@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
 import { QuoteSheet } from '@/features/quotes/presentation/pdf/quote-sheet'
+import { focusFirstQuoteField } from '@/features/quotes/presentation/messages'
 
 function preview(): QuotePreview {
   return {
@@ -128,6 +129,42 @@ describe('QuoteSheet totals', () => {
     expect(screen.getByText('Total')).toBeTruthy()
     expect(screen.queryByText('Subtotal')).toBeNull()
     expect(screen.queryByText('IVA')).toBeNull()
+  })
+})
+
+describe('QuoteSheet rows', () => {
+  it('adds a custom row and removes only that row', () => {
+    render(<EditableSheet />)
+    expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar fila' }))
+    expect(screen.getByRole('button', { name: 'Quitar' })).toBeTruthy()
+    fireEvent.change(screen.getAllByLabelText('Cantidad')[1]!, { target: { value: '2' } })
+    fireEvent.change(screen.getAllByLabelText('Costo unitario')[1]!, { target: { value: '10.005' } })
+    expect(screen.getAllByText('$20.01').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+    expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
+    expect(screen.getAllByLabelText('Cantidad')).toHaveLength(1)
+  })
+
+  it('marks an invalid custom price and focuses that field', () => {
+    render(
+      <QuoteSheet
+        preview={shippingPreview()}
+        folio="GMB_00007"
+        currency="MXN"
+        cards={[]}
+        shippingCompany="GMB"
+        clientLogoUrl={null}
+        pcbUrls={{}}
+        errors={{ 'rows.0.unitPrice': 'Máximo 4 decimales.' }}
+        onChange={() => undefined}
+      />,
+    )
+    const price = screen.getByLabelText('Costo unitario')
+    expect(price.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('Máximo 4 decimales.')).toBeTruthy()
+    expect(focusFirstQuoteField({ 'rows.0.unitPrice': 'Máximo 4 decimales.' })).toBe(true)
+    expect(document.activeElement).toBe(price)
   })
 })
 
