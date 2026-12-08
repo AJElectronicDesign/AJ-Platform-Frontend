@@ -339,6 +339,7 @@ export const quotes: QuotesCatalog = {
     backToList: 'Back to the list',
     loading: 'Loading quote...',
     edit: 'Edit',
+    viewPreview: 'View preview',
     send: 'Send',
     accept: 'Accept',
     reject: 'Reject',

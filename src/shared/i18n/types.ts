@@ -820,6 +820,7 @@ export interface QuotesCatalog {
     backToList: string
     loading: string
     edit: string
+    viewPreview: string
     send: string
     accept: string
     reject: string

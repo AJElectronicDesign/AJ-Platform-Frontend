@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
 import { QuoteSheet } from '@/features/quotes/presentation/pdf/quote-sheet'
@@ -50,6 +51,57 @@ function sheet(clientLogoUrl: string | null) {
     />,
   )
 }
+
+function shippingPreview(): QuotePreview {
+  return {
+    ...preview(),
+    addVat: false,
+    showVatBreakdown: true,
+    rows: [
+      {
+        position: 1,
+        kind: 'shipping',
+        cardId: null,
+        description: 'Envío a Guadalajara',
+        quantity: '1.0000',
+        unitPrice: '50.0000',
+        lineTotal: '0.00',
+      },
+    ],
+    subtotal: '0.00',
+    vatAmount: '0.00',
+    total: '0.00',
+  }
+}
+
+function EditableSheet() {
+  const [value, setValue] = useState(shippingPreview())
+  return (
+    <QuoteSheet
+      preview={value}
+      folio="GMB_00007"
+      currency="MXN"
+      cards={[]}
+      shippingCompany="GMB"
+      clientLogoUrl={null}
+      pcbUrls={{}}
+      vatRate="0.1600"
+      onChange={setValue}
+    />
+  )
+}
+
+describe('QuoteSheet totals', () => {
+  it('recalculates a line of 50 × 2 and the VAT totals', () => {
+    render(<EditableSheet />)
+    fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '2' } })
+
+    expect(screen.getByLabelText('Cantidad')).toHaveProperty('value', '2')
+    expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0)
+    expect(screen.getByText('IVA 16% $16.00')).toBeTruthy()
+    expect(screen.getByText('Total MXN $116.00')).toBeTruthy()
+  })
+})
 
 describe('QuoteSheet client logo', () => {
   it('renders nothing when the client has no logo', () => {

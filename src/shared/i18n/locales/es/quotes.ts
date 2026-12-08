@@ -339,6 +339,7 @@ export const quotes: QuotesCatalog = {
     backToList: 'Volver al listado',
     loading: 'Cargando cotización...',
     edit: 'Editar',
+    viewPreview: 'Ver vista previa',
     send: 'Enviar',
     accept: 'Aceptar',
     reject: 'Rechazar',

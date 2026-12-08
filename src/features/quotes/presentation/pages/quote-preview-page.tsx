@@ -210,6 +210,7 @@ export function QuotePreviewPage() {
               shippingCompany={quote.client.tradeName || shown.companyName || ''}
               clientLogoUrl={clientLogoUrl}
               pcbUrls={pcbUrls}
+              vatRate={quote.vatRate}
               onChange={setPreview}
             />
           </div>

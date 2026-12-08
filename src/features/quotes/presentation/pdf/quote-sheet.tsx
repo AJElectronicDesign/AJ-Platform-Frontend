@@ -1,5 +1,6 @@
 import type { CardResource, PaymentTerms } from '@/features/quotes/domain/assembly'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
+import { repricePreview } from '@/features/quotes/domain/preview-pricing'
 import {
   buildSheet,
   notesForLocale,
@@ -26,6 +27,7 @@ export function QuoteSheet({
   shippingCompany,
   clientLogoUrl,
   pcbUrls,
+  vatRate = '0.1600',
   onChange,
 }: {
   preview: QuotePreview
@@ -35,6 +37,7 @@ export function QuoteSheet({
   shippingCompany: string
   clientLogoUrl: string | null
   pcbUrls: Record<string, string>
+  vatRate?: string
   onChange: (next: QuotePreview) => void
 }) {
   const sheet = buildSheet({
@@ -54,10 +57,11 @@ export function QuoteSheet({
   }
 
   function patchRow(sourceIndex: number, partial: Partial<QuotePreview['rows'][number]>) {
-    onChange({
+    const next = {
       ...preview,
       rows: preview.rows.map((row, index) => (index === sourceIndex ? { ...row, ...partial } : row)),
-    })
+    }
+    onChange(repricePreview(next, vatRate) ?? next)
   }
 
   function editLine(row: SheetRow, lineIndex: number, text: string) {

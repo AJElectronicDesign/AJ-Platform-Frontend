@@ -22,7 +22,7 @@ import {
 import { mappedToFieldErrors, quoteBannerMessage } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
-import { appClientPath, appDeliveryOrderPath, appQuoteEditPath, appQuotePath, paths } from '@/shared/constants/paths'
+import { appClientPath, appDeliveryOrderPath, appQuoteEditPath, appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
@@ -266,8 +266,16 @@ export function QuoteDetailPage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="assembly-card-button"
+                onClick={() => navigate(appQuotePreviewPath(quote.id))}
+              >
+                {copy.viewPreview}
+              </Button>
               {actions.showEdit ? (
-                <Button type="button" variant="secondary" onClick={() => navigate(appQuoteEditPath(quote.id))}>
+                <Button type="button" variant="secondary" className="assembly-card-button" onClick={() => navigate(appQuoteEditPath(quote.id))}>
                   {copy.edit}
                 </Button>
               ) : null}
@@ -304,22 +312,22 @@ export function QuoteDetailPage() {
                 </Button>
               ) : null}
               {actions.showReject ? (
-                <Button type="button" variant="secondary" disabled={pending !== null} onClick={() => setConfirm('reject')}>
+                <Button type="button" variant="secondary" className="assembly-card-button" disabled={pending !== null} onClick={() => setConfirm('reject')}>
                   {copy.reject}
                 </Button>
               ) : null}
               {actions.showRevert ? (
-                <Button type="button" variant="secondary" disabled={pending !== null} onClick={() => void run('revert')}>
+                <Button type="button" variant="secondary" className="assembly-card-button" disabled={pending !== null} onClick={() => void run('revert')}>
                   {pending === 'revert' ? copy.working : copy.revert}
                 </Button>
               ) : null}
               {actions.showCopy ? (
-                <Button type="button" variant="secondary" disabled={pending !== null} onClick={() => void run('copy')}>
+                <Button type="button" variant="secondary" className="assembly-card-button" disabled={pending !== null} onClick={() => void run('copy')}>
                   {pending === 'copy' ? copy.working : copy.copy}
                 </Button>
               ) : null}
               {actions.showDelete ? (
-                <Button type="button" variant="ghost" disabled={pending !== null} onClick={() => setConfirm('delete')}>
+                <Button type="button" variant="ghost" className="assembly-card-button" disabled={pending !== null} onClick={() => setConfirm('delete')}>
                   {copy.delete}
                 </Button>
               ) : null}
