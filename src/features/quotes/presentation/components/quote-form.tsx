@@ -282,7 +282,7 @@ export function QuoteForm({
         ) : null}
       </section>
 
-      <div className={cn('grid items-start gap-6', assemblyMode ? 'lg:grid-cols-[20rem_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
+      <div className={cn('grid items-start gap-6', assemblyMode ? '' : 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
         {assemblyMode ? (
           <AssemblySummary
             currency={values.currency}
@@ -315,6 +315,7 @@ export function QuoteForm({
               <TextField
                 id={quoteFieldId('projectName')}
                 label={copy.projectName}
+                className="field-span-2"
                 value={values.projectName}
                 maxLength={200}
                 disabled={!fieldsEnabled}
@@ -355,13 +356,13 @@ export function QuoteForm({
                 </SelectField>
               )}
               {clientStatus === 'loading' ? (
-                <p className={cn(AppTextStyles.caption, 'sm:col-span-2')}>{copy.contactsLoading}</p>
+                <p className={cn(AppTextStyles.caption, 'field-span-full')}>{copy.contactsLoading}</p>
               ) : null}
               {clientStatus === 'error' && mode === 'edit' ? (
-                <p className={cn(AppTextStyles.caption, 'sm:col-span-2')}>{copy.contactsUnavailable}</p>
+                <p className={cn(AppTextStyles.caption, 'field-span-full')}>{copy.contactsUnavailable}</p>
               ) : null}
               {selectedContact ? (
-                <p className={cn(AppTextStyles.bodySm, 'sm:col-span-2')}>
+                <p className={cn(AppTextStyles.bodySm, 'field-span-full')}>
                   {selectedContact.name}
                   {selectedContact.email ? ` · ${selectedContact.email}` : ''}
                 </p>
@@ -391,6 +392,7 @@ export function QuoteForm({
               <TextField
                 id={quoteFieldId('attentionTo')}
                 label={copy.attentionTo}
+                className="field-span-2"
                 hint={copy.attentionHint}
                 value={values.attentionTo}
                 maxLength={200}
@@ -430,7 +432,7 @@ export function QuoteForm({
                     error={fieldErrors.validUntil}
                     onChange={(event) => patch({ validUntil: event.target.value })}
                   />
-                  <div className="sm:col-span-2">
+                  <div className="field-span-full">
                     <AreaField
                       id={quoteFieldId('notes')}
                       label={copy.notes}
@@ -445,7 +447,7 @@ export function QuoteForm({
               )}
               {assemblyMode ? null : (
                 <>
-                  <label className="flex items-center gap-3 sm:col-span-2">
+                  <label className="field-span-full flex items-center gap-3">
                     <input
                       id="quote-includeVat"
                       type="checkbox"

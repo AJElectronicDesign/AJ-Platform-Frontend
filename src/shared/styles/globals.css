@@ -279,29 +279,74 @@
   --tw-shadow-color: rgb(0 0 0 / 0.35);
 }
 
-.assembly-fields {
+.assembly-fields,
+.assembly-fields-3,
+.component-group {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
 
+.component-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.component-group {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
 @media (min-width: 640px) {
-  .assembly-fields {
+  .assembly-fields,
+  .component-group {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .assembly-fields.sm\:grid-cols-3 {
+  .component-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .assembly-fields-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .assembly-fields-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .assembly-fields > .field-span-2,
+  .component-group > .field-span-2 {
+    grid-column: span 2;
   }
 }
 
+@media (min-width: 1024px) {
+  .assembly-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .assembly-fields,
+  .assembly-fields-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .component-group {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.assembly-fields > .field-span-full,
+.assembly-fields-3 > .field-span-full {
+  grid-column: 1 / -1;
+}
+
 .assembly-fields > label > span:first-child,
-.assembly-fields > .assembly-field > span:first-child {
+.assembly-fields > .assembly-field > span:first-child,
+.assembly-fields-3 > label > span:first-child,
+.component-group > label > span:first-child {
   display: flex;
   align-items: flex-end;
   min-height: 2.75rem;

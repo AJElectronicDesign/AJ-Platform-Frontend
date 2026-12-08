@@ -246,8 +246,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
   }
 
   return (
-    <QuotesPage>
-      <div className="mx-auto max-w-7xl">
+    <QuotesPage wide>
+      <div className="mx-auto w-full">
         <Link to={paths.appQuotations} className={cn(AppTextStyles.link, 'inline-flex')}>
           {copy.back}
         </Link>
