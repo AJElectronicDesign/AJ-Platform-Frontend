@@ -218,7 +218,7 @@ describe('AssemblyCalculator', () => {
     expect(document.getElementById('dk-tax-dk')).toHaveProperty('value', '34.09')
     expect(document.getElementById('dk-aj-dk')).toHaveProperty('value', '40.22')
     expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '236.23')
-    fireEvent.change(document.getElementById('dk-pending-cost') as HTMLInputElement, { target: { value: '123' } })
+    fireEvent.change(document.getElementById('quote-assembly-cards-0-components-pendingDigikeyUsd') as HTMLInputElement, { target: { value: '123' } })
     expect(document.getElementById('dk-pending-tax')).toHaveProperty('value', '123.09')
     expect(document.getElementById('dk-pending-aj')).toHaveProperty('value', '145.24')
     expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '236.23')
@@ -235,6 +235,16 @@ describe('AssemblyCalculator', () => {
     expect(field.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByText(es.validation.maxDecimals4)).toBeTruthy()
     expect(focusFirstQuoteField({ 'assembly.dhlComponentsUsd': es.validation.maxDecimals4 })).toBe(true)
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('shows five Mouser decimals on the field and focuses it', () => {
+    const path = 'assembly.cards.0.components.mouserUsd'
+    renderCalculator('es', null, { [path]: es.validation.maxDecimals4 })
+    const field = document.getElementById('quote-assembly-cards-0-components-mouserUsd')
+    expect(field?.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getAllByText(es.validation.maxDecimals4).length).toBeGreaterThan(0)
+    expect(focusFirstQuoteField({ [path]: es.validation.maxDecimals4 })).toBe(true)
     expect(document.activeElement).toBe(field)
   })
 

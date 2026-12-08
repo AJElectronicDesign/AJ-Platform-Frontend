@@ -93,6 +93,7 @@ export interface CardFormValues {
     unavailableCount: string
     leadTime: string
     mouserUsd: string
+    pendingDigikeyUsd: string
     digikey: DigikeyFormRow[]
   }
   pcb: {
@@ -157,6 +158,7 @@ export function emptyCard(name: string): CardFormValues {
       unavailableCount: '',
       leadTime: '',
       mouserUsd: '',
+      pendingDigikeyUsd: '',
       digikey: [],
     },
     pcb: {
@@ -451,6 +453,7 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
           card.components.unavailableCount == null ? '' : String(card.components.unavailableCount),
         leadTime: card.components.leadTime ?? '',
         mouserUsd: trimTrailingZeros(card.components.mouserUsd),
+        pendingDigikeyUsd: '',
         digikey: card.components.digikey.map((row) => ({
           key: crypto.randomUUID(),
           digikeyUsd: trimTrailingZeros(row.digikeyUsd),

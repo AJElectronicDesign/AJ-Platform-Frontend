@@ -201,7 +201,7 @@ function CardEditor({
   onPcbFile?: (cardKey: string, file: File) => void
 }) {
   const base = `assembly.cards.${index}`
-  const [pendingDigikey, setPendingDigikey] = useState('')
+  const pendingDigikey = card.components.pendingDigikeyUsd
   const ivaFactor = assembly.addVat ? '1.16' : '1'
   const amounts = componentAmounts({
     mouserUsd: card.components.mouserUsd,
@@ -274,10 +274,10 @@ function CardEditor({
           <div className="field-span-full space-y-3">
             <h5 className="font-medium text-ink">{copy.digikeyTitle}</h5>
             <div className="assembly-fields">
-              <TextField id="dk-pending-cost" label={copy.digikeyCost} inputMode="decimal" value={pendingDigikey} disabled={disabled} onChange={(event) => setPendingDigikey(event.target.value)} />
+              <TextField id={quoteFieldId(`${base}.components.pendingDigikeyUsd`)} label={copy.digikeyCost} inputMode="decimal" value={pendingDigikey} disabled={disabled} error={fieldErrors[`${base}.components.pendingDigikeyUsd`]} onChange={(event) => onChange({ components: { ...card.components, pendingDigikeyUsd: event.target.value } })} />
               <TextField id="dk-pending-tax" label={copy.digikeyTax} value={shown(amounts.pendingDigikeyTaxUsd)} readOnly inputClassName={calcClass} />
               <TextField id="dk-pending-aj" label={copy.digikeyAj} value={shown(amounts.pendingDigikeyAjUsd)} readOnly inputClassName={calcClass} />
-              <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled || !pendingDigikey.trim()} onClick={() => { onChange({ components: { ...card.components, digikey: [...card.components.digikey, { ...newDigikeyRow(), digikeyUsd: pendingDigikey.trim() }] } }); setPendingDigikey('') }}>{copy.addDigikey}</Button>
+              <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled || !pendingDigikey.trim()} onClick={() => onChange({ components: { ...card.components, pendingDigikeyUsd: '', digikey: [...card.components.digikey, { ...newDigikeyRow(), digikeyUsd: pendingDigikey.trim() }] } })}>{copy.addDigikey}</Button>
             </div>
             {card.components.digikey.map((row, rowIndex) => (
               <div key={row.key} className="assembly-fields">

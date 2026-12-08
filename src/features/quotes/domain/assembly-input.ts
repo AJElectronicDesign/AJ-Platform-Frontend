@@ -170,7 +170,7 @@ function readCard(
   const serviceMpn = readCount(card.assemblyService.mpn, `${base}.assemblyService.mpn`, issues)
   const serviceSmt = readCount(card.assemblyService.smt, `${base}.assemblyService.smt`, issues)
   const serviceTh = readCount(card.assemblyService.th, `${base}.assemblyService.th`, issues)
-  const cost = readMoney(card.assemblyService.costUsd, `${base}.assemblyService.costUsd`, issues, true)
+  const cost = readMoney(card.assemblyService.costUsd, `${base}.assemblyService.costUsd`, issues, true, 4)
   if (
     issues.length > before ||
     name == null ||
@@ -214,11 +214,13 @@ function readComponents(
   const lead = readText(card.components.leadTime, 120, `${base}.components.leadTime`, bucket)
   const mpnCount = readCount(card.components.mpnCount, `${base}.components.mpnCount`, bucket)
   const unavailable = readCount(card.components.unavailableCount, `${base}.components.unavailableCount`, bucket)
-  const mouser = readMoney(card.components.mouserUsd, `${base}.components.mouserUsd`, bucket, true)
+  const mouser = readMoney(card.components.mouserUsd, `${base}.components.mouserUsd`, bucket, true, 4)
+  const pendingRaw = card.components.pendingDigikeyUsd.trim()
+  const pending = pendingRaw ? readMoney(pendingRaw, `${base}.components.pendingDigikeyUsd`, bucket, false, 4) : '0.0000'
   const digikey: { digikeyUsd: string }[] = []
   card.components.digikey.forEach((row, rowIndex) => {
     if (!row.digikeyUsd.trim()) return
-    const amount = readMoney(row.digikeyUsd, `${base}.components.digikey.${rowIndex}.digikeyUsd`, bucket, false)
+    const amount = readMoney(row.digikeyUsd, `${base}.components.digikey.${rowIndex}.digikeyUsd`, bucket, false, 4)
     if (amount) digikey.push({ digikeyUsd: amount })
   })
   if (digikey.length > 50) push(bucket, `${base}.components.digikey`, 'assemblyDigikey')
@@ -228,11 +230,11 @@ function readComponents(
       mpnCount: mpnCount === undefined ? null : mpnCount,
       unavailableCount: unavailable === undefined ? null : unavailable,
       leadTime: lead === undefined ? null : lead,
-      mouserUsd: mouser ?? '0.00',
+      mouserUsd: mouser ?? '0.0000',
       digikey: digikey.slice(0, 50),
     }
   }
-  if (excelName === undefined || lead === undefined || mpnCount === undefined || unavailable === undefined || !mouser) {
+  if (excelName === undefined || lead === undefined || mpnCount === undefined || unavailable === undefined || !mouser || !pending) {
     return null
   }
   return { excelName, mpnCount, unavailableCount: unavailable, leadTime: lead, mouserUsd: mouser, digikey }
@@ -251,8 +253,8 @@ function readPcb(
   const size = readText(card.pcb.size, 80, `${base}.pcb.size`, bucket)
   const color = readText(card.pcb.color, 40, `${base}.pcb.color`, bucket)
   const pcbLead = readText(card.pcb.leadTime, 120, `${base}.pcb.leadTime`, bucket)
-  const purchase = readMoney(card.pcb.purchaseUsd, `${base}.pcb.purchaseUsd`, bucket, true)
-  const shipping = readMoney(card.pcb.shippingUsd, `${base}.pcb.shippingUsd`, bucket, true)
+  const purchase = readMoney(card.pcb.purchaseUsd, `${base}.pcb.purchaseUsd`, bucket, true, 4)
+  const shipping = readMoney(card.pcb.shippingUsd, `${base}.pcb.shippingUsd`, bucket, true, 4)
   if (!included) {
     return {
       name: pcbName === undefined ? null : pcbName,
@@ -260,8 +262,8 @@ function readPcb(
       size: size === undefined ? null : size,
       color: color === undefined ? null : color,
       leadTime: pcbLead === undefined ? null : pcbLead,
-      purchaseUsd: purchase ?? '0.00',
-      shippingUsd: shipping ?? '0.00',
+      purchaseUsd: purchase ?? '0.0000',
+      shippingUsd: shipping ?? '0.0000',
     }
   }
   if (pcbName === undefined || layers === undefined || size === undefined || color === undefined || pcbLead === undefined || !purchase || !shipping) {
