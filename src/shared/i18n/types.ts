@@ -540,6 +540,13 @@ export interface AssemblyCatalog {
   totalComponentsUsd: string
   totalComponentsCurrency: string
   perComponent: string
+  blockGeneral: string
+  blockFactors: string
+  blockCosts: string
+  blockTotals: string
+  mouserGroup: string
+  pcbAjTotalPending: string
+  pendingValue: string
   digikeyTitle: string
   digikeyHint: string
   digikeyCost: string

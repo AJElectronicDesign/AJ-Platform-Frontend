@@ -48,7 +48,7 @@ describe('AssemblyCalculator', () => {
     renderCalculator('es')
     expect(screen.getByRole('button', { name: es.assembly.addCard })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: new RegExp(es.assembly.addVat) })).toBeTruthy()
-    expect(screen.getByDisplayValue('1.16')).toHaveProperty('readOnly', true)
+    expect(screen.getAllByDisplayValue('1.16').every((field) => field.hasAttribute('readonly'))).toBe(true)
     expect(screen.queryByText(es.assembly.calcLines)).toBeNull()
     expect(screen.queryByText(es.assembly.manualItems)).toBeNull()
     expect(screen.queryByText('Solo se guarda el nombre del archivo.')).toBeNull()
