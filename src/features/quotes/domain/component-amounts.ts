@@ -1,21 +1,15 @@
-import {
-  canonicalizeDecimal,
-  formatScaled,
-  normalizeDecimalInput,
-  parseScaled,
-  roundHalfAwayFromZero,
-} from '@/features/quotes/domain/money'
+import { mulExact, parseExact, roundExactToMoney } from '@/features/quotes/domain/money'
 
 /**
- * Same steps as AJ-Platform-Backend `calculateAssembly` and CONTRATO_ENSAMBLES_V2:
- * half away from zero, 2 decimals, rounding after each multiply.
+ * Local assembly amounts. Each step keeps the previous unrounded value.
+ * Only the strings returned here are rounded to 2 decimals, half away from zero.
  *
- * Mouser IVA = round(cost × iva, 2)
- * Mouser AJ  = round(IVA × ajComponents, 2)
- * Digikey AJ = round(round((cost + taxes + dhl) × iva, 2) × ajDigikey, 2)
+ * Mouser IVA = cost × iva
+ * Mouser AJ  = IVA × ajComponents
+ * Digikey AJ = (cost + taxes + dhl) × iva × ajDigikey
  * Total USD  = Mouser AJ + sum of Digikey AJ
- * Total currency = round(total USD × fx, 2). fx is 1 when the quote is USD, otherwise the sell rate.
- * Per piece = round(total currency / quantity, 2)
+ * Total currency = total USD × fx (fx is 1 when the quote is USD, otherwise the sell rate)
+ * Per piece = total currency / quantity
  */
 export interface ComponentAmounts {
   mouserIvaUsd: string | null
@@ -37,75 +31,34 @@ export function componentAmounts(input: {
   quantity: string
   currency: string
 }): ComponentAmounts {
-  const iva = factor(input.ivaFactor)
-  const ajComponents = factor(input.ajComponents)
-  const ajDigikey = factor(input.ajDigikey)
-  const dhl = money(input.dhlComponentsUsd) ?? 0n
-  const mouser = money(input.mouserUsd)
-  const mouserIva = mouser != null && iva != null ? mulFactor(mouser, iva) : null
-  const mouserAj = mouserIva != null && ajComponents != null ? mulFactor(mouserIva, ajComponents) : null
+  const iva = required(input.ivaFactor)
+  const ajComponents = required(input.ajComponents)
+  const ajDigikey = required(input.ajDigikey)
+  const dhl = optional(input.dhlComponentsUsd)
+  const mouser = required(input.mouserUsd)
+  const mouserIva = mouser != null && iva != null ? mulExact(mouser, iva) : null
+  const mouserAj = mouserIva != null && ajComponents != null ? mulExact(mouserIva, ajComponents) : null
 
   const digikeyAj = input.digikey.map((row) => {
     if (!row.digikeyUsd.trim() && !row.taxesEuaUsd.trim()) return null
-    const cost = money(row.digikeyUsd)
-    const taxes = money(row.taxesEuaUsd || '0')
-    if (cost == null || taxes == null || iva == null || ajDigikey == null) return null
-    const base = cost + taxes + dhl
-    return mulFactor(mulFactor(base, iva), ajDigikey)
+    const cost = required(row.digikeyUsd)
+    const taxes = optional(row.taxesEuaUsd)
+    if (cost == null || taxes == null || iva == null || ajDigikey == null || dhl == null) return null
+    return mulExact(mulExact(cost + taxes + dhl, iva), ajDigikey)
   })
 
   const parts = [mouserAj, ...digikeyAj].filter((value): value is bigint => value != null)
   const totalUsd = parts.length > 0 ? parts.reduce((sum, value) => sum + value, 0n) : null
-  const rate = input.currency === 'USD' ? 1_000_000n : rateOf(input.sellRate)
-  const totalCurrency = totalUsd != null && rate != null ? mulRate(totalUsd, rate) : null
-  const pieces = pieceCount(input.quantity)
-  const perPiece = totalCurrency != null && pieces != null ? divideMoney(totalCurrency, pieces) : null
+  const converted = convert(totalUsd, input.sellRate, input.quantity, input.currency)
 
   return {
-    mouserIvaUsd: mouserIva == null ? null : formatScaled(mouserIva, 2),
-    mouserAjUsd: mouserAj == null ? null : formatScaled(mouserAj, 2),
-    digikeyAjUsd: digikeyAj.map((value) => (value == null ? null : formatScaled(value, 2))),
-    totalUsd: totalUsd == null ? null : formatScaled(totalUsd, 2),
-    totalCurrency: totalCurrency == null ? null : formatScaled(totalCurrency, 2),
-    perPiece: perPiece == null ? null : formatScaled(perPiece, 2),
+    mouserIvaUsd: show(mouserIva),
+    mouserAjUsd: show(mouserAj),
+    digikeyAjUsd: digikeyAj.map(show),
+    totalUsd: show(totalUsd),
+    totalCurrency: show(converted.total),
+    perPiece: show(converted.perPiece),
   }
-}
-
-function money(raw: string): bigint | null {
-  const parsed = canonicalizeDecimal(normalizeDecimalInput(raw), 2, 16)
-  return parsed.ok ? parseScaled(parsed.value, 2) : null
-}
-
-function factor(raw: string): bigint | null {
-  const parsed = canonicalizeDecimal(normalizeDecimalInput(raw), 4, 5)
-  return parsed.ok ? parseScaled(parsed.value, 4) : null
-}
-
-function rateOf(raw: string): bigint | null {
-  const parsed = canonicalizeDecimal(normalizeDecimalInput(raw), 6, 12)
-  if (!parsed.ok || parseScaled(parsed.value, 6) <= 0n) return null
-  return parseScaled(parsed.value, 6)
-}
-
-function pieceCount(raw: string): bigint | null {
-  const trimmed = raw.trim()
-  if (!/^\d+$/.test(trimmed)) return null
-  const value = BigInt(trimmed)
-  return value >= 1n ? value : null
-}
-
-function mulFactor(cents: bigint, factorScale4: bigint): bigint {
-  return roundHalfAwayFromZero(cents * factorScale4, 6, 2)
-}
-
-function mulRate(cents: bigint, rateScale6: bigint): bigint {
-  return roundHalfAwayFromZero(cents * rateScale6, 8, 2)
-}
-
-function divideMoney(cents: bigint, quantity: bigint): bigint {
-  const quotient = cents / quantity
-  const remainder = cents % quantity
-  return remainder * 2n >= quantity ? quotient + 1n : quotient
 }
 
 export interface SectionAmounts {
@@ -117,7 +70,7 @@ export interface SectionAmounts {
   perPiece: string | null
 }
 
-/** PCB costs from CONTRATO_ENSAMBLES_V2. `extraUsd` is the release amount. */
+/** PCB costs. `extraUsd` is release. Each multiply uses the unrounded previous step. */
 export function pcbAmounts(input: {
   purchaseUsd: string
   shippingUsd: string
@@ -130,26 +83,24 @@ export function pcbAmounts(input: {
   quantity: string
   currency: string
 }): SectionAmounts {
-  const purchase = money(input.purchaseUsd) ?? 0n
-  const shipping = money(input.shippingUsd) ?? 0n
-  const iva = factor(input.ivaFactor)
-  const isr = factor(input.isrPcb)
-  const releaseFactor = factor(input.releaseFactor)
-  const dhl = money(input.dhlPcbUsd) ?? 0n
-  const aj = factor(input.ajPcb)
-  if (iva == null || isr == null || releaseFactor == null || aj == null) {
+  const purchase = optional(input.purchaseUsd)
+  const shipping = optional(input.shippingUsd)
+  const iva = required(input.ivaFactor)
+  const isr = required(input.isrPcb)
+  const releaseFactor = required(input.releaseFactor)
+  const dhl = optional(input.dhlPcbUsd)
+  const aj = required(input.ajPcb)
+  if (purchase == null || shipping == null || iva == null || isr == null || releaseFactor == null || dhl == null || aj == null) {
     return blankSection()
   }
-  if (money(input.purchaseUsd) == null && input.purchaseUsd.trim()) return blankSection()
-  if (money(input.shippingUsd) == null && input.shippingUsd.trim()) return blankSection()
-  const tax = mulTwoFactors(purchase + shipping, iva, isr)
-  const release = mulFactor(tax, releaseFactor) + dhl
+  const tax = mulExact(mulExact(purchase + shipping, iva), isr)
+  const release = mulExact(tax, releaseFactor) + dhl
   const total = tax + release
-  const ajUsd = mulFactor(total, aj)
+  const ajUsd = mulExact(total, aj)
   return finishSection(tax, release, total, ajUsd, input.sellRate, input.quantity, input.currency)
 }
 
-/** Assembly service costs from CONTRATO_ENSAMBLES_V2. `extraUsd` is the AJ amount. */
+/** Assembly service costs. `extraUsd` repeats the AJ amount. */
 export function assemblyServiceAmounts(input: {
   costUsd: string
   ivaFactor: string
@@ -159,15 +110,49 @@ export function assemblyServiceAmounts(input: {
   quantity: string
   currency: string
 }): SectionAmounts {
-  const cost = money(input.costUsd) ?? 0n
-  const iva = factor(input.ivaFactor)
-  const isr = factor(input.isrAssembly)
-  const aj = factor(input.ajAssembly)
-  if (iva == null || isr == null || aj == null) return blankSection()
-  if (money(input.costUsd) == null && input.costUsd.trim()) return blankSection()
-  const tax = mulTwoFactors(cost, iva, isr)
-  const ajUsd = mulFactor(tax, aj)
+  const cost = optional(input.costUsd)
+  const iva = required(input.ivaFactor)
+  const isr = required(input.isrAssembly)
+  const aj = required(input.ajAssembly)
+  if (cost == null || iva == null || isr == null || aj == null) return blankSection()
+  const tax = mulExact(mulExact(cost, iva), isr)
+  const ajUsd = mulExact(tax, aj)
   return finishSection(tax, ajUsd, ajUsd, ajUsd, input.sellRate, input.quantity, input.currency)
+}
+
+function required(raw: string): bigint | null {
+  if (!raw.trim()) return null
+  return parseExact(raw)
+}
+
+function optional(raw: string): bigint | null {
+  if (!raw.trim()) return 0n
+  return parseExact(raw)
+}
+
+function show(value: bigint | null): string | null {
+  return value == null ? null : roundExactToMoney(value)
+}
+
+function convert(
+  usd: bigint | null,
+  sellRate: string,
+  quantity: string,
+  currency: string,
+): { total: bigint | null; perPiece: bigint | null } {
+  if (usd == null) return { total: null, perPiece: null }
+  const rate = currency === 'USD' ? parseExact('1') : required(sellRate)
+  if (rate == null) return { total: null, perPiece: null }
+  const total = mulExact(usd, rate)
+  const pieces = pieceCount(quantity)
+  return { total, perPiece: pieces == null ? null : total / pieces }
+}
+
+function pieceCount(raw: string): bigint | null {
+  const trimmed = raw.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const value = BigInt(trimmed)
+  return value >= 1n ? value : null
 }
 
 function blankSection(): SectionAmounts {
@@ -183,20 +168,13 @@ function finishSection(
   quantity: string,
   currency: string,
 ): SectionAmounts {
-  const rate = currency === 'USD' ? 1_000_000n : rateOf(sellRate)
-  const totalCurrency = rate == null ? null : mulRate(ajUsd, rate)
-  const pieces = pieceCount(quantity)
-  const perPiece = totalCurrency != null && pieces != null ? divideMoney(totalCurrency, pieces) : null
+  const converted = convert(ajUsd, sellRate, quantity, currency)
   return {
-    taxUsd: formatScaled(tax, 2),
-    extraUsd: formatScaled(extra, 2),
-    totalUsd: formatScaled(total, 2),
-    ajUsd: formatScaled(ajUsd, 2),
-    totalCurrency: totalCurrency == null ? null : formatScaled(totalCurrency, 2),
-    perPiece: perPiece == null ? null : formatScaled(perPiece, 2),
+    taxUsd: show(tax),
+    extraUsd: show(extra),
+    totalUsd: show(total),
+    ajUsd: show(ajUsd),
+    totalCurrency: show(converted.total),
+    perPiece: show(converted.perPiece),
   }
-}
-
-function mulTwoFactors(cents: bigint, leftScale4: bigint, rightScale4: bigint): bigint {
-  return roundHalfAwayFromZero(cents * leftScale4 * rightScale4, 10, 2)
 }

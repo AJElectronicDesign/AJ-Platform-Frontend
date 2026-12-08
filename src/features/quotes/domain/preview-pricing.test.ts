@@ -57,7 +57,7 @@ describe('repricePreview', () => {
     expect(priced?.showVatBreakdown).toBe(true)
   })
 
-  it('rounds half away from zero, the same way as the quote API', () => {
+  it('rounds only the displayed line, after keeping the exact product', () => {
     const priced = repricePreview(
       preview([
         {
@@ -73,6 +73,21 @@ describe('repricePreview', () => {
     expect(priced?.subtotal).toBe('10.01')
     expect(priced?.vatAmount).toBe('1.60')
     expect(priced?.total).toBe('11.61')
+  })
+
+  it('sums exact line amounts before rounding the subtotal', () => {
+    const priced = repricePreview(
+      preview([
+        { ...shipping, quantity: '1', unitPrice: '0.004' },
+        { ...shipping, position: 2, quantity: '1', unitPrice: '0.004' },
+      ]),
+      '0.1600',
+    )
+
+    expect(priced?.rows.map((row) => row.lineTotal)).toEqual(['0.00', '0.00'])
+    expect(priced?.subtotal).toBe('0.01')
+    expect(priced?.vatAmount).toBe('0.00')
+    expect(priced?.total).toBe('0.01')
   })
 
   it('recalculates when a line is added or removed', () => {

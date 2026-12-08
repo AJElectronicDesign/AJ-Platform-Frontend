@@ -37,8 +37,28 @@ describe('componentAmounts', () => {
 
     expect(amounts.digikeyAjUsd).toEqual(['222.02'])
     expect(amounts.totalUsd).toBe('349.62')
-    expect(amounts.totalCurrency).toBe('6992.40')
-    expect(amounts.perPiece).toBe('699.24')
+    expect(amounts.totalCurrency).toBe('6992.48')
+    expect(amounts.perPiece).toBe('699.25')
+  })
+
+  it('keeps the unrounded Mouser AJ when converting 175.01 at factor 1.12', () => {
+    const amounts = componentAmounts({
+      mouserUsd: '175.01',
+      ivaFactor: '1.00',
+      ajComponents: '1.12',
+      ajDigikey: '1.10',
+      dhlComponentsUsd: '0',
+      digikey: [],
+      sellRate: '20',
+      quantity: '10',
+      currency: 'MXN',
+    })
+
+    expect(amounts.mouserIvaUsd).toBe('175.01')
+    expect(amounts.mouserAjUsd).toBe('196.01')
+    expect(amounts.totalUsd).toBe('196.01')
+    expect(amounts.totalCurrency).toBe('3920.22')
+    expect(amounts.perPiece).toBe('392.02')
   })
 
   it('prices Mouser even when the exchange rate and quantity are blank', () => {
@@ -78,9 +98,31 @@ describe('componentAmounts', () => {
     expect(amounts.taxUsd).toBe('89.47')
     expect(amounts.extraUsd).toBe('52.00')
     expect(amounts.totalUsd).toBe('141.47')
-    expect(amounts.ajUsd).toBe('473.92')
-    expect(amounts.totalCurrency).toBe('9478.40')
-    expect(amounts.perPiece).toBe('947.84')
+    expect(amounts.ajUsd).toBe('473.91')
+    expect(amounts.totalCurrency).toBe('9478.28')
+    expect(amounts.perPiece).toBe('947.83')
+  })
+
+  it('matches the unrounded PCB example from the previous page', () => {
+    const amounts = pcbAmounts({
+      purchaseUsd: '60.6',
+      shippingUsd: '1',
+      ivaFactor: '1',
+      isrPcb: '1',
+      releaseFactor: '0.39',
+      dhlPcbUsd: '30',
+      ajPcb: '1.8',
+      sellRate: '20',
+      quantity: '10',
+      currency: 'MXN',
+    })
+
+    expect(amounts.taxUsd).toBe('61.60')
+    expect(amounts.extraUsd).toBe('54.02')
+    expect(amounts.totalUsd).toBe('115.62')
+    expect(amounts.ajUsd).toBe('208.12')
+    expect(amounts.totalCurrency).toBe('4162.46')
+    expect(amounts.perPiece).toBe('416.25')
   })
 
   it('prices the contract assembly example', () => {
@@ -95,8 +137,25 @@ describe('componentAmounts', () => {
     })
 
     expect(amounts.taxUsd).toBe('420.90')
-    expect(amounts.ajUsd).toBe('589.26')
-    expect(amounts.totalCurrency).toBe('11785.20')
-    expect(amounts.perPiece).toBe('1178.52')
+    expect(amounts.ajUsd).toBe('589.25')
+    expect(amounts.totalCurrency).toBe('11785.10')
+    expect(amounts.perPiece).toBe('1178.51')
+  })
+
+  it('prices assembly 212 with IVA 1, ISR 1 and AJ 1.4', () => {
+    const amounts = assemblyServiceAmounts({
+      costUsd: '212',
+      ivaFactor: '1',
+      isrAssembly: '1',
+      ajAssembly: '1.4',
+      sellRate: '20',
+      quantity: '10',
+      currency: 'MXN',
+    })
+
+    expect(amounts.taxUsd).toBe('212.00')
+    expect(amounts.ajUsd).toBe('296.80')
+    expect(amounts.totalCurrency).toBe('5936.00')
+    expect(amounts.perPiece).toBe('593.60')
   })
 })

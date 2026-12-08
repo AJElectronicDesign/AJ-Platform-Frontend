@@ -120,6 +120,36 @@ export function formatScaled(value: bigint, scale: number): string {
   return negative ? `-${formatted}` : formatted
 }
 
+/**
+ * Working scale for chained quote math. Products stay exact at this scale
+ * (no intermediate rounding). Only `roundExactToMoney` rounds for display.
+ */
+export const EXACT_SCALE = 12
+const EXACT_UNIT = 10n ** BigInt(EXACT_SCALE)
+
+/** Decimal text as an integer at `EXACT_SCALE`. Rejects non-decimals. Does not round. */
+export function parseExact(raw: string): bigint | null {
+  const trimmed = normalizeDecimalInput(raw.trim())
+  if (!trimmed) return null
+  const negative = trimmed.startsWith('-')
+  const body = negative ? trimmed.slice(1) : trimmed
+  if (!/^\d+(\.\d+)?$/.test(body)) return null
+  const [ints = '0', frac = ''] = body.split('.')
+  if (frac.length > EXACT_SCALE || ints.length > 16) return null
+  const value = BigInt(`${ints}${frac.padEnd(EXACT_SCALE, '0')}`)
+  return negative ? -value : value
+}
+
+/** Product of two exact values. Truncates only digits past `EXACT_SCALE`. */
+export function mulExact(left: bigint, right: bigint): bigint {
+  return (left * right) / EXACT_UNIT
+}
+
+/** Round an exact value to currency cents, half away from zero. */
+export function roundExactToMoney(value: bigint): string {
+  return formatScaled(roundHalfAwayFromZero(value, EXACT_SCALE, 2), 2)
+}
+
 /** Product of two decimals, rounded half away from zero to `scale` places. */
 export function multiplyHalfAway(left: string, right: string, scale = 2): string | null {
   const a = canonicalizeDecimal(normalizeDecimalInput(left), 6, 12)

@@ -1,70 +1,48 @@
 import type { QuotePreview } from '@/features/quotes/domain/preview'
-import {
-  formatScaled,
-  normalizeDecimal,
-  parseQuantity,
-  parseScaled,
-  parseUnitPrice,
-  priceQuote,
-  roundHalfAwayFromZero,
-} from '@/features/quotes/domain/money'
+import { mulExact, parseExact, parseQuantity, parseUnitPrice, roundExactToMoney } from '@/features/quotes/domain/money'
 
 /**
  * Live totals for the editable preview sheet.
  *
- * Matches `pricePreview` in AJ-Platform-Backend (`quote-preview.ts`):
- * line total = round half away from zero of quantity × unit price to 2 decimals,
- * subtotal = sum of those line totals.
- * When `addVat` is true the IVA factor is already inside the unit prices, so
- * VAT stays 0.00. Otherwise VAT is round(subtotal × the quote VAT rate, 2)
- * and the total is subtotal + VAT.
+ * Quantity × unit price, the subtotal, VAT and the grand total stay exact.
+ * Only the stored display strings are rounded to 2 decimals, half away from zero.
+ * When `addVat` is true, VAT is already inside the prices, so the VAT amount is 0.
  */
 export function repricePreview(preview: QuotePreview, vatRate = '0.1600'): QuotePreview | null {
-  const lines = []
+  const exactLines: bigint[] = []
+  const quantities: string[] = []
+  const prices: string[] = []
 
   for (const row of preview.rows) {
     const quantity = parseQuantity(row.quantity)
     const unitPrice = parseUnitPrice(row.unitPrice)
-
-    if (!quantity.ok || !unitPrice.ok) {
-      return null
-    }
-
-    lines.push({
-      description: row.description,
-      quantity: quantity.value,
-      unitPrice: unitPrice.value,
-    })
+    if (!quantity.ok || !unitPrice.ok) return null
+    const left = parseExact(quantity.value)
+    const right = parseExact(unitPrice.value)
+    if (left == null || right == null) return null
+    quantities.push(quantity.value)
+    prices.push(unitPrice.value)
+    exactLines.push(mulExact(left, right))
   }
 
-  const priced = priceQuote(lines, false, '0.0000')
-
-  if (!priced.ok) {
-    return null
-  }
-
-  const rate = normalizeDecimal(vatRate, 4)
-  const subtotal = parseScaled(priced.priced.subtotal, 2)
-  const vatCents = preview.addVat
-    ? 0n
-    : roundHalfAwayFromZero(subtotal * parseScaled(rate, 4), 6, 2)
+  const subtotal = exactLines.reduce((sum, line) => sum + line, 0n)
+  const rate = parseExact(vatRate)
+  if (!preview.addVat && rate == null) return null
+  const vat = preview.addVat || rate == null ? 0n : mulExact(subtotal, rate)
+  const total = subtotal + vat
 
   return {
     ...preview,
     showVatBreakdown: !preview.addVat,
-    rows: preview.rows.map((row, index) => {
-      const item = priced.priced.items[index]
-
-      return {
-        ...row,
-        position: index + 1,
-        quantity: item?.quantity ?? row.quantity,
-        unitPrice: item?.unitPrice ?? row.unitPrice,
-        lineTotal: item?.lineTotal ?? row.lineTotal,
-      }
-    }),
-    subtotal: priced.priced.subtotal,
-    vatAmount: formatScaled(vatCents, 2),
-    total: formatScaled(subtotal + vatCents, 2),
+    rows: preview.rows.map((row, index) => ({
+      ...row,
+      position: index + 1,
+      quantity: quantities[index] ?? row.quantity,
+      unitPrice: prices[index] ?? row.unitPrice,
+      lineTotal: roundExactToMoney(exactLines[index] ?? 0n),
+    })),
+    subtotal: roundExactToMoney(subtotal),
+    vatAmount: roundExactToMoney(vat),
+    total: roundExactToMoney(total),
   }
 }
