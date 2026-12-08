@@ -4,9 +4,10 @@ import { mulExact, parseExact, roundExactToMoney } from '@/features/quotes/domai
  * Local assembly amounts. Each step keeps the previous unrounded value.
  * Only the strings returned here are rounded to 2 decimals, half away from zero.
  *
- * Mouser IVA = cost × iva
+ * Mouser IVA = cost × iva. ISR is not applied.
  * Mouser AJ  = IVA × ajComponents
- * Digikey AJ = (cost + taxes + dhl) × iva × ajDigikey
+ * Digikey tax = cost + dhl (a sum). AJ = that tax × ajDigikey.
+ * IVA and ISR are not applied to Digikey. The EUA tax input is not part of this step.
  * Total USD  = Mouser AJ + sum of Digikey AJ
  * Total currency = total USD × fx (fx is 1 when the quote is USD, otherwise the sell rate)
  * Per piece = total currency / quantity
@@ -40,11 +41,10 @@ export function componentAmounts(input: {
   const mouserAj = mouserIva != null && ajComponents != null ? mulExact(mouserIva, ajComponents) : null
 
   const digikeyAj = input.digikey.map((row) => {
-    if (!row.digikeyUsd.trim() && !row.taxesEuaUsd.trim()) return null
+    if (!row.digikeyUsd.trim()) return null
     const cost = required(row.digikeyUsd)
-    const taxes = optional(row.taxesEuaUsd)
-    if (cost == null || taxes == null || iva == null || ajDigikey == null || dhl == null) return null
-    return mulExact(mulExact(cost + taxes + dhl, iva), ajDigikey)
+    if (cost == null || ajDigikey == null || dhl == null) return null
+    return mulExact(cost + dhl, ajDigikey)
   })
 
   const parts = [mouserAj, ...digikeyAj].filter((value): value is bigint => value != null)

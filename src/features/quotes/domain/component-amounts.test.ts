@@ -22,23 +22,25 @@ describe('componentAmounts', () => {
     expect(amounts.perPiece).toBe('255.20')
   })
 
-  it('adds the Digikey AJ from the contract example', () => {
+  it('adds Digikey as cost plus DHL, times the Digikey factor, without IVA', () => {
     const amounts = componentAmounts({
-      mouserUsd: '100',
+      mouserUsd: '175.01',
       ivaFactor: '1.16',
-      ajComponents: '1.10',
-      ajDigikey: '1.10',
-      dhlComponentsUsd: '35',
-      digikey: [{ digikeyUsd: '100', taxesEuaUsd: '39' }],
+      ajComponents: '1.12',
+      ajDigikey: '1.18',
+      dhlComponentsUsd: '0.0875',
+      digikey: [{ digikeyUsd: '34', taxesEuaUsd: '0' }],
       sellRate: '20',
       quantity: '10',
       currency: 'MXN',
     })
 
-    expect(amounts.digikeyAjUsd).toEqual(['222.02'])
-    expect(amounts.totalUsd).toBe('349.62')
-    expect(amounts.totalCurrency).toBe('6992.48')
-    expect(amounts.perPiece).toBe('699.25')
+    expect(amounts.mouserIvaUsd).toBe('203.01')
+    expect(amounts.mouserAjUsd).toBe('227.37')
+    expect(amounts.digikeyAjUsd).toEqual(['40.22'])
+    expect(amounts.totalUsd).toBe('267.60')
+    expect(amounts.totalCurrency).toBe('5351.92')
+    expect(amounts.perPiece).toBe('535.19')
   })
 
   it('keeps the unrounded Mouser AJ when converting 175.01 at factor 1.12', () => {
