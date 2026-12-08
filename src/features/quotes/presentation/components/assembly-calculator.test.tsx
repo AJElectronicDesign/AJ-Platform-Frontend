@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { emptyAssemblyForm, type AssemblyCalculation } from '@/features/quotes/domain/assembly'
@@ -104,6 +105,57 @@ describe('AssemblyCalculator', () => {
     )
 
     expect(screen.getByLabelText(es.assembly.mouserAj)).toHaveProperty('value', '127.60')
+  })
+
+  it('prices Mouser locally when the other card fields are empty', () => {
+    window.localStorage.setItem('aj-locale', 'es')
+    window.localStorage.setItem('aj-theme', 'light')
+
+    function Harness() {
+      const [assembly, setAssembly] = useState(() => {
+        const form = emptyAssemblyForm()
+        form.cards[0].name = ''
+        form.paymentTerms = ''
+        form.usdSellRate = '20'
+        form.quantity = '10'
+        form.ajComponents = '1.10'
+        return form
+      })
+
+      return (
+        <I18nProvider>
+          <ThemeProvider>
+            <AssemblyCalculator
+              assembly={assembly}
+              currency="MXN"
+              disabled={false}
+              fieldErrors={{}}
+              preview={null}
+              rate={null}
+              rateStatus="idle"
+              profile={null}
+              profileFailed={false}
+              buyFollowsSell
+              onChange={setAssembly}
+              onCurrency={vi.fn()}
+              onBuyEdited={vi.fn()}
+              onFactorsEdited={vi.fn()}
+              onTermsEdited={vi.fn()}
+            />
+          </ThemeProvider>
+        </I18nProvider>
+      )
+    }
+
+    render(<Harness />)
+    expect(screen.getByLabelText(es.assembly.cardName)).toHaveProperty('value', '')
+    fireEvent.change(screen.getByLabelText(es.assembly.mouserCost), { target: { value: '100' } })
+
+    expect(screen.getByLabelText(es.assembly.mouserIva)).toHaveProperty('value', '116.00')
+    expect(screen.getByLabelText(es.assembly.mouserAj)).toHaveProperty('value', '127.60')
+    expect(screen.getByLabelText(es.assembly.totalComponentsUsd)).toHaveProperty('value', '127.60')
+    expect(screen.getByLabelText('Total Components (MXN)')).toHaveProperty('value', '2,552.00')
+    expect(screen.getByLabelText('Per Component (MXN)')).toHaveProperty('value', '255.20')
   })
 
   it('adds a second card', () => {

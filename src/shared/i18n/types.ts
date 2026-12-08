@@ -537,6 +537,9 @@ export interface AssemblyCatalog {
   mouserCost: string
   mouserIva: string
   mouserAj: string
+  totalComponentsUsd: string
+  totalComponentsCurrency: string
+  perComponent: string
   digikeyTitle: string
   digikeyHint: string
   digikeyCost: string
