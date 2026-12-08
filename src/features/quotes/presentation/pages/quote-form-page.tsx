@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
+import { mapQuoteError, type MappedQuoteError } from '@/features/quotes/domain/map-quote-error'
 import type { QuoteRepository } from '@/features/quotes/domain/quote-repository'
 import {
   emptyQuoteForm,
@@ -113,11 +113,21 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     }
   }
 
+  function failureNotice(mapped: MappedQuoteError): string {
+    const specific = quoteBannerMessage(t.quotes, mapped)
+    if (specific) return specific
+    if (Object.keys(mappedToFieldErrors(t.quotes, mapped)).length > 0) return t.quotes.validation.review
+    return mapped.bannerMessage || t.quotes.errors.unknown
+  }
+
   function fail(errors: Record<string, string>, message: string | null, conflict = false) {
     setFieldErrors(errors)
     setBanner(message)
     setVersionConflict(conflict)
-    focusFirstQuoteField(errors)
+    const focused = focusFirstQuoteField(errors)
+    if (!focused && !message && Object.keys(errors).length > 0) {
+      setBanner(t.quotes.validation.review)
+    }
   }
 
   async function handleSubmit(input: QuoteFormValues, pcbFiles: ReadonlyMap<string, File>) {
@@ -129,7 +139,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
       const parsed = parseCreateQuote(input)
 
       if (!parsed.ok) {
-        fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), null)
+        fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), t.quotes.validation.review)
         return
       }
 
@@ -143,7 +153,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
         })
       } catch (error) {
         const mapped = mapQuoteError(error)
-        fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)
+        fail(mappedToFieldErrors(t.quotes, mapped), failureNotice(mapped), mapped.versionConflict)
       } finally {
         setSubmitting(false)
       }
@@ -158,7 +168,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     const parsed = parsePatchQuote(input, quote.version)
 
     if (!parsed.ok) {
-      fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), null)
+      fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), t.quotes.validation.review)
       return
     }
 
@@ -172,7 +182,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
       })
     } catch (error) {
       const mapped = mapQuoteError(error)
-      fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)
+      fail(mappedToFieldErrors(t.quotes, mapped), failureNotice(mapped), mapped.versionConflict)
     } finally {
       setSubmitting(false)
     }

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { ajComponentsFor, defaultPricingProfile, emptyAssemblyForm, paymentTermsFromDays } from '@/features/quotes/domain/assembly'
 import { readAssemblyInput } from '@/features/quotes/domain/assembly-input'
+import { componentAmounts } from '@/features/quotes/domain/component-amounts'
 import { emptyQuoteForm } from '@/features/quotes/domain/quote'
 import { parseCreateQuote } from '@/features/quotes/domain/validation'
+import { issuesToFieldErrors } from '@/features/quotes/presentation/messages'
+import { quotes as es } from '@/shared/i18n/locales/es/quotes'
 
 describe('paymentTermsFromDays', () => {
   it('maps 30, 60, 90 and 120 and never treats 120 as cash', () => {
@@ -50,8 +53,61 @@ describe('readAssemblyInput', () => {
     expect(issues?.cards).toHaveLength(1)
     expect(issues?.cards[0]?.components.digikey).toEqual([{ digikeyUsd: '100.00' }])
     expect(JSON.stringify(issues)).not.toContain('taxesEua')
-    expect(issues?.dhlComponentsUsd).toBe('35.00')
+    expect(issues?.dhlComponentsUsd).toBe('35.0000')
     expect(issues?.isrComponents).toBe('1.3200')
+  })
+})
+
+describe('DHL decimals', () => {
+  it('accepts 0.0875 and keeps it in the component calculation', () => {
+    const form = emptyAssemblyForm()
+    form.quantity = '10'
+    form.usdSellRate = '20'
+    form.paymentTerms = 'net_30'
+    form.addVat = false
+    form.isrComponents = '1'
+    form.ajComponents = '1.12'
+    form.ajDigikey = '1.18'
+    form.dhlComponentsUsd = '0.0875'
+    const card = form.cards[0]
+    if (!card) throw new Error('missing card')
+    card.name = 'Tarjeta 1'
+    card.components.mouserUsd = '175.01'
+    card.components.digikey = [{ key: 'dk', digikeyUsd: '34' }]
+
+    const input = readAssemblyInput(form, 'MXN', [])
+    expect(input?.dhlComponentsUsd).toBe('0.0875')
+    const amounts = componentAmounts({
+      mouserUsd: '175.01',
+      ivaFactor: '1',
+      isrComponents: '1',
+      ajComponents: input?.ajComponents ?? '',
+      ajDigikey: input?.ajDigikey ?? '',
+      dhlComponentsUsd: input?.dhlComponentsUsd ?? '',
+      digikey: input?.cards[0]?.components.digikey ?? [],
+      sellRate: '20',
+      quantity: '10',
+      currency: 'MXN',
+    })
+    expect(amounts.digikeyTaxUsd).toEqual(['34.09'])
+    expect(amounts.totalUsd).toBe('236.23')
+  })
+
+  it('rejects 5 decimal places on components DHL', () => {
+    const values = emptyQuoteForm('3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11')
+    values.type = 'assemblies'
+    values.currency = 'MXN'
+    values.assembly.quantity = '10'
+    values.assembly.usdSellRate = '20'
+    values.assembly.paymentTerms = 'net_60'
+    values.assembly.dhlComponentsUsd = '0.08751'
+    values.assembly.cards[0]!.name = 'Tarjeta 1'
+
+    const parsed = parseCreateQuote(values)
+    expect(parsed.ok).toBe(false)
+    if (parsed.ok) return
+    expect(parsed.issues).toContainEqual({ path: 'assembly.dhlComponentsUsd', key: 'maxDecimals4' })
+    expect(issuesToFieldErrors(es.validation, parsed.issues)['assembly.dhlComponentsUsd']).toBe('Máximo 4 decimales.')
   })
 })
 

@@ -6,12 +6,24 @@ import {
   type AssemblyInput,
   type CardFormValues,
 } from '@/features/quotes/domain/assembly'
-import { canonicalizeDecimal, normalizeDecimalInput, parseScaled } from '@/features/quotes/domain/money'
+import {
+  canonicalizeDecimal,
+  normalizeDecimalInput,
+  parseScaled,
+  type DecimalIssueCode,
+} from '@/features/quotes/domain/money'
 
 export type AssemblyIssueKey =
   | 'assemblyQuantity'
   | 'assemblyMoney'
   | 'assemblyFactor'
+  | 'required'
+  | 'positive'
+  | 'maxDecimals2'
+  | 'maxDecimals4'
+  | 'maxDecimals6'
+  | 'invalidDecimal'
+  | 'tooManyDigits'
   | 'assemblyCount'
   | 'assemblyText'
   | 'assemblyDigikey'
@@ -32,26 +44,52 @@ function readSectionFactor(raw: string, path: string, issues: AssemblyFieldIssue
   return readFactor(raw, path, ignored) ?? '1.0000'
 }
 
-function readSectionMoney(raw: string, path: string, issues: AssemblyFieldIssue[], included: boolean): string | null {
-  if (included) return readMoney(raw, path, issues, true)
+function readSectionMoney(
+  raw: string,
+  path: string,
+  issues: AssemblyFieldIssue[],
+  included: boolean,
+  scale = 2,
+): string | null {
+  if (included) return readMoney(raw, path, issues, true, scale)
   const ignored: AssemblyFieldIssue[] = []
-  return readMoney(raw, path, ignored, true) ?? '0.00'
+  return readMoney(raw, path, ignored, true, scale) ?? zeroMoney(scale)
+}
+
+function zeroMoney(scale: number): string {
+  return `0.${'0'.repeat(scale)}`
+}
+
+function decimalKey(code: DecimalIssueCode, scale: number): AssemblyIssueKey {
+  if (code === 'TOO_MANY_DECIMALS') {
+    if (scale <= 2) return 'maxDecimals2'
+    if (scale <= 4) return 'maxDecimals4'
+    return 'maxDecimals6'
+  }
+  if (code === 'TOO_MANY_DIGITS') return 'tooManyDigits'
+  return 'invalidDecimal'
 }
 
 function push(issues: AssemblyFieldIssue[], path: string, key: AssemblyIssueKey): void {
   issues.push({ path, key })
 }
 
-function readMoney(raw: string, path: string, issues: AssemblyFieldIssue[], blankAsZero: boolean): string | null {
+function readMoney(
+  raw: string,
+  path: string,
+  issues: AssemblyFieldIssue[],
+  blankAsZero: boolean,
+  scale = 2,
+): string | null {
   const trimmed = raw.trim()
   if (!trimmed) {
-    if (blankAsZero) return '0.00'
-    push(issues, path, 'assemblyMoney')
+    if (blankAsZero) return zeroMoney(scale)
+    push(issues, path, 'required')
     return null
   }
-  const parsed = canonicalizeDecimal(normalizeDecimalInput(trimmed), 2, 16)
+  const parsed = canonicalizeDecimal(normalizeDecimalInput(trimmed), scale, 16)
   if (!parsed.ok) {
-    push(issues, path, 'assemblyMoney')
+    push(issues, path, decimalKey(parsed.code, scale))
     return null
   }
   return parsed.value
@@ -60,12 +98,12 @@ function readMoney(raw: string, path: string, issues: AssemblyFieldIssue[], blan
 function readFactor(raw: string, path: string, issues: AssemblyFieldIssue[]): string | null {
   const trimmed = raw.trim()
   if (!trimmed) {
-    push(issues, path, 'assemblyFactor')
+    push(issues, path, 'required')
     return null
   }
   const parsed = canonicalizeDecimal(normalizeDecimalInput(trimmed), 4, 5)
   if (!parsed.ok) {
-    push(issues, path, 'assemblyFactor')
+    push(issues, path, decimalKey(parsed.code, 4))
     return null
   }
   return parsed.value
@@ -74,12 +112,16 @@ function readFactor(raw: string, path: string, issues: AssemblyFieldIssue[]): st
 function readRate(raw: string, path: string, issues: AssemblyFieldIssue[]): string | null {
   const trimmed = raw.trim()
   if (!trimmed) {
-    push(issues, path, 'exchangeRate')
+    push(issues, path, 'required')
     return null
   }
   const parsed = canonicalizeDecimal(normalizeDecimalInput(trimmed), 6, 12)
-  if (!parsed.ok || parseScaled(parsed.value, 6) <= 0n) {
-    push(issues, path, 'exchangeRate')
+  if (!parsed.ok) {
+    push(issues, path, decimalKey(parsed.code, 6))
+    return null
+  }
+  if (parseScaled(parsed.value, 6) <= 0n) {
+    push(issues, path, 'positive')
     return null
   }
   return parsed.value
@@ -253,11 +295,11 @@ export function readAssemblyInput(
   const issued = form.issuedOn.trim()
   if (issued && !/^\d{4}-\d{2}-\d{2}$/.test(issued)) push(issues, 'assembly.issuedOn', 'validUntil')
   const isrComponents = readSectionFactor(form.isrComponents, 'assembly.isrComponents', issues, form.includeComponents)
-  const dhlComponents = readSectionMoney(form.dhlComponentsUsd, 'assembly.dhlComponentsUsd', issues, form.includeComponents)
+  const dhlComponents = readSectionMoney(form.dhlComponentsUsd, 'assembly.dhlComponentsUsd', issues, form.includeComponents, 4)
   const isrPcb = readSectionFactor(form.isrPcb, 'assembly.isrPcb', issues, form.includePcb)
-  const dhlPcb = readSectionMoney(form.dhlPcbUsd, 'assembly.dhlPcbUsd', issues, form.includePcb)
+  const dhlPcb = readSectionMoney(form.dhlPcbUsd, 'assembly.dhlPcbUsd', issues, form.includePcb, 4)
   const isrAssembly = readFactor(form.isrAssembly, 'assembly.isrAssembly', issues)
-  const dhlAssembly = readMoney(form.dhlAssemblyUsd, 'assembly.dhlAssemblyUsd', issues, true)
+  const dhlAssembly = readMoney(form.dhlAssemblyUsd, 'assembly.dhlAssemblyUsd', issues, true, 4)
   const ajComponents = readSectionFactor(form.ajComponents, 'assembly.ajComponents', issues, form.includeComponents)
   const ajDigikey = readSectionFactor(form.ajDigikey, 'assembly.ajDigikey', issues, form.includeComponents)
   const ajPcb = readSectionFactor(form.ajPcb, 'assembly.ajPcb', issues, form.includePcb)

@@ -3,12 +3,17 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { emptyAssemblyForm, type AssemblyCalculation } from '@/features/quotes/domain/assembly'
 import { AssemblyCalculator } from '@/features/quotes/presentation/components/assembly-calculator'
+import { focusFirstQuoteField } from '@/features/quotes/presentation/messages'
 import { I18nProvider } from '@/shared/i18n'
 import { ThemeProvider } from '@/shared/theme/theme-context'
 import { quotes as es } from '@/shared/i18n/locales/es/quotes'
 import { quotes as en } from '@/shared/i18n/locales/en/quotes'
 
-function renderCalculator(locale: 'es' | 'en', preview: AssemblyCalculation | null = null) {
+function renderCalculator(
+  locale: 'es' | 'en',
+  preview: AssemblyCalculation | null = null,
+  fieldErrors: Record<string, string> = {},
+) {
   window.localStorage.setItem('aj-locale', locale)
   window.localStorage.setItem('aj-theme', 'light')
   const onChange = vi.fn()
@@ -24,7 +29,7 @@ function renderCalculator(locale: 'es' | 'en', preview: AssemblyCalculation | nu
           assembly={assembly}
           currency="MXN"
           disabled={false}
-          fieldErrors={{}}
+          fieldErrors={fieldErrors}
           preview={preview}
           rate={{ rate: '20.000000', date: '2026-12-02', source: 'frankfurter', cached: false }}
           rateStatus="ready"
@@ -222,6 +227,15 @@ describe('AssemblyCalculator', () => {
     fireEvent.change(screen.getByLabelText(es.assembly.isrComponents), { target: { value: '2' } })
     expect(document.getElementById('dk-tax-dk')).toHaveProperty('value', '68.09')
     expect(document.getElementById('dk-pending-tax')).toHaveProperty('value', '246.09')
+  })
+
+  it('shows five DHL decimals on the field and focuses that field', () => {
+    renderCalculator('es', null, { 'assembly.dhlComponentsUsd': es.validation.maxDecimals4 })
+    const field = screen.getByLabelText(es.assembly.dhlComponents, { exact: false })
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText(es.validation.maxDecimals4)).toBeTruthy()
+    expect(focusFirstQuoteField({ 'assembly.dhlComponentsUsd': es.validation.maxDecimals4 })).toBe(true)
+    expect(document.activeElement).toBe(field)
   })
 
   it('hides a section without clearing it, and can show assembly alone, with PCB, or with components', () => {

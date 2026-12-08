@@ -157,6 +157,9 @@ export function focusFirstQuoteField(errors: Record<string, string>): boolean {
     return false
   }
 
-  document.getElementById(quoteFieldId(first))?.focus()
+  const element = document.getElementById(quoteFieldId(first))
+  if (!element) return false
+  element.scrollIntoView({ block: 'center' })
+  element.focus()
   return true
 }

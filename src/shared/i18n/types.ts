@@ -754,6 +754,14 @@ export interface QuotesCatalog {
     assemblyQuantity: string
     assemblyMoney: string
     assemblyFactor: string
+    required: string
+    positive: string
+    maxDecimals2: string
+    maxDecimals4: string
+    maxDecimals6: string
+    invalidDecimal: string
+    tooManyDigits: string
+    review: string
     assemblyCount: string
     assemblyText: string
     assemblyDigikey: string
