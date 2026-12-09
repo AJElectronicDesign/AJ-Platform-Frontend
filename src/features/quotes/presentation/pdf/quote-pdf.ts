@@ -51,6 +51,7 @@ export async function buildQuotePdf(options: {
     shippingCompany: options.shippingCompany,
     hasClientLogo: Boolean(options.clientLogo),
     showLineImages: options.showLineImages,
+    assemblyHasImage: Boolean(options.assemblyImage),
   })
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
@@ -66,11 +67,11 @@ export async function buildQuotePdf(options: {
   for (const [position, bytes] of Object.entries(options.lineImages ?? {})) {
     images.set(`line:${position}`, await embedAny(doc, bytes))
   }
-  const assemblyImage = options.assemblyImage ? await embedAny(doc, options.assemblyImage) : null
+  if (options.assemblyImage) images.set('assembly', await embedAny(doc, options.assemblyImage))
 
   sheet.pages.forEach((pageModel, index) => {
     const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT])
-    drawPage(page, sheet, pageModel, index, font, bold, logo, header, footer, clientLogo, images, assemblyImage)
+    drawPage(page, sheet, pageModel, index, font, bold, logo, header, footer, clientLogo, images)
   })
   return doc.save()
 }
@@ -101,7 +102,6 @@ function drawPage(
   footer: PDFImage,
   clientLogo: PDFImage | null,
   images: Map<string, PDFImage>,
-  assemblyImage: PDFImage | null,
 ) {
   const left = mm(12)
   const right = PAGE_WIDTH - mm(12)
@@ -137,10 +137,6 @@ function drawPage(
       drawRightPair(page, label, value, right, PAGE_HEIGHT - mm(cursor + line * 4.2), font, bold)
     })
     cursor += meta.length * 4.2 + 6
-    if (assemblyImage) {
-      page.drawImage(assemblyImage, { x: left, y: PAGE_HEIGHT - mm(cursor + 18), width: mm(28), height: mm(16) })
-      cursor += 20
-    }
     const title = sheet.locale === 'en' ? 'Quote' : 'Cotización'
     const titleWidth = bold.widthOfTextAtSize(title, 13)
     const titleX = (PAGE_WIDTH - titleWidth) / 2
@@ -210,11 +206,20 @@ function drawRow(
   return cursor + heightMm
 }
 
+/** Screen thumbnail is about 90px. 24mm is the same size on the page and stays inside the description cell. */
+function fitThumb(image: PDFImage, assembly: boolean): { width: number; height: number } {
+  const maxHeight = assembly ? mm(24) : mm(16)
+  const maxWidth = assembly ? mm(48) : mm(42)
+  const scale = Math.min(maxWidth / image.width, maxHeight / image.height)
+  return { width: image.width * scale, height: image.height * scale }
+}
+
 function drawLine(page: PDFPage, line: SheetLine, x: number, cursor: number, font: PDFFont, images: Map<string, PDFImage>): number {
   if (line.kind === 'image') {
     const image = images.get(line.cardId)
     if (image) {
-      page.drawImage(image, { x: x + mm(4), y: PAGE_HEIGHT - mm(cursor + 18), width: mm(42), height: mm(16) })
+      const fitted = fitThumb(image, line.cardId === 'assembly')
+      page.drawImage(image, { x: x + mm(4), y: PAGE_HEIGHT - mm(cursor + 2) - fitted.height, width: fitted.width, height: fitted.height })
     }
     return cursor + 22
   }

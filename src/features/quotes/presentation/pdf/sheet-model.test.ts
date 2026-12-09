@@ -130,10 +130,39 @@ describe('quote sheet', () => {
     expect(text[2]).toContain('115 SMT')
     expect(text[2].join(' ')).toContain('Incluye inspección visual, limpieza y empaque antiestático.')
     expect(text[3]).toEqual(['Envío GDL – Bosch', 'PAQUETE ASEGURADO'])
-    expect(sheet.rows[1].lines.some((line) => line.kind === 'image')).toBe(true)
+    expect(sheet.rows[1].lines.some((line) => line.kind === 'image' && line.cardId === 'card-1')).toBe(true)
+    expect(sheet.rows[1].lines.some((line) => line.kind === 'image' && line.cardId === 'assembly')).toBe(false)
     expect(sheet.rows[3].lines.some((line) => line.kind === 'image')).toBe(true)
     expect(sheet.notes).toBe(defaultSheetNotes('es'))
     expect(sheetTotalLines(sheet).map((line) => line.label)).toEqual(['Total'])
+  })
+
+  it('puts the assembly PCB thumbnail after the lead time, only on the fabrication row', () => {
+    const sheet = buildSheet({
+      preview: preview(),
+      folio: 'Robert_004',
+      currency: 'MXN',
+      cards: [card()],
+      shippingCompany: 'Bosch',
+      assemblyHasImage: true,
+    })
+    const pcb = sheet.rows[1]?.lines ?? []
+    const leadAt = pcb.findIndex((line) => line.kind === 'text' && line.text.startsWith('Tiempo de entrega'))
+    const imageAt = pcb.findIndex((line) => line.kind === 'image' && line.cardId === 'assembly')
+    expect(leadAt).toBeGreaterThan(0)
+    expect(imageAt).toBe(pcb.length - 1)
+    expect(imageAt).toBeGreaterThan(leadAt)
+    expect(sheet.rows[0]?.lines.some((line) => line.kind === 'image' && line.cardId === 'assembly')).toBe(false)
+    expect(sheet.rows[3]?.lines.some((line) => line.kind === 'image' && line.cardId === 'assembly')).toBe(false)
+
+    const hidden = buildSheet({
+      preview: preview(),
+      folio: 'Robert_004',
+      currency: 'MXN',
+      cards: [card()],
+      shippingCompany: 'Bosch',
+    })
+    expect(hidden.rows.some((row) => row.lines.some((line) => line.kind === 'image' && line.cardId === 'assembly'))).toBe(false)
   })
 
   it('lists subtotal, VAT and total when VAT is added on top', () => {

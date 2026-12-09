@@ -211,10 +211,22 @@ describe('QuoteSheet images', () => {
     expect(container.querySelector('.sheet-line-image')).toBeNull()
   })
 
-  it('shows the single assembly image on the sheet', () => {
+  it('shows the assembly PCB thumbnail inside the fabrication description, under the lead time', () => {
+    const document = preview()
+    document.rows = [
+      {
+        position: 1,
+        kind: 'pcb',
+        cardId: null,
+        description: 'Fabricación de PCB "TRBA"\nTiempo de entrega 8 a 12 días',
+        quantity: '1',
+        unitPrice: '1',
+        lineTotal: '1.00',
+      },
+    ]
     const { container } = render(
       <QuoteSheet
-        preview={preview()}
+        preview={document}
         folio="GMB_00012"
         currency="MXN"
         cards={[]}
@@ -225,7 +237,13 @@ describe('QuoteSheet images', () => {
         onChange={() => undefined}
       />,
     )
-    expect(container.querySelector('.sheet-assembly-image')?.getAttribute('src')).toBe('blob:pcb')
+    const thumb = container.querySelector('.sheet-assembly-thumb')
+    expect(thumb?.getAttribute('src')).toBe('blob:pcb')
+    expect(container.querySelector('.sheet-assembly-image')).toBeNull()
+    const cell = thumb?.closest('td')
+    const lead = cell?.querySelector('input[value="Tiempo de entrega 8 a 12 días"]')
+    expect(lead).toBeTruthy()
+    expect(cell && lead && thumb ? lead.compareDocumentPosition(thumb) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy()
   })
 })
 

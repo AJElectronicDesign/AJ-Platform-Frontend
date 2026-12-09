@@ -194,9 +194,10 @@ export function buildSheet(input: {
   shippingCompany: string
   hasClientLogo?: boolean
   showLineImages?: boolean
+  assemblyHasImage?: boolean
 }): SheetModel {
   const locale: SheetLocale = input.preview.locale === 'en' ? 'en' : 'es'
-  const rows = composeRows(input.preview, input.cards, input.shippingCompany, locale)
+  const rows = composeRows(input.preview, input.cards, input.shippingCompany, locale, input.assemblyHasImage ?? false)
   const hasClientLogo = input.hasClientLogo ?? false
   const notes = notesForLocale(input.preview.notes, locale)
   const closingMm = closingHeight(input.preview.addVat, Boolean(input.preview.signedByName), notes)
@@ -232,7 +233,7 @@ export function buildSheet(input: {
 
 export function rowHeightMm(row: SheetRow): number {
   const text = row.lines.filter((line) => line.kind === 'text').length * LINE_MM + ROW_PAD_MM
-  const image = row.lines.some((line) => line.kind === 'image') ? IMAGE_MM : 0
+  const image = row.lines.filter((line) => line.kind === 'image').length * IMAGE_MM
   return text + image
 }
 
@@ -245,19 +246,25 @@ function composeRows(
   cards: CardResource[],
   shippingCompany: string,
   locale: SheetLocale,
+  assemblyHasImage: boolean,
 ): SheetRow[] {
   let cursor = 0
+  let assemblyImagePlaced = false
   return preview.rows.map((row, sourceIndex) => {
     const card = resolveCard(row.cardId, row.kind, cards, cursor)
     if (!row.cardId && row.kind === 'components') cursor += 1
     const imageCardId = imageFor(row.kind, card, cards)
-    const lines = descriptionLines(row.description, row.kind, card, shippingCompany, locale)
+    let lines = insertImage(descriptionLines(row.description, row.kind, card, shippingCompany, locale), row.kind, imageCardId)
+    if (assemblyHasImage && row.kind === 'pcb' && !assemblyImagePlaced) {
+      assemblyImagePlaced = true
+      lines = [...lines, { kind: 'image', cardId: 'assembly' }]
+    }
     return {
       sourceIndex,
       position: row.position,
       kind: row.kind,
       cardId: row.cardId ?? card?.id ?? null,
-      lines: insertImage(lines, row.kind, imageCardId),
+      lines,
       quantity: row.quantity,
       unitPrice: row.unitPrice,
       lineTotal: row.lineTotal,

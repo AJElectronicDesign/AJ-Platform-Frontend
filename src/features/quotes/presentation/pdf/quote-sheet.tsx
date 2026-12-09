@@ -61,7 +61,9 @@ export function QuoteSheet({
     shippingCompany,
     hasClientLogo: Boolean(clientLogoUrl),
     showLineImages,
+    assemblyHasImage: Boolean(assemblyImageUrl),
   })
+  const imageUrls = assemblyImageUrl ? { ...pcbUrls, assembly: assemblyImageUrl } : pcbUrls
 
   function patch(partial: Partial<QuotePreview>) {
     onChange({ ...preview, ...partial })
@@ -119,7 +121,6 @@ export function QuoteSheet({
           {page.first && clientLogoUrl ? <img src={clientLogoUrl} alt="" className="sheet-client-logo" /> : null}
           {page.first ? <Intro sheet={sheet} onChange={patch} /> : null}
           {page.first ? <h2 className="sheet-title">{sheet.locale === 'en' ? 'Quote' : 'Cotización'}</h2> : null}
-          {page.first && assemblyImageUrl ? <img src={assemblyImageUrl} alt="" className="sheet-assembly-image" /> : null}
           <table className="sheet-table">
             <thead>
               <tr>
@@ -142,7 +143,7 @@ export function QuoteSheet({
                       <SheetLineView
                         key={lineIndex}
                         line={line}
-                        pcbUrls={pcbUrls}
+                        pcbUrls={imageUrls}
                         id={line.kind === 'text' && textIndex(row.lines, lineIndex) === 0 ? quoteFieldId(`rows.${row.sourceIndex}.description`) : undefined}
                         invalid={Boolean(descriptionError) && line.kind === 'text' && textIndex(row.lines, lineIndex) === 0}
                         onText={(text) => editLine(row, textIndex(row.lines, lineIndex), text)}
@@ -300,7 +301,9 @@ function SheetLineView({
 }) {
   if (line.kind === 'image') {
     const src = pcbUrls[line.cardId]
-    return src ? <img src={src} alt="" className="sheet-pcb" data-pcb-image="" /> : null
+    if (!src) return null
+    const thumb = line.cardId === 'assembly'
+    return <img src={src} alt="" className={thumb ? 'sheet-assembly-thumb' : 'sheet-pcb'} data-pcb-image="" />
   }
   return (
     <input
