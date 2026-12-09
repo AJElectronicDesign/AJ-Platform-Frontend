@@ -11,6 +11,7 @@ function form(overrides: Partial<QuoteFormValues> = {}): QuoteFormValues {
     type: 'services_material',
     currency: 'MXN',
     projectName: 'Sensor de nivel',
+    exchangeRate: '20',
     ...overrides,
   }
 }
@@ -44,22 +45,29 @@ describe('parseCreateQuote', () => {
     expect(parsed.payload).not.toHaveProperty('requestedByName')
     expect(parsed.payload).not.toHaveProperty('requestedByEmail')
     expect(parsed.payload.vatRate).toBe('0.1600')
+    expect(parsed.payload.addVat).toBe(true)
+    expect(parsed.payload.includeVat).toBe(false)
+    expect(parsed.payload.isrFactor).toBe('1.3200')
+    expect(parsed.payload.ajFactor).toBe('1.1000')
+    expect(parsed.payload.deliveryTime).toBe('30')
+    expect(parsed.payload.notes).toBeNull()
     expect(parsed.payload.attentionTo).toBe('Departamento de Compras')
     expect(parsed.payload.items).toEqual([
       {
         description: 'Diseño de PCB, 4 capas',
         quantity: '2.0000',
-        unitPrice: '1500.5000',
+        capturedUnitPrice: '1500.5000',
+        unitPrice: '2527.3200',
       },
     ])
   })
 
-  it('sends a manual requester and drops an empty exchange rate', () => {
+  it('sends a manual requester and leaves an empty buy rate null', () => {
     const parsed = parseCreateQuote(
       form({
         requestedByName: 'María López',
         requestedByEmail: 'maria@acme.example',
-        exchangeRate: '',
+        usdBuyRate: '',
       }),
     )
 
@@ -72,7 +80,8 @@ describe('parseCreateQuote', () => {
     expect(parsed.payload.requestedByContactId).toBeNull()
     expect(parsed.payload.requestedByName).toBe('María López')
     expect(parsed.payload.requestedByEmail).toBe('maria@acme.example')
-    expect(parsed.payload.exchangeRate).toBeNull()
+    expect(parsed.payload.exchangeRate).toBe('20.000000')
+    expect(parsed.payload.usdBuyRate).toBeNull()
     expect(parsed.payload.items).toEqual([])
   })
 
@@ -104,8 +113,7 @@ describe('parsePatchQuote', () => {
     const parsed = parsePatchQuote(
       form({
         items: [{ key: 'a', description: 'Cable', quantity: '1.5', unitPrice: '10' }],
-        vatPercent: '16.5',
-        includeVat: false,
+        addVat: false,
       }),
       'AAAAAAAAAAE=',
     )
@@ -117,10 +125,11 @@ describe('parsePatchQuote', () => {
     }
 
     expect(parsed.payload.version).toBe('AAAAAAAAAAE=')
-    expect(parsed.payload.includeVat).toBe(false)
-    expect(parsed.payload.vatRate).toBe('0.1650')
+    expect(parsed.payload.includeVat).toBe(true)
+    expect(parsed.payload.addVat).toBe(false)
+    expect(parsed.payload.vatRate).toBe('0.1600')
     expect(parsed.payload.items).toEqual([
-      { description: 'Cable', quantity: '1.5000', unitPrice: '10.0000' },
+      { description: 'Cable', quantity: '1.5000', capturedUnitPrice: '10.0000', unitPrice: '14.5200' },
     ])
   })
 })
@@ -138,7 +147,7 @@ describe('documented quote constraints', () => {
         exchangeRate: '17.250000',
         projectName: 'P'.repeat(200),
         attentionTo: 'A'.repeat(200),
-        deliveryTime: 'D'.repeat(200),
+        deliveryTime: '30',
         notes: 'N'.repeat(2000),
         requestedByName: 'R'.repeat(200),
         requestedByEmail: `${'a'.repeat(308)}@example.com`,
@@ -157,6 +166,7 @@ describe('documented quote constraints', () => {
     expect(parsed.payload.items[0]).toEqual({
       description: 'D'.repeat(500),
       quantity: '1.2500',
+      capturedUnitPrice: '0.0000',
       unitPrice: '0.0000',
     })
   })
@@ -185,7 +195,6 @@ describe('documented quote constraints', () => {
       'projectName',
       'attentionTo',
       'deliveryTime',
-      'notes',
       'exchangeRate',
       'requestedByName',
       'requestedByEmail',
@@ -199,6 +208,7 @@ describe('documented quote constraints', () => {
     const tooFine = parseCreateQuote(form({ exchangeRate: '17.2500001' }))
     const tooMany = parseCreateQuote(
       form({
+        exchangeRate: '20',
         items: Array.from({ length: 101 }, (_, index) => ({
           key: String(index),
           description: `Partida ${index + 1}`,

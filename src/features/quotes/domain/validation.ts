@@ -1,5 +1,7 @@
 import type { Currency } from '@/features/clients/domain/client'
 import {
+  canonicalizeDecimal,
+  normalizeDecimalInput,
   parseExchangeRate,
   parseQuantity,
   parseUnitPrice,
@@ -7,6 +9,7 @@ import {
   priceQuote,
   type LineInput,
 } from '@/features/quotes/domain/money'
+import { serviceIvaFactor, serviceLineAmounts } from '@/features/quotes/domain/service-line'
 import { readAssemblyInput, type AssemblyFieldIssue } from '@/features/quotes/domain/assembly-input'
 import {
   QUOTE_MAX_ITEMS,
@@ -30,6 +33,7 @@ export type QuoteValidationMessageKey =
   | 'currency'
   | 'exchangeRate'
   | 'deliveryTime'
+  | 'deliveryDays'
   | 'validUntil'
   | 'notes'
   | 'vatRate'
@@ -112,10 +116,15 @@ interface HeaderFields {
   attentionTo: string
   currency: Currency
   exchangeRate: string | null
+  usdBuyRate: string | null
+  issuedOn: string | null
   deliveryTime: string | null
   validUntil: string | null
   notes: string | null
   includeVat: boolean
+  addVat: boolean
+  isrFactor: string | null
+  ajFactor: string | null
   vatRate: string
   items: QuoteItemInput[]
   contactId: string | null
@@ -123,10 +132,30 @@ interface HeaderFields {
   contactEmail: string | null
 }
 
+function readFactor(raw: string, path: string, issues: QuoteValidationIssue[]): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    issues.push({ path, key: 'required' })
+    return null
+  }
+  const parsed = canonicalizeDecimal(normalizeDecimalInput(trimmed), 4, 5)
+  if (!parsed.ok) {
+    issues.push({ path, key: parsed.code === 'TOO_MANY_DECIMALS' ? 'maxDecimals4' : 'invalidDecimal' })
+    return null
+  }
+  return parsed.value
+}
+
+function padUnitPrice(money: string): string {
+  const [ints = '0', frac = ''] = money.split('.')
+  return `${ints}.${frac.padEnd(4, '0')}`
+}
+
 function readHeader(
   input: QuoteFormValues,
   issues: QuoteValidationIssue[],
   assemblyMode: boolean,
+  serviceMode: boolean,
 ): HeaderFields | null {
   if (!isQuoteType(input.type)) {
     issues.push({ path: 'type', key: 'type' })
@@ -134,16 +163,23 @@ function readHeader(
 
   const projectName = readText(input.projectName, 200, 'projectName', 'projectName', issues, false)
   const attentionTo = readText(input.attentionTo, 200, 'attentionTo', 'attentionTo', issues, true)
-  const deliveryTime = readText(input.deliveryTime, 200, 'deliveryTime', 'deliveryTime', issues, false)
-  const notes = readText(input.notes, 2000, 'notes', 'notes', issues, false)
+  const deliveryTime = serviceMode
+    ? { ok: true as const, value: /^(30|60|90|120)$/.test(input.deliveryTime) ? input.deliveryTime : null }
+    : readText(input.deliveryTime, 200, 'deliveryTime', 'deliveryTime', issues, false)
+  const deliveryValue = deliveryTime.ok ? deliveryTime.value : null
+  if (serviceMode && !deliveryValue) issues.push({ path: 'deliveryTime', key: 'deliveryDays' })
+  const notes = serviceMode
+    ? { ok: true as const, value: null }
+    : readText(input.notes, 2000, 'notes', 'notes', issues, false)
 
   if (!isCurrency(input.currency)) {
     issues.push({ path: 'currency', key: 'currency' })
   }
 
   let exchangeRate: string | null = null
+  let usdBuyRate: string | null = null
 
-  if (!assemblyMode && input.exchangeRate.trim()) {
+  if (serviceMode || (!assemblyMode && input.exchangeRate.trim())) {
     const parsed = parseExchangeRate(input.exchangeRate)
 
     if (!parsed.ok) {
@@ -151,6 +187,22 @@ function readHeader(
     } else {
       exchangeRate = parsed.value
     }
+  }
+
+  if (serviceMode && input.usdBuyRate.trim()) {
+    const parsed = parseExchangeRate(input.usdBuyRate)
+    if (!parsed.ok) issues.push({ path: 'usdBuyRate', key: 'exchangeRate' })
+    else usdBuyRate = parsed.value
+  }
+
+  const isrFactor = serviceMode ? readFactor(input.isrFactor, 'isrFactor', issues) : null
+  const ajFactor = serviceMode ? readFactor(input.ajFactor, 'ajFactor', issues) : null
+  let issuedOn: string | null = null
+  if (serviceMode) {
+    const issued = input.issuedOn.trim()
+    if (!issued) issues.push({ path: 'issuedOn', key: 'required' })
+    else if (!isIsoDate(issued)) issues.push({ path: 'issuedOn', key: 'validUntil' })
+    else issuedOn = issued
   }
 
   const validUntilText = input.validUntil.trim()
@@ -164,7 +216,7 @@ function readHeader(
     }
   }
 
-  const rate = assemblyMode ? { ok: true as const, value: '0.0000' } : percentToVatRate(input.vatPercent)
+  const rate = assemblyMode || serviceMode ? { ok: true as const, value: serviceMode ? '0.1600' : '0.0000' } : percentToVatRate(input.vatPercent)
 
   if (!rate.ok) {
     issues.push({ path: 'vatRate', key: 'vatRate' })
@@ -228,11 +280,35 @@ function readHeader(
     }
 
     if (description && description.length <= 500 && quantity?.ok && unitPrice?.ok) {
-      items.push({
-        description,
-        quantity: quantity.value,
-        unitPrice: unitPrice.value,
-      })
+      if (serviceMode && isrFactor && ajFactor) {
+        const priced = serviceLineAmounts({
+          capturedUnitPrice: unitPrice.value,
+          quantity: quantity.value,
+          ivaFactor: serviceIvaFactor(input.addVat),
+          isrFactor,
+          ajFactor,
+        })
+        if (!priced.finalUnit) {
+          issues.push({ path: `items.${index}.unitPrice`, key: 'invalidDecimal' })
+          itemFailed = true
+        } else {
+          items.push({
+            description,
+            quantity: quantity.value,
+            capturedUnitPrice: unitPrice.value,
+            unitPrice: padUnitPrice(priced.finalUnit),
+            ...(input.type === 'services_material' && input.items[index]?.imageName?.trim()
+              ? { imageName: input.items[index]?.imageName?.trim() ?? null }
+              : {}),
+          })
+        }
+      } else if (!serviceMode) {
+        items.push({
+          description,
+          quantity: quantity.value,
+          unitPrice: unitPrice.value,
+        })
+      }
     }
   }
 
@@ -249,6 +325,10 @@ function readHeader(
     !attentionTo.value ||
     !projectName.ok ||
     !deliveryTime.ok ||
+    (serviceMode && !deliveryValue) ||
+    (serviceMode && !issuedOn) ||
+    (serviceMode && !isrFactor) ||
+    (serviceMode && !ajFactor) ||
     !notes.ok ||
     !isCurrency(input.currency) ||
     !rate.ok
@@ -258,8 +338,8 @@ function readHeader(
 
   if (!itemFailed && items.length > 0 && items.length <= QUOTE_MAX_ITEMS) {
     const priced = priceQuote(
-      items.map((item): LineInput => ({ ...item })),
-      assemblyMode ? false : input.includeVat,
+      items.map((item): LineInput => ({ description: item.description, quantity: item.quantity, unitPrice: item.unitPrice })),
+      serviceMode ? !input.addVat : assemblyMode ? false : input.includeVat,
       rate.value,
     )
 
@@ -278,10 +358,15 @@ function readHeader(
     attentionTo: attentionTo.value,
     currency: input.currency,
     exchangeRate,
-    deliveryTime: deliveryTime.value,
-    validUntil,
+    usdBuyRate,
+    issuedOn,
+    deliveryTime: deliveryValue,
+    validUntil: serviceMode ? null : validUntil,
     notes: notes.value,
-    includeVat: assemblyMode ? false : input.includeVat,
+    includeVat: assemblyMode ? false : serviceMode ? !input.addVat : input.includeVat,
+    addVat: input.addVat,
+    isrFactor,
+    ajFactor,
     vatRate: rate.value,
     items,
     contactId: contactId || null,
@@ -316,8 +401,9 @@ export function parseCreateQuote(
   }
 
   const assemblyMode = input.type === 'assemblies'
+  const serviceMode = input.type === 'projects' || input.type === 'services_material'
   const assembly = readAssemblyFields(input, issues)
-  const header = readHeader(input, issues, assemblyMode)
+  const header = readHeader(input, issues, assemblyMode, serviceMode)
 
   if (!header || !assembly.ok || issues.length > 0 || !input.clientId.trim()) {
     return { ok: false, issues }
@@ -339,6 +425,7 @@ export function parseCreateQuote(
       includeVat: header.includeVat,
       vatRate: header.vatRate,
       items: header.items,
+      ...(serviceMode ? serviceFields(header) : {}),
       ...(assembly.input ? { assembly: assembly.input } : {}),
     },
   }
@@ -350,8 +437,9 @@ export function parsePatchQuote(
 ): { ok: true; payload: PatchQuotePayload } | { ok: false; issues: QuoteValidationIssue[] } {
   const issues: QuoteValidationIssue[] = []
   const assemblyMode = input.type === 'assemblies'
+  const serviceMode = input.type === 'projects' || input.type === 'services_material'
   const assembly = readAssemblyFields(input, issues)
-  const header = readHeader(input, issues, assemblyMode)
+  const header = readHeader(input, issues, assemblyMode, serviceMode)
 
   if (!header || !assembly.ok || issues.length > 0) {
     return { ok: false, issues }
@@ -372,9 +460,20 @@ export function parsePatchQuote(
       includeVat: header.includeVat,
       vatRate: header.vatRate,
       items: header.items,
+      ...(serviceMode ? serviceFields(header) : {}),
       assembly: assembly.input,
       version,
     },
+  }
+}
+
+function serviceFields(header: HeaderFields): Pick<CreateQuotePayload, 'usdBuyRate' | 'issuedOn' | 'addVat' | 'isrFactor' | 'ajFactor'> {
+  return {
+    usdBuyRate: header.usdBuyRate,
+    issuedOn: header.issuedOn,
+    addVat: header.addVat,
+    isrFactor: header.isrFactor ?? '',
+    ajFactor: header.ajFactor ?? '',
   }
 }
 

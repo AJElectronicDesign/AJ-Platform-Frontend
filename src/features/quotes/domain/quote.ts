@@ -2,6 +2,7 @@ import type { Currency } from '@/features/clients/domain/client'
 import {
   assemblyFromResource,
   emptyAssemblyForm,
+  mexicoCityToday,
   type AssemblyFormValues,
   type AssemblyInput,
   type AssemblyResource,
@@ -44,6 +45,8 @@ export interface QuoteItem {
   lineTotal: string
   source: ItemSource
   calcSection: CalcSection | null
+  capturedUnitPrice?: string
+  imageName?: string | null
 }
 
 export interface Quote {
@@ -59,9 +62,14 @@ export interface Quote {
   attentionTo: string
   currency: Currency
   exchangeRate: string | null
+  usdBuyRate?: string | null
+  issuedOn?: string | null
   deliveryTime: string | null
   validUntil: string | null
   includeVat: boolean
+  addVat?: boolean
+  isrFactor?: string | null
+  ajFactor?: string | null
   vatRate: string
   subtotal: string
   vatAmount: string
@@ -113,7 +121,12 @@ export interface ListQuotesQuery {
 export interface QuoteItemInput {
   description: string
   quantity: string
+  /** Final price for assemblies' manual lines and for older quotes. Service lines also send `capturedUnitPrice`. */
   unitPrice: string
+  /** Price typed on Servicio/Material and Proyecto, before IVA × ISR × AJ. */
+  capturedUnitPrice?: string
+  /** File name for a Servicio/Material line image. Proyecto omits it. */
+  imageName?: string | null
 }
 
 export interface CreateQuotePayload {
@@ -126,10 +139,17 @@ export interface CreateQuotePayload {
   attentionTo: string
   currency: Currency
   exchangeRate?: string | null
+  /** Sell rate is `exchangeRate`. Buy rate is only for Servicio/Material and Proyecto. */
+  usdBuyRate?: string | null
+  issuedOn?: string | null
   deliveryTime?: string | null
   validUntil?: string | null
   notes?: string | null
   includeVat: boolean
+  /** True when the 1.16 factor is inside the line price. False when the document adds VAT. */
+  addVat?: boolean
+  isrFactor?: string
+  ajFactor?: string
   vatRate: string
   items: QuoteItemInput[]
   /** Sent only for type `assemblies`. The server prices these lines and prepends them. */
@@ -145,10 +165,15 @@ export interface PatchQuotePayload {
   attentionTo: string
   currency: Currency
   exchangeRate: string | null
+  usdBuyRate?: string | null
+  issuedOn?: string | null
   deliveryTime: string | null
   validUntil: string | null
   notes: string | null
   includeVat: boolean
+  addVat?: boolean
+  isrFactor?: string
+  ajFactor?: string
   vatRate: string
   items: QuoteItemInput[]
   /** Object replaces the calculator. Null removes it. Omit only when the field is left untouched. */
@@ -169,7 +194,9 @@ export interface QuoteLineForm {
   key: string
   description: string
   quantity: string
+  /** Captured unit price, before IVA × ISR × AJ. */
   unitPrice: string
+  imageName?: string
 }
 
 export interface QuoteFormValues {
@@ -182,10 +209,15 @@ export interface QuoteFormValues {
   attentionTo: string
   currency: Currency | ''
   exchangeRate: string
+  usdBuyRate: string
+  issuedOn: string
   deliveryTime: string
   validUntil: string
   notes: string
   includeVat: boolean
+  addVat: boolean
+  isrFactor: string
+  ajFactor: string
   vatPercent: string
   items: QuoteLineForm[]
   assembly: AssemblyFormValues
@@ -202,10 +234,15 @@ export function emptyQuoteForm(clientId = ''): QuoteFormValues {
     attentionTo: DEFAULT_ATTENTION_TO,
     currency: '',
     exchangeRate: '',
-    deliveryTime: '',
+    usdBuyRate: '',
+    issuedOn: mexicoCityToday(),
+    deliveryTime: '30',
     validUntil: '',
     notes: '',
     includeVat: true,
+    addVat: true,
+    isrFactor: '1.32',
+    ajFactor: '1.1',
     vatPercent: DEFAULT_VAT_PERCENT,
     items: [],
     assembly: emptyAssemblyForm(),
@@ -223,10 +260,15 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
     attentionTo: quote.attentionTo,
     currency: quote.currency,
     exchangeRate: quote.exchangeRate ? trimTrailingZeros(quote.exchangeRate) : '',
-    deliveryTime: quote.deliveryTime ?? '',
+    usdBuyRate: quote.usdBuyRate ? trimTrailingZeros(quote.usdBuyRate) : '',
+    issuedOn: quote.issuedOn ?? mexicoCityToday(),
+    deliveryTime: quote.deliveryTime ?? '30',
     validUntil: quote.validUntil ?? '',
     notes: quote.notes ?? '',
     includeVat: quote.includeVat,
+    addVat: quote.addVat ?? !quote.includeVat,
+    isrFactor: quote.isrFactor ? trimTrailingZeros(quote.isrFactor) : '1.32',
+    ajFactor: quote.ajFactor ? trimTrailingZeros(quote.ajFactor) : '1.1',
     vatPercent: vatRateToPercent(quote.vatRate),
     items: quote.items
       .filter((item) => item.source !== 'calc')
@@ -236,7 +278,8 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
         key: item.id,
         description: item.description,
         quantity: trimTrailingZeros(item.quantity),
-        unitPrice: trimTrailingZeros(item.unitPrice),
+        unitPrice: trimTrailingZeros(item.capturedUnitPrice ?? item.unitPrice),
+        imageName: item.imageName ?? '',
       })),
     assembly: quote.assembly
       ? assemblyFromResource(quote.assembly)

@@ -159,6 +159,10 @@ function parseItem(value: unknown): QuoteItem {
     lineTotal: expectString(record, 'lineTotal'),
     source: readSource(record),
     calcSection: readCalcSection(record),
+    ...('capturedUnitPrice' in record && record.capturedUnitPrice != null
+      ? { capturedUnitPrice: expectString(record, 'capturedUnitPrice') }
+      : {}),
+    ...('imageName' in record ? { imageName: expectNullableString(record, 'imageName') } : {}),
   }
 }
 
@@ -188,9 +192,14 @@ export function parseQuote(value: unknown): Quote {
     attentionTo: expectString(record, 'attentionTo'),
     currency: expectCurrency(record.currency),
     exchangeRate: expectNullableString(record, 'exchangeRate'),
+    ...('usdBuyRate' in record ? { usdBuyRate: expectNullableString(record, 'usdBuyRate') } : {}),
+    ...('issuedOn' in record ? { issuedOn: expectNullableString(record, 'issuedOn') } : {}),
     deliveryTime: expectNullableString(record, 'deliveryTime'),
     validUntil: expectNullableString(record, 'validUntil'),
     includeVat: expectBoolean(record, 'includeVat'),
+    ...('addVat' in record ? { addVat: expectBoolean(record, 'addVat') } : {}),
+    ...('isrFactor' in record ? { isrFactor: expectNullableString(record, 'isrFactor') } : {}),
+    ...('ajFactor' in record ? { ajFactor: expectNullableString(record, 'ajFactor') } : {}),
     vatRate: expectString(record, 'vatRate'),
     subtotal: expectString(record, 'subtotal'),
     vatAmount: expectString(record, 'vatAmount'),

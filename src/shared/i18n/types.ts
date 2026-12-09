@@ -711,6 +711,10 @@ export interface QuotesCatalog {
     vatRate: string
     vatHint: string
     items: string
+    itemNo: string
+    image: string
+    isrFactor: string
+    ajFactor: string
     description: string
     quantity: string
     unitPrice: string
@@ -743,6 +747,7 @@ export interface QuotesCatalog {
     currency: string
     exchangeRate: string
     deliveryTime: string
+    deliveryDays: string
     validUntil: string
     notes: string
     vatRate: string

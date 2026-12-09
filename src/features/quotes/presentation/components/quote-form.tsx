@@ -9,6 +9,7 @@ import { AssemblyCalculator } from '@/features/quotes/presentation/components/as
 import { AssemblySummary } from '@/features/quotes/presentation/components/assembly-summary'
 import { ClientPicker, type PickedClient } from '@/features/quotes/presentation/components/client-picker'
 import { QuoteItemsEditor } from '@/features/quotes/presentation/components/quote-items-editor'
+import { ServiceQuoteBody } from '@/features/quotes/presentation/components/service-items'
 import { QuoteTotals } from '@/features/quotes/presentation/components/quote-totals'
 import { useAssemblyPreview } from '@/features/quotes/presentation/use-assembly-preview'
 import { useAssemblyResources } from '@/features/quotes/presentation/use-assembly-resources'
@@ -124,7 +125,8 @@ export function QuoteForm({
 
   const fieldsEnabled = mode === 'edit' || clientStatus === 'ready'
   const assemblyMode = values.type === 'assemblies'
-  const preview = previewQuoteTotals(values.items, assemblyMode ? false : values.includeVat, values.vatPercent)
+  const serviceMode = values.type === 'projects' || values.type === 'services_material'
+  const preview = previewQuoteTotals(values.items, assemblyMode || (serviceMode && values.addVat) ? false : values.includeVat, values.vatPercent)
   const selectedContact = client?.contacts.find((contact) => contact.id === values.requestedByContactId) ?? null
   const pcbFiles = useRef(new Map<string, File>())
   const previousMxn = useRef<{
@@ -136,9 +138,10 @@ export function QuoteForm({
   const replaceAssembly = useCallback((updater: (current: AssemblyFormValues) => AssemblyFormValues) => {
     setValues((current) => ({ ...current, assembly: updater(current.assembly) }))
   }, [])
+  const serviceFactorsApplied = useRef('')
   const resources = useAssemblyResources({
     mode,
-    enabled: assemblyMode,
+    enabled: assemblyMode || serviceMode,
     clientId: values.clientId,
     paymentTermsDays: client?.paymentTermsDays,
     clientReady: clientStatus === 'ready',
@@ -152,6 +155,18 @@ export function QuoteForm({
     assembly: values.assembly,
   })
 
+  useEffect(() => {
+    if (mode !== 'create' || !serviceMode || !resources.profile || serviceFactorsApplied.current === values.clientId) {
+      return
+    }
+    serviceFactorsApplied.current = values.clientId
+    setValues((current) => ({
+      ...current,
+      isrFactor: trimTrailingZeros(resources.profile?.isrFactor ?? current.isrFactor),
+      ajFactor: trimTrailingZeros(resources.profile?.ajComponents30 ?? current.ajFactor),
+    }))
+  }, [mode, resources.profile, serviceMode, values.clientId])
+
   function patch(partial: Partial<QuoteFormValues>) {
     setValues((current) => ({ ...current, ...partial }))
   }
@@ -159,6 +174,9 @@ export function QuoteForm({
   function changeCurrency(next: Currency | '') {
     setValues((current) => {
       if (current.type !== 'assemblies') {
+        if (next === 'USD' && (current.type === 'projects' || current.type === 'services_material')) {
+          return { ...current, currency: next, exchangeRate: '1', usdBuyRate: current.usdBuyRate || '1' }
+        }
         return { ...current, currency: next }
       }
 
@@ -282,7 +300,7 @@ export function QuoteForm({
         ) : null}
       </section>
 
-      <div className={cn('grid items-start gap-6', assemblyMode ? '' : 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
+      <div className={cn('grid items-start gap-6', assemblyMode || serviceMode ? '' : 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
         {assemblyMode ? (
           <AssemblySummary
             currency={values.currency}
@@ -338,7 +356,7 @@ export function QuoteForm({
                   </option>
                 ))}
               </SelectField>
-              {assemblyMode ? null : (
+              {assemblyMode || serviceMode ? null : (
                 <SelectField
                   id={quoteFieldId('currency')}
                   label={copy.currency}
@@ -400,7 +418,7 @@ export function QuoteForm({
                 error={fieldErrors.attentionTo}
                 onChange={(event) => patch({ attentionTo: event.target.value })}
               />
-              {assemblyMode ? null : (
+              {assemblyMode || serviceMode ? null : (
                 <TextField
                   id={quoteFieldId('exchangeRate')}
                   label={copy.exchangeRate}
@@ -412,7 +430,7 @@ export function QuoteForm({
                   onChange={(event) => patch({ exchangeRate: event.target.value })}
                 />
               )}
-              {assemblyMode ? null : (
+              {assemblyMode || serviceMode ? null : (
                 <>
                   <TextField
                     id={quoteFieldId('deliveryTime')}
@@ -445,7 +463,7 @@ export function QuoteForm({
                   </div>
                 </>
               )}
-              {assemblyMode ? null : (
+              {assemblyMode || serviceMode ? null : (
                 <>
                   <label className="field-span-full flex items-center gap-3">
                     <input
@@ -498,7 +516,27 @@ export function QuoteForm({
             />
           ) : null}
 
-          {assemblyMode ? null : (
+          {serviceMode ? (
+            <ServiceQuoteBody
+              addVat={values.addVat}
+              isrFactor={values.isrFactor}
+              ajFactor={values.ajFactor}
+              sellRate={values.exchangeRate}
+              buyRate={values.usdBuyRate}
+              issuedOn={values.issuedOn}
+              deliveryTime={values.deliveryTime}
+              currency={values.currency}
+              items={values.items}
+              withImage={values.type === 'services_material'}
+              errors={fieldErrors}
+              disabled={!fieldsEnabled}
+              onPatch={patch}
+              onItems={(items) => patch({ items })}
+              onImage={(key, file) => pcbFiles.current.set(key, file)}
+            />
+          ) : null}
+
+          {assemblyMode || serviceMode ? null : (
           <QuoteItemsEditor
             items={values.items}
             currency={values.currency || 'MXN'}
@@ -510,7 +548,7 @@ export function QuoteForm({
           )}
         </div>
 
-        {assemblyMode ? null : (
+        {assemblyMode || serviceMode ? null : (
           <QuoteTotals
             title={copy.preview}
             hint={copy.previewHint}
@@ -529,7 +567,7 @@ export function QuoteForm({
           {copy.cancel}
         </Button>
         <Button type="submit" disabled={!fieldsEnabled || submitting}>
-          {submitting ? copy.saving : assemblyMode ? t.quotes.assembly.generate : copy.save}
+          {submitting ? copy.saving : assemblyMode || serviceMode ? t.quotes.assembly.generate : copy.save}
         </Button>
       </div>
     </form>
