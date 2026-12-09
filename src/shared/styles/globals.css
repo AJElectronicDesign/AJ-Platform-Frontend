@@ -204,6 +204,567 @@
   }
 }
 
+/* Dark theme. Light stays the default tokens above. */
+.dark {
+  color-scheme: dark;
+  --color-surface: #0f172a;
+  --color-surface-muted: #0b1220;
+  --color-surface-soft: #134e4a;
+  --color-surface-alt: #1e293b;
+  --color-surface-teal: #134e4a;
+  --color-ink: #f8fafc;
+  --color-ink-muted: #cbd5e1;
+  --color-ink-subtle: #94a3b8;
+  --color-border: #334155;
+  --color-border-strong: #475569;
+  background: #0b1220;
+  color: #f8fafc;
+}
+
+.dark .bg-white,
+.dark .bg-white\/80,
+.dark .bg-white\/85 {
+  background-color: #111827;
+}
+
+.dark .text-ink {
+  color: #f8fafc;
+}
+
+.dark .text-ink-muted {
+  color: #cbd5e1;
+}
+
+.dark .text-ink-subtle {
+  color: #94a3b8;
+}
+
+.dark .border-border,
+.dark .border-border\/70 {
+  border-color: #334155;
+}
+
+.dark input:not([type='checkbox']):not([type='radio']),
+.dark select,
+.dark textarea {
+  background-color: #f5f1e8 !important;
+  color: #1c1917 !important;
+  border-color: #78716c !important;
+  caret-color: #1c1917;
+  color-scheme: light;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #78716c !important;
+}
+
+.dark option {
+  background-color: #f5f1e8;
+  color: #1c1917;
+}
+
+.dark input[readonly],
+.dark textarea[readonly] {
+  background-color: #ffffff !important;
+  color: #1c1917 !important;
+  border-color: #44403c !important;
+}
+
+.dark .bg-surface-muted {
+  background-color: #0b1220;
+}
+
+.dark .shadow-sm {
+  --tw-shadow-color: rgb(0 0 0 / 0.35);
+}
+
+.assembly-fields,
+.assembly-fields-3,
+.component-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.component-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.component-group {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .assembly-fields,
+  .component-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .component-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .assembly-fields-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .assembly-fields > .field-span-2,
+  .component-group > .field-span-2 {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .assembly-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .assembly-fields,
+  .assembly-fields-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .component-group {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.assembly-fields > .field-span-full,
+.assembly-fields-3 > .field-span-full {
+  grid-column: 1 / -1;
+}
+
+.assembly-fields > label > span:first-child,
+.assembly-fields > .assembly-field > span:first-child,
+.assembly-fields-3 > label > span:first-child,
+.component-group > label > span:first-child {
+  display: flex;
+  align-items: flex-end;
+  min-height: 2.75rem;
+}
+
+.dark .assembly-card-button {
+  background-color: #ffffff !important;
+  color: #1c1917 !important;
+  border-color: #e7e5e4 !important;
+}
+
+.dark .assembly-card-button:hover {
+  background-color: #f5f5f4 !important;
+  color: #1c1917 !important;
+}
+
+.quote-sheet-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.quote-sheet {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  padding: 8mm 12mm 36mm;
+  background: #fff !important;
+  color: #1c1917 !important;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+  font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden;
+}
+
+.quote-sheet .sheet-top {
+  position: relative;
+  z-index: 1;
+  height: 28mm;
+}
+
+.quote-sheet .sheet-logo {
+  position: absolute;
+  top: 1mm;
+  left: 0;
+  width: 18mm;
+  height: 18mm;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-header-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(100% - 22mm);
+  height: 26mm;
+  object-fit: fill;
+  object-position: right center;
+}
+
+.quote-sheet .sheet-date {
+  position: absolute;
+  top: 18mm;
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0;
+  margin: 0;
+  font-size: 9pt;
+  white-space: nowrap;
+}
+
+.quote-sheet .sheet-date-hit {
+  position: relative;
+}
+
+.quote-sheet .sheet-date-hit input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.quote-sheet .sheet-client-logo {
+  position: absolute;
+  top: 28mm;
+  right: 12mm;
+  z-index: 0;
+  width: 14mm;
+  height: 14mm;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.quote-sheet .sheet-intro {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  align-items: start;
+  gap: 4mm;
+  margin-top: 6mm;
+}
+
+.quote-sheet .sheet-project,
+.quote-sheet .sheet-meta p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.quote-sheet .sheet-project {
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-meta {
+  text-align: right;
+  font-size: 9pt;
+}
+
+.quote-sheet .sheet-intro.has-logo .sheet-meta {
+  padding-right: 16mm;
+}
+
+.quote-sheet .sheet-title {
+  position: relative;
+  z-index: 1;
+  margin: 4mm 0 2mm;
+  text-align: center;
+  font-size: 13pt;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.quote-sheet .sheet-table {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8pt;
+  color: #000;
+}
+
+.quote-sheet .sheet-table th,
+.quote-sheet .sheet-table td {
+  border: 0.25mm solid #6b7280;
+  vertical-align: middle;
+  padding: 1mm 1.5mm;
+  color: #000;
+}
+
+.quote-sheet .sheet-table th {
+  text-align: center;
+  font-weight: 700;
+  background: #f3f4f6;
+}
+
+.quote-sheet .sheet-table td:first-child {
+  vertical-align: top;
+}
+
+.quote-sheet .sheet-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.quote-sheet .sheet-strong {
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-line {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.quote-sheet .sheet-line-title,
+.quote-sheet .sheet-line-muted,
+.quote-sheet .sheet-line-lead {
+  color: #000;
+}
+
+.quote-sheet .sheet-line-muted,
+.quote-sheet .sheet-line-lead {
+  padding-left: 4mm;
+}
+
+.quote-sheet .sheet-line-lead {
+  text-decoration: underline;
+}
+
+.quote-sheet .sheet-item {
+  width: 14mm;
+  text-align: center;
+}
+
+.quote-sheet td.sheet-image {
+  overflow: hidden;
+  text-align: center;
+}
+
+.quote-sheet .sheet-line-image {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 90px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-table td:has(.sheet-assembly-thumb) {
+  overflow: hidden;
+}
+
+.quote-sheet .sheet-assembly-thumb {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 8mm);
+  max-height: 90px;
+  margin: 1mm 4mm 0;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-pcb {
+  display: block;
+  width: 42mm;
+  height: 16mm;
+  margin: 1mm 0 1mm 4mm;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-closing {
+  margin-top: 4mm;
+}
+
+.quote-sheet .sheet-totals {
+  width: 78mm;
+  margin-left: auto;
+  border-collapse: collapse;
+  border: 0.35mm solid #4b5563;
+}
+
+.quote-sheet .sheet-totals td {
+  border: 0.3mm solid #4b5563;
+  padding: 1.4mm 2.6mm;
+  font-size: 10pt;
+  color: #000;
+  background: #ffffff;
+}
+
+.quote-sheet .sheet-totals .sheet-totals-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.quote-sheet .sheet-totals .sheet-totals-grand td {
+  font-weight: 700;
+  color: #ffffff;
+  background: #1f7a3a;
+}
+
+.quote-sheet .sheet-sign {
+  margin-top: 4mm;
+  text-align: center;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-sign p,
+.quote-sheet .sheet-notes-label {
+  margin: 0;
+}
+
+.quote-sheet .sheet-notes-label {
+  margin-top: 3mm;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.quote-sheet .sheet-notes {
+  display: block;
+  width: 100%;
+  min-height: 18mm;
+  font-size: 7pt;
+  font-weight: 700;
+  line-height: 1.35;
+  resize: none;
+}
+
+.quote-sheet .sheet-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 34mm;
+}
+
+.quote-sheet .sheet-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 58mm;
+  height: auto;
+}
+
+.quote-sheet .sheet-page {
+  position: absolute;
+  bottom: 6mm;
+  left: 12mm;
+  margin: 0;
+  font-size: 9pt;
+  color: #000;
+}
+
+.quote-sheet .sheet-address {
+  position: absolute;
+  right: 0;
+  bottom: 8mm;
+  left: 0;
+  text-align: center;
+  font-size: 8pt;
+  color: #000;
+}
+
+.quote-sheet .sheet-address p {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.quote-sheet .sheet-contact {
+  color: #000;
+}
+
+.quote-sheet input,
+.quote-sheet textarea,
+.quote-sheet select,
+.dark .quote-sheet input,
+.dark .quote-sheet textarea,
+.dark .quote-sheet select {
+  background: transparent !important;
+  color: inherit !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+}
+
+.quote-sheet .sheet-meta input,
+.quote-sheet .sheet-meta select,
+.quote-sheet .sheet-project input {
+  display: inline;
+  width: auto;
+  max-width: 75mm;
+  text-align: right;
+  field-sizing: content;
+}
+
+.quote-sheet .sheet-project input {
+  font-weight: 700;
+  text-align: left;
+}
+
+.quote-sheet .sheet-date input:not([type='date']) {
+  width: auto;
+  min-width: 0;
+  text-align: left;
+}
+
+
+.quote-sheet input:focus,
+.quote-sheet textarea:focus,
+.quote-sheet select:focus {
+  outline: 1px solid #0f766e;
+  background: #f8fffe !important;
+}
+
+.quote-sheet .sheet-add-row,
+.quote-sheet .sheet-remove-row {
+  margin-top: 2mm;
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 9pt;
+  padding: 1mm 3mm;
+  cursor: pointer;
+}
+
+.quote-sheet .sheet-remove-row {
+  display: inline-block;
+  margin-top: 1mm;
+}
+
+.quote-sheet .sheet-field-error {
+  margin: 1mm 0 0;
+  color: #b91c1c;
+  font-size: 8pt;
+  line-height: 1.3;
+}
+
+.quote-sheet input[aria-invalid='true'] {
+  outline: 1px solid #b91c1c;
+}
+
+@media print {
+  .quote-sheet .sheet-add-row,
+  .quote-sheet .sheet-remove-row,
+  .quote-sheet .sheet-field-error {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

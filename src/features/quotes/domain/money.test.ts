@@ -1,12 +1,50 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatEntryDecimal,
+  formatResultDecimal,
   groupDecimal,
+  multiplyHalfAway,
   percentToVatRate,
   previewQuoteTotals,
   priceQuote,
   roundHalfAwayFromZero,
+  roundQuotedRate,
   vatRateToPercent,
 } from '@/features/quotes/domain/money'
+
+describe('quote decimal display', () => {
+  it('keeps captured decimals and drops only the padding past two places', () => {
+    expect(formatEntryDecimal('20.000000')).toBe('20.00')
+    expect(formatEntryDecimal('0.010000')).toBe('0.01')
+    expect(formatEntryDecimal('0.0000')).toBe('0.00')
+    expect(formatEntryDecimal('0.0875')).toBe('0.0875')
+    expect(formatEntryDecimal('19.876543')).toBe('19.876543')
+    expect(formatEntryDecimal('1.1600')).toBe('1.16')
+    expect(formatEntryDecimal('1.1')).toBe('1.10')
+    expect(formatEntryDecimal('20')).toBe('20.00')
+  })
+
+  it('shows calculated amounts with exactly two decimals', () => {
+    expect(formatResultDecimal('150')).toBe('150.00')
+    expect(formatResultDecimal('16.84')).toBe('16.84')
+    expect(formatResultDecimal('0.0100')).toBe('0.01')
+    expect(formatResultDecimal('669.065')).toBe('669.07')
+  })
+
+  it('rounds the fetched exchange rate to two decimals before the form uses it', () => {
+    expect(roundQuotedRate('20.000000')).toBe('20.00')
+    expect(roundQuotedRate('17.256')).toBe('17.26')
+    expect(roundQuotedRate('19.874')).toBe('19.87')
+  })
+})
+
+describe('multiplyHalfAway', () => {
+  it('multiplies the Mouser cost by the IVA factor and rounds half away from zero', () => {
+    expect(multiplyHalfAway('100', '1.16')).toBe('116.00')
+    expect(multiplyHalfAway('100', '1')).toBe('100.00')
+    expect(multiplyHalfAway('10.005', '1')).toBe('10.01')
+  })
+})
 
 describe('roundHalfAwayFromZero', () => {
   it('rounds a positive tie away from zero', () => {

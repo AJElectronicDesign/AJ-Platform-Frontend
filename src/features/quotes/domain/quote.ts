@@ -1,5 +1,17 @@
 import type { Currency } from '@/features/clients/domain/client'
-import { trimTrailingZeros, vatRateToPercent } from '@/features/quotes/domain/money'
+import {
+  assemblyFromResource,
+  emptyAssemblyForm,
+  mexicoCityToday,
+  type AssemblyFormValues,
+  type AssemblyInput,
+  type AssemblyResource,
+  type CalcSection,
+  type ExchangeRateSource,
+  type ItemSource,
+} from '@/features/quotes/domain/assembly'
+import type { LineQuoteInput, LineQuoteResource } from '@/features/quotes/domain/line-quote'
+import { formatEntryDecimal, vatRateToPercent } from '@/features/quotes/domain/money'
 
 export const QUOTE_TYPES = ['assemblies', 'projects', 'services_material'] as const
 export type QuoteType = (typeof QUOTE_TYPES)[number]
@@ -7,7 +19,7 @@ export type QuoteType = (typeof QUOTE_TYPES)[number]
 export const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'expired'] as const
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number]
 
-export const QUOTE_PAGE_SIZE = 20
+export const QUOTE_PAGE_SIZE = 10
 export const QUOTE_MAX_ITEMS = 100
 export const DEFAULT_ATTENTION_TO = 'Departamento de Compras'
 export const DEFAULT_VAT_PERCENT = '16'
@@ -33,6 +45,8 @@ export interface QuoteItem {
   quantity: string
   unitPrice: string
   lineTotal: string
+  source: ItemSource
+  calcSection: CalcSection | null
 }
 
 export interface Quote {
@@ -79,6 +93,10 @@ export interface Quote {
 export interface QuoteDetail extends Quote {
   notes: string | null
   items: QuoteItem[]
+  /** Null when the quote was not priced with the assembly calculator. */
+  assembly: AssemblyResource | null
+  /** Null when the quote is not Servicio/Material or Proyecto. */
+  lineQuote: LineQuoteResource | null
 }
 
 export interface QuoteList {
@@ -116,9 +134,13 @@ export interface CreateQuotePayload {
   deliveryTime?: string | null
   validUntil?: string | null
   notes?: string | null
-  includeVat: boolean
-  vatRate: string
-  items: QuoteItemInput[]
+  includeVat?: boolean
+  vatRate?: string
+  items?: QuoteItemInput[]
+  /** Sent only for type `assemblies`. The server prices these lines and prepends them. */
+  assembly?: AssemblyInput
+  /** Sent for `services_material` and `projects`. Not together with `assembly`. */
+  lineQuote?: LineQuoteInput
 }
 
 export interface PatchQuotePayload {
@@ -130,12 +152,16 @@ export interface PatchQuotePayload {
   attentionTo: string
   currency: Currency
   exchangeRate: string | null
-  deliveryTime: string | null
+  deliveryTime?: string | null
   validUntil: string | null
   notes: string | null
-  includeVat: boolean
-  vatRate: string
-  items: QuoteItemInput[]
+  includeVat?: boolean
+  vatRate?: string
+  items?: QuoteItemInput[]
+  /** Object replaces the calculator. Null removes it. Omit only when the field is left untouched. */
+  assembly?: AssemblyInput | null
+  /** Object replaces the calculator. Null removes it. Omit only when the field is left untouched. */
+  lineQuote?: LineQuoteInput | null
   version: string
 }
 
@@ -150,9 +176,15 @@ export interface AcceptQuotePayload {
 
 export interface QuoteLineForm {
   key: string
+  lineId?: string | null
   description: string
   quantity: string
+  /** Captured unit price, before IVA × ISR × AJ. */
   unitPrice: string
+  /** Local file name. The image itself is uploaded after save, by line id. */
+  imageName?: string
+  hasImage?: boolean
+  imageCleared?: boolean
 }
 
 export interface QuoteFormValues {
@@ -165,12 +197,23 @@ export interface QuoteFormValues {
   attentionTo: string
   currency: Currency | ''
   exchangeRate: string
+  usdBuyRate: string
+  exchangeRateSource: ExchangeRateSource
+  exchangeRateDate: string
+  issuedOn: string
   deliveryTime: string
   validUntil: string
   notes: string
   includeVat: boolean
+  addVat: boolean
+  isrFactor: string
+  ajFactor: string
   vatPercent: string
   items: QuoteLineForm[]
+  assembly: AssemblyFormValues
+  assemblyImageName: string
+  assemblyHasImage: boolean
+  assemblyImageCleared: boolean
 }
 
 export function emptyQuoteForm(clientId = ''): QuoteFormValues {
@@ -184,12 +227,23 @@ export function emptyQuoteForm(clientId = ''): QuoteFormValues {
     attentionTo: DEFAULT_ATTENTION_TO,
     currency: '',
     exchangeRate: '',
-    deliveryTime: '',
+    usdBuyRate: '',
+    exchangeRateSource: 'manual',
+    exchangeRateDate: '',
+    issuedOn: mexicoCityToday(),
+    deliveryTime: '30',
     validUntil: '',
     notes: '',
     includeVat: true,
+    addVat: true,
+    isrFactor: '1.32',
+    ajFactor: '1.10',
     vatPercent: DEFAULT_VAT_PERCENT,
     items: [],
+    assembly: emptyAssemblyForm(),
+    assemblyImageName: '',
+    assemblyHasImage: false,
+    assemblyImageCleared: false,
   }
 }
 
@@ -203,21 +257,51 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
     requestedByEmail: quote.requestedByEmail ?? '',
     attentionTo: quote.attentionTo,
     currency: quote.currency,
-    exchangeRate: quote.exchangeRate ? trimTrailingZeros(quote.exchangeRate) : '',
-    deliveryTime: quote.deliveryTime ?? '',
+    exchangeRate: formatEntryDecimal(quote.lineQuote?.usdSellRate ?? quote.exchangeRate ?? ''),
+    usdBuyRate: quote.lineQuote ? formatEntryDecimal(quote.lineQuote.usdBuyRate) : '',
+    exchangeRateSource: quote.lineQuote?.exchangeRateSource ?? 'manual',
+    exchangeRateDate: quote.lineQuote?.exchangeRateDate ?? '',
+    issuedOn: quote.lineQuote?.issuedOn ?? mexicoCityToday(),
+    deliveryTime: quote.lineQuote ? String(quote.lineQuote.deliveryDays) : (quote.deliveryTime ?? '30'),
     validUntil: quote.validUntil ?? '',
     notes: quote.notes ?? '',
     includeVat: quote.includeVat,
+    addVat: quote.lineQuote?.addVat ?? !quote.includeVat,
+    isrFactor: quote.lineQuote ? formatEntryDecimal(quote.lineQuote.isrFactor) : '1.32',
+    ajFactor: quote.lineQuote ? formatEntryDecimal(quote.lineQuote.ajFactor) : '1.10',
     vatPercent: vatRateToPercent(quote.vatRate),
-    items: quote.items
-      .slice()
-      .sort((left, right) => left.position - right.position)
-      .map((item) => ({
-        key: item.id,
-        description: item.description,
-        quantity: trimTrailingZeros(item.quantity),
-        unitPrice: trimTrailingZeros(item.unitPrice),
-      })),
+    items: quote.lineQuote
+      ? quote.lineQuote.lines
+          .slice()
+          .sort((left, right) => left.position - right.position)
+          .map((line) => ({
+            key: line.id ?? crypto.randomUUID(),
+            lineId: line.id,
+            description: line.description,
+            quantity: formatEntryDecimal(line.quantity),
+            unitPrice: formatEntryDecimal(line.unitPriceInput),
+            hasImage: line.hasImage,
+            imageName: '',
+          }))
+      : quote.items
+          .filter((item) => item.source !== 'calc')
+          .slice()
+          .sort((left, right) => left.position - right.position)
+          .map((item) => ({
+            key: item.id,
+            lineId: item.id,
+            description: item.description,
+            quantity: formatEntryDecimal(item.quantity),
+            unitPrice: formatEntryDecimal(item.unitPrice),
+            hasImage: false,
+            imageName: '',
+          })),
+    assembly: quote.assembly
+      ? assemblyFromResource(quote.assembly)
+      : emptyAssemblyForm(),
+    assemblyImageName: '',
+    assemblyHasImage: quote.assembly?.hasImage ?? false,
+    assemblyImageCleared: false,
   }
 }
 

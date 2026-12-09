@@ -120,6 +120,49 @@ export function formatScaled(value: bigint, scale: number): string {
   return negative ? `-${formatted}` : formatted
 }
 
+/**
+ * Working scale for chained quote math. Products stay exact at this scale
+ * (no intermediate rounding). Only `roundExactToMoney` rounds for display.
+ */
+export const EXACT_SCALE = 12
+const EXACT_UNIT = 10n ** BigInt(EXACT_SCALE)
+
+/** Decimal text as an integer at `EXACT_SCALE`. Rejects non-decimals. Does not round. */
+export function parseExact(raw: string): bigint | null {
+  const trimmed = normalizeDecimalInput(raw.trim())
+  if (!trimmed) return null
+  const negative = trimmed.startsWith('-')
+  const body = negative ? trimmed.slice(1) : trimmed
+  if (!/^\d+(\.\d+)?$/.test(body)) return null
+  const [ints = '0', frac = ''] = body.split('.')
+  if (frac.length > EXACT_SCALE || ints.length > 16) return null
+  const value = BigInt(`${ints}${frac.padEnd(EXACT_SCALE, '0')}`)
+  return negative ? -value : value
+}
+
+/** Product of two exact values. Truncates only digits past `EXACT_SCALE`. */
+export function mulExact(left: bigint, right: bigint): bigint {
+  return (left * right) / EXACT_UNIT
+}
+
+/** Round an exact value to currency cents, half away from zero. */
+export function roundExactToMoney(value: bigint): string {
+  return formatScaled(roundHalfAwayFromZero(value, EXACT_SCALE, 2), 2)
+}
+
+/** Product of two decimals, rounded half away from zero to `scale` places. */
+export function multiplyHalfAway(left: string, right: string, scale = 2): string | null {
+  const a = canonicalizeDecimal(normalizeDecimalInput(left), 6, 12)
+  const b = canonicalizeDecimal(normalizeDecimalInput(right), 6, 12)
+
+  if (!a.ok || !b.ok) {
+    return null
+  }
+
+  const product = parseScaled(a.value, 6) * parseScaled(b.value, 6)
+  return formatScaled(roundHalfAwayFromZero(product, 12, scale), scale)
+}
+
 /** `value` is an integer at `fromScale` fractional digits. */
 export function roundHalfAwayFromZero(value: bigint, fromScale: number, toScale: number): bigint {
   if (toScale > fromScale) {
@@ -234,6 +277,35 @@ export function trimTrailingZeros(value: string): string {
   }
 
   return value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+}
+
+/**
+ * Captured rates, costs and factors.
+ * At least 2 decimals. Extra significant digits stay. Trailing zeros past 2 are dropped.
+ * 20.000000 → 20.00, 0.010000 → 0.01, 0.0875 → 0.0875, 19.876543 → 19.876543.
+ */
+export function formatEntryDecimal(raw: string): string {
+  const trimmed = raw.trim()
+  const normalized = normalizeDecimalInput(trimmed)
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return trimmed
+  const negative = normalized.startsWith('-')
+  const body = negative ? normalized.slice(1) : normalized
+  const [ints = '0', frac = ''] = body.split('.')
+  const significant = frac.replace(/0+$/, '')
+  const kept = significant.length <= 2 ? significant.padEnd(2, '0') : significant
+  return `${negative ? '-' : ''}${ints || '0'}.${kept}`
+}
+
+/** Calculated totals, prices and amounts. Always exactly 2 decimals. */
+export function formatResultDecimal(raw: string): string {
+  const exact = parseExact(normalizeDecimalInput(raw.trim()))
+  if (exact == null) return raw.trim()
+  return roundExactToMoney(exact)
+}
+
+/** Automatic exchange rate, rounded half away from zero to 2 decimals before it is shown or sent. */
+export function roundQuotedRate(raw: string): string {
+  return formatResultDecimal(raw)
 }
 
 export function groupDecimal(value: string): string {

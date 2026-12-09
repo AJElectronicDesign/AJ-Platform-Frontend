@@ -21,13 +21,28 @@ describe('mappedToFieldErrors', () => {
 
     expect(mappedToFieldErrors(en, mapped)).toEqual({
       'items.0.quantity': en.detailCodes.QUANTITY_NOT_POSITIVE,
-      notes: 'Mensaje no catalogado',
-      requestedByEmail: 'Invalid email',
+      notes: en.detailCodes.UNKNOWN_DETAIL,
+      requestedByEmail: en.detailCodes.UNKNOWN_DETAIL,
     })
     expect(mappedToFieldErrors(es, mapped)['items.0.quantity']).toBe(
       es.detailCodes.QUANTITY_NOT_POSITIVE,
     )
-    expect(mappedToFieldErrors(es, mapped).requestedByEmail).toBe('Invalid email')
+    expect(mappedToFieldErrors(es, mapped).requestedByEmail).toBe(es.detailCodes.UNKNOWN_DETAIL)
+    expect(mappedToFieldErrors(es, mapped).notes).not.toBe('Mensaje no catalogado')
+  })
+
+  it('paints a lineQuote validation path on the captured price field', () => {
+    const mapped = mapQuoteError(
+      new ApiError(400, 'Request validation failed', 'VALIDATION_ERROR', [
+        { path: 'lineQuote.lines.0.unitPrice', message: 'Debe tener como máximo 4 decimales', code: 'TOO_MANY_DECIMALS' },
+        { path: 'lineQuote.deliveryDays', message: 'Debe ser 30, 60, 90 o 120', code: 'INVALID_ENUM' },
+      ]),
+    )
+
+    expect(mappedToFieldErrors(es, mapped)).toEqual({
+      'items.0.unitPrice': es.detailCodes.TOO_MANY_DECIMALS,
+      deliveryTime: es.detailCodes.INVALID_ENUM,
+    })
   })
 
   it('uses the conflict translation when details name the field', () => {

@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/features/clients/presentation/components/confirm-dialog'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
+import { sectionIncluded, totalsFromDisplayedLines } from '@/features/quotes/domain/included-sections'
 import { vatRateToPercent } from '@/features/quotes/domain/money'
 import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
 import { quoteActionState } from '@/features/quotes/domain/status-actions'
 import { AcceptQuoteDialog } from '@/features/quotes/presentation/components/accept-quote-dialog'
+import { AssemblyDetail } from '@/features/quotes/presentation/components/assembly-detail'
 import { QuoteStatusBadge } from '@/features/quotes/presentation/components/quote-status-badge'
 import { QuoteTotals } from '@/features/quotes/presentation/components/quote-totals'
 import {
@@ -14,6 +16,7 @@ import {
   displayText,
   formatDecimal,
   formatMoney,
+  formatResult,
   formatQuoteDate,
   formatQuoteDateTime,
   quoteEventSentence,
@@ -21,7 +24,7 @@ import {
 import { mappedToFieldErrors, quoteBannerMessage } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
-import { appClientPath, appDeliveryOrderPath, appQuoteEditPath, appQuotePath, paths } from '@/shared/constants/paths'
+import { appClientPath, appDeliveryOrderPath, appQuoteEditPath, appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
@@ -229,7 +232,17 @@ export function QuoteDetailPage() {
   }
 
   const actions = quote ? quoteActionState(quote.status, quote.items.length, Boolean(quote.deliveryOrderId)) : null
-  const sortedItems = quote ? quote.items.slice().sort((left, right) => left.position - right.position) : []
+  const flags = quote?.assembly ?? { includeComponents: true, includePcb: true }
+  const sortedItems = quote
+    ? quote.items
+        .filter((item) => sectionIncluded(item.calcSection, flags))
+        .slice()
+        .sort((left, right) => left.position - right.position)
+    : []
+  const droppedSection = quote != null && sortedItems.length !== quote.items.length
+  const adjustedTotals = droppedSection && quote
+    ? totalsFromDisplayedLines(sortedItems.map((item) => item.lineTotal), quote.includeVat, quote.vatRate)
+    : null
 
   return (
     <QuotesPage>
@@ -265,8 +278,16 @@ export function QuoteDetailPage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="assembly-card-button"
+                onClick={() => navigate(appQuotePreviewPath(quote.id))}
+              >
+                {copy.viewPreview}
+              </Button>
               {actions.showEdit ? (
-                <Button type="button" variant="secondary" onClick={() => navigate(appQuoteEditPath(quote.id))}>
+                <Button type="button" variant="secondary" className="assembly-card-button" onClick={() => navigate(appQuoteEditPath(quote.id))}>
                   {copy.edit}
                 </Button>
               ) : null}
@@ -303,22 +324,22 @@ export function QuoteDetailPage() {
                 </Button>
               ) : null}
               {actions.showReject ? (
-                <Button type="button" variant="secondary" disabled={pending !== null} onClick={() => setConfirm('reject')}>
+                <Button type="button" variant="secondary" className="assembly-card-button" disabled={pending !== null} onClick={() => setConfirm('reject')}>
                   {copy.reject}
                 </Button>
               ) : null}
               {actions.showRevert ? (
-                <Button type="button" variant="secondary" disabled={pending !== null} onClick={() => void run('revert')}>
+                <Button type="button" variant="secondary" className="assembly-card-button" disabled={pending !== null} onClick={() => void run('revert')}>
                   {pending === 'revert' ? copy.working : copy.revert}
                 </Button>
               ) : null}
               {actions.showCopy ? (
-                <Button type="button" variant="secondary" disabled={pending !== null} onClick={() => void run('copy')}>
+                <Button type="button" variant="secondary" className="assembly-card-button" disabled={pending !== null} onClick={() => void run('copy')}>
                   {pending === 'copy' ? copy.working : copy.copy}
                 </Button>
               ) : null}
               {actions.showDelete ? (
-                <Button type="button" variant="ghost" disabled={pending !== null} onClick={() => setConfirm('delete')}>
+                <Button type="button" variant="ghost" className="assembly-card-button" disabled={pending !== null} onClick={() => setConfirm('delete')}>
                   {copy.delete}
                 </Button>
               ) : null}
@@ -400,6 +421,8 @@ export function QuoteDetailPage() {
                 ) : null}
               </section>
 
+              {quote.assembly ? <AssemblyDetail assembly={quote.assembly} currency={quote.currency} /> : null}
+
               <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
                 <h2 className={AppTextStyles.h3}>{copy.items}</h2>
                 {sortedItems.length === 0 ? (
@@ -412,16 +435,23 @@ export function QuoteDetailPage() {
                         <tr>
                           <th scope="col" className="px-2 py-2 font-medium">{copy.description}</th>
                           <th scope="col" className="px-2 py-2 font-medium">{copy.quantity}</th>
-                          <th scope="col" className="px-2 py-2 font-medium">{copy.unitPrice}</th>
-                          <th scope="col" className="px-2 py-2 font-medium">{copy.lineTotal}</th>
+                          <th scope="col" className="px-2 py-2 font-medium">{`${copy.unitPrice} (${quote.currency})`}</th>
+                          <th scope="col" className="px-2 py-2 font-medium">{`${copy.lineTotal} (${quote.currency})`}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {sortedItems.map((item) => (
                           <tr key={item.id} className="border-b border-border last:border-0">
-                            <th scope="row" className="px-2 py-3 font-medium text-ink">{item.description}</th>
+                            <th scope="row" className="px-2 py-3 font-medium whitespace-pre-line text-ink">
+                              {item.source === 'calc' ? (
+                                <span className="mb-1 block text-xs font-semibold tracking-wide text-brand-800 uppercase">
+                                  {t.quotes.assembly.sourceCalc}
+                                </span>
+                              ) : null}
+                              {item.description}
+                            </th>
                             <td className="px-2 py-3 text-ink-muted">{formatDecimal(item.quantity)}</td>
-                            <td className="px-2 py-3 text-ink-muted">{formatDecimal(item.unitPrice)}</td>
+                            <td className="px-2 py-3 text-ink-muted">{formatResult(item.unitPrice)}</td>
                             <td className="px-2 py-3 font-medium text-ink">{formatMoney(item.lineTotal, quote.currency)}</td>
                           </tr>
                         ))}
@@ -484,15 +514,20 @@ export function QuoteDetailPage() {
               </section>
             </div>
 
-            <QuoteTotals
-              title={copy.total}
-              currency={quote.currency}
-              subtotal={quote.subtotal}
-              vatAmount={quote.vatAmount}
-              total={quote.total}
-              includeVat={quote.includeVat}
-              vatPercent={vatRateToPercent(quote.vatRate)}
-            />
+            <div className="space-y-3">
+              <QuoteTotals
+                title={copy.total}
+                currency={quote.currency}
+                subtotal={adjustedTotals?.subtotal ?? quote.subtotal}
+                vatAmount={adjustedTotals?.vatAmount ?? quote.vatAmount}
+                total={adjustedTotals?.total ?? quote.total}
+                includeVat={quote.includeVat}
+                vatPercent={vatRateToPercent(quote.vatRate)}
+              />
+              {quote.assembly?.addVat ? (
+                <p className={cn(AppTextStyles.bodySm, 'px-1')}>{t.quotes.assembly.addVat}</p>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}
