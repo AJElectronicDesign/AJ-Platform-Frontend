@@ -539,6 +539,11 @@
   text-decoration: underline;
 }
 
+.quote-sheet .sheet-item {
+  width: 14mm;
+  text-align: center;
+}
+
 .quote-sheet .sheet-line-image {
   display: block;
   width: 16mm;

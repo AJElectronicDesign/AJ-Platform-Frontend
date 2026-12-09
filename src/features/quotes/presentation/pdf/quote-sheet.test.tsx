@@ -180,18 +180,51 @@ describe('QuoteSheet images', () => {
         clientLogoUrl={null}
         pcbUrls={{}}
         showLineImages
+        showItemColumn
         lineImageUrls={{ 1: 'blob:line' }}
         onChange={() => undefined}
       />,
     )
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Ítem',
       'Descripción',
+      'Cantidad',
       'Costo unitario',
       'Imagen',
-      'Cantidad',
       'Total MXN',
     ])
     expect(container.querySelector('.sheet-line-image')?.getAttribute('src')).toBe('blob:line')
+    expect(container.querySelector('td.sheet-item')?.textContent).toBe('1')
+  })
+
+  it('numbers project rows and omits the image column', () => {
+    const document = preview()
+    document.rows = [
+      { position: 1, kind: 'custom', cardId: null, description: 'Uno', quantity: '1', unitPrice: '1', lineTotal: '1.00' },
+      { position: 2, kind: 'custom', cardId: null, description: 'Dos', quantity: '1', unitPrice: '1', lineTotal: '1.00' },
+    ]
+    const { container } = render(
+      <QuoteSheet
+        preview={document}
+        folio="GMB_00012"
+        currency="MXN"
+        cards={[]}
+        shippingCompany="GMB"
+        clientLogoUrl={null}
+        pcbUrls={{}}
+        showItemColumn
+        onChange={() => undefined}
+      />,
+    )
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Ítem',
+      'Descripción',
+      'Cantidad',
+      'Costo unitario',
+      'Total MXN',
+    ])
+    expect([...container.querySelectorAll('td.sheet-item')].map((cell) => cell.textContent)).toEqual(['1', '2'])
+    expect(screen.queryByRole('columnheader', { name: 'Imagen' })).toBeNull()
   })
 
   it('leaves the image cell empty and hides the column when the quote is not Servicio/Material', () => {
@@ -208,6 +241,13 @@ describe('QuoteSheet images', () => {
       />,
     )
     expect(screen.queryByRole('columnheader', { name: 'Imagen' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Ítem' })).toBeNull()
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Descripción',
+      'Costo unitario',
+      'Cantidad',
+      'Total MXN',
+    ])
     expect(container.querySelector('.sheet-line-image')).toBeNull()
   })
 

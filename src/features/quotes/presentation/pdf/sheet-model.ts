@@ -54,6 +54,7 @@ export interface SheetModel {
   email: string
   hasClientLogo: boolean
   showLineImages: boolean
+  showItemColumn: boolean
 }
 
 const PAGE_MM = 297
@@ -194,6 +195,7 @@ export function buildSheet(input: {
   shippingCompany: string
   hasClientLogo?: boolean
   showLineImages?: boolean
+  showItemColumn?: boolean
   assemblyHasImage?: boolean
 }): SheetModel {
   const locale: SheetLocale = input.preview.locale === 'en' ? 'en' : 'es'
@@ -228,6 +230,7 @@ export function buildSheet(input: {
     email: input.preview.issuer.email,
     hasClientLogo,
     showLineImages: input.showLineImages ?? false,
+    showItemColumn: input.showItemColumn ?? false,
   }
 }
 

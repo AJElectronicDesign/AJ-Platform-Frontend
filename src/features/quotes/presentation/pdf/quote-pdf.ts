@@ -39,6 +39,7 @@ export async function buildQuotePdf(options: {
   clientLogo?: Uint8Array | null
   pcbImages?: Record<string, Uint8Array>
   showLineImages?: boolean
+  showItemColumn?: boolean
   lineImages?: Record<number, Uint8Array>
   assemblyImage?: Uint8Array | null
 }): Promise<Uint8Array> {
@@ -51,6 +52,7 @@ export async function buildQuotePdf(options: {
     shippingCompany: options.shippingCompany,
     hasClientLogo: Boolean(options.clientLogo),
     showLineImages: options.showLineImages,
+    showItemColumn: options.showItemColumn,
     assemblyHasImage: Boolean(options.assemblyImage),
   })
   const doc = await PDFDocument.create()
@@ -157,14 +159,22 @@ function drawPage(
 function drawTableHead(page: PDFPage, sheet: SheetModel, left: number, right: number, cursor: number, bold: PDFFont): number {
   const top = PAGE_HEIGHT - mm(cursor)
   const height = mm(7)
-  const cols = columns(left, right, sheet.showLineImages)
+  const cols = columns(left, right, sheet.showLineImages, sheet.showItemColumn)
   page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.6, color: RULE })
   const y = top - mm(4.5)
-  center(page, sheet.locale === 'en' ? 'Description' : 'Descripción', left, cols.unit, y, bold, 8)
-  center(page, sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario', cols.unit, sheet.showLineImages ? cols.image : cols.qty, y, bold, 8)
-  if (sheet.showLineImages) center(page, sheet.locale === 'en' ? 'Image' : 'Imagen', cols.image, cols.qty, y, bold, 8)
-  center(page, sheet.locale === 'en' ? 'Quantity' : 'Cantidad', cols.qty, cols.total, y, bold, 8)
-  center(page, `Total ${sheet.currency}`, cols.total, right, y, bold, 8)
+  if (sheet.showItemColumn) {
+    center(page, sheet.locale === 'en' ? 'Item' : 'Ítem', left, cols.item, y, bold, 8)
+    center(page, sheet.locale === 'en' ? 'Description' : 'Descripción', cols.item, cols.desc, y, bold, 8)
+    center(page, sheet.locale === 'en' ? 'Quantity' : 'Cantidad', cols.desc, cols.qty, y, bold, 8)
+    center(page, sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario', cols.qty, cols.unit, y, bold, 8)
+    if (sheet.showLineImages) center(page, sheet.locale === 'en' ? 'Image' : 'Imagen', cols.unit, cols.image, y, bold, 8)
+    center(page, `Total ${sheet.currency}`, sheet.showLineImages ? cols.image : cols.unit, right, y, bold, 8)
+  } else {
+    center(page, sheet.locale === 'en' ? 'Description' : 'Descripción', left, cols.unit, y, bold, 8)
+    center(page, sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario', cols.unit, cols.qty, y, bold, 8)
+    center(page, sheet.locale === 'en' ? 'Quantity' : 'Cantidad', cols.qty, cols.total, y, bold, 8)
+    center(page, `Total ${sheet.currency}`, cols.total, right, y, bold, 8)
+  }
   return cursor + 7
 }
 
@@ -182,27 +192,35 @@ function drawRow(
   const heightMm = rowHeightMm(row)
   const top = PAGE_HEIGHT - mm(cursor)
   const height = mm(heightMm)
-  const cols = columns(left, right, sheet.showLineImages)
+  const cols = columns(left, right, sheet.showLineImages, sheet.showItemColumn)
   page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.5 })
-  const guides = [cols.unit, cols.qty, cols.total]
-  if (sheet.showLineImages) guides.splice(1, 0, cols.image)
+  const guides = sheet.showItemColumn
+    ? [cols.item, cols.desc, cols.qty, cols.unit, ...(sheet.showLineImages ? [cols.image] : [])]
+    : [cols.unit, cols.qty, cols.total]
   for (const x of guides) {
     page.drawLine({ start: { x, y: top }, end: { x, y: top - height }, thickness: 0.5, color: LINE })
   }
   let textTop = cursor + 3.2
+  const textLeft = sheet.showItemColumn ? cols.item : left
   row.lines.forEach((line) => {
-    textTop = drawLine(page, line, left + mm(2), textTop, font, images)
+    textTop = drawLine(page, line, textLeft + mm(2), textTop, font, images)
   })
   const amountY = top - height / 2 - 3
-  drawRight(page, sheetMoney(row.unitPrice), (sheet.showLineImages ? cols.image : cols.qty) - mm(2), amountY, font, 8, BLACK)
-  drawRight(page, sheetQuantity(row.quantity), cols.total - mm(2), amountY, font, 8, BLACK)
-  drawRight(page, sheetMoney(row.lineTotal), right - mm(2), amountY, bold, 8, BLACK)
-  if (sheet.showLineImages) {
-    const picture = images.get(`line:${row.position}`)
-    if (picture) {
-      page.drawImage(picture, { x: cols.image + mm(1), y: top - height + mm(1), width: mm(12), height: mm(12) })
+  if (sheet.showItemColumn) {
+    center(page, String(row.position), left, cols.item, amountY, font, 8)
+    drawRight(page, sheetQuantity(row.quantity), cols.qty - mm(2), amountY, font, 8, BLACK)
+    drawRight(page, sheetMoney(row.unitPrice), cols.unit - mm(2), amountY, font, 8, BLACK)
+    if (sheet.showLineImages) {
+      const picture = images.get(`line:${row.position}`)
+      if (picture) {
+        page.drawImage(picture, { x: cols.unit + mm(1), y: top - height + mm(1), width: mm(12), height: mm(12) })
+      }
     }
+  } else {
+    drawRight(page, sheetMoney(row.unitPrice), cols.qty - mm(2), amountY, font, 8, BLACK)
+    drawRight(page, sheetQuantity(row.quantity), cols.total - mm(2), amountY, font, 8, BLACK)
   }
+  drawRight(page, sheetMoney(row.lineTotal), right - mm(2), amountY, bold, 8, BLACK)
   return cursor + heightMm
 }
 
@@ -322,16 +340,37 @@ function drawFooter(page: PDFPage, sheet: SheetModel, pageNumber: number, total:
   })
 }
 
-function columns(left: number, right: number, withImage: boolean) {
+function columns(left: number, right: number, withImage: boolean, withItem: boolean) {
   const width = right - left
+  if (!withItem) {
+    return {
+      item: left,
+      desc: left + width * 0.56,
+      unit: left + width * 0.56,
+      image: left + width * 0.74,
+      qty: left + width * 0.74,
+      total: left + width * 0.84,
+    }
+  }
+  const item = left + Math.min(mm(14), width * 0.08)
+  const rest = right - item
   if (!withImage) {
-    return { unit: left + width * 0.56, image: left + width * 0.74, qty: left + width * 0.74, total: left + width * 0.84 }
+    return {
+      item,
+      desc: item + rest * 0.5,
+      qty: item + rest * 0.66,
+      unit: item + rest * 0.82,
+      image: item + rest * 0.82,
+      total: item + rest * 0.82,
+    }
   }
   return {
-    unit: left + width * 0.42,
-    image: left + width * 0.58,
-    qty: left + width * 0.74,
-    total: left + width * 0.86,
+    item,
+    desc: item + rest * 0.42,
+    qty: item + rest * 0.56,
+    unit: item + rest * 0.7,
+    image: item + rest * 0.84,
+    total: item + rest * 0.84,
   }
 }
 

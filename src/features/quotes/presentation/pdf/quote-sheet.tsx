@@ -31,6 +31,7 @@ export function QuoteSheet({
   lineImageUrls = {},
   assemblyImageUrl = null,
   showLineImages = false,
+  showItemColumn = false,
   vatRate = '0.1600',
   errors = {},
   onChange,
@@ -46,6 +47,8 @@ export function QuoteSheet({
   lineImageUrls?: Record<number, string>
   assemblyImageUrl?: string | null
   showLineImages?: boolean
+  /** Servicio/Material y Proyecto: columna Ítem y cantidad antes del costo. */ 
+  showItemColumn?: boolean
   vatRate?: string
   errors?: Record<string, string>
   onChange: (next: QuotePreview) => void
@@ -61,6 +64,7 @@ export function QuoteSheet({
     shippingCompany,
     hasClientLogo: Boolean(clientLogoUrl),
     showLineImages,
+    showItemColumn,
     assemblyHasImage: Boolean(assemblyImageUrl),
   })
   const imageUrls = assemblyImageUrl ? { ...pcbUrls, assembly: assemblyImageUrl } : pcbUrls
@@ -124,10 +128,12 @@ export function QuoteSheet({
           <table className="sheet-table">
             <thead>
               <tr>
+                {showItemColumn ? <th className="sheet-item">{sheet.locale === 'en' ? 'Item' : 'Ítem'}</th> : null}
                 <th>{sheet.locale === 'en' ? 'Description' : 'Descripción'}</th>
+                {showItemColumn ? <th>{sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}</th> : null}
                 <th>{sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario'}</th>
                 {showLineImages ? <th>{sheet.locale === 'en' ? 'Image' : 'Imagen'}</th> : null}
-                <th>{sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}</th>
+                {showItemColumn ? null : <th>{sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}</th>}
                 <th>{`Total ${currency}`}</th>
               </tr>
             </thead>
@@ -138,6 +144,7 @@ export function QuoteSheet({
                 const quantityError = errors[`rows.${row.sourceIndex}.quantity`]
                 return (
                 <tr key={row.sourceIndex}>
+                  {showItemColumn ? <td className="sheet-item">{row.position}</td> : null}
                   <td>
                     {row.lines.map((line, lineIndex) => (
                       <SheetLineView
@@ -156,6 +163,18 @@ export function QuoteSheet({
                       </button>
                     ) : null}
                   </td>
+                  {showItemColumn ? (
+                    <td className="sheet-num">
+                      <input
+                        id={quoteFieldId(`rows.${row.sourceIndex}.quantity`)}
+                        aria-label={sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}
+                        aria-invalid={Boolean(quantityError)}
+                        value={sheetQuantity(row.quantity)}
+                        onChange={(event) => patchRow(row.sourceIndex, { quantity: event.target.value })}
+                      />
+                      {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
+                    </td>
+                  ) : null}
                   <td className="sheet-num">
                     <input
                       id={quoteFieldId(`rows.${row.sourceIndex}.unitPrice`)}
@@ -171,16 +190,18 @@ export function QuoteSheet({
                       {lineImageUrls[row.position] ? <img src={lineImageUrls[row.position]} alt="" className="sheet-line-image" /> : null}
                     </td>
                   ) : null}
-                  <td className="sheet-num">
-                    <input
-                      id={quoteFieldId(`rows.${row.sourceIndex}.quantity`)}
-                      aria-label={sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}
-                      aria-invalid={Boolean(quantityError)}
-                      value={sheetQuantity(row.quantity)}
-                      onChange={(event) => patchRow(row.sourceIndex, { quantity: event.target.value })}
-                    />
-                    {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
-                  </td>
+                  {showItemColumn ? null : (
+                    <td className="sheet-num">
+                      <input
+                        id={quoteFieldId(`rows.${row.sourceIndex}.quantity`)}
+                        aria-label={sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}
+                        aria-invalid={Boolean(quantityError)}
+                        value={sheetQuantity(row.quantity)}
+                        onChange={(event) => patchRow(row.sourceIndex, { quantity: event.target.value })}
+                      />
+                      {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
+                    </td>
+                  )}
                   <td className="sheet-num sheet-strong">{sheetMoney(row.lineTotal)}</td>
                 </tr>
                 )

@@ -257,6 +257,7 @@ export function QuotePreviewPage() {
         clientLogo,
         pcbImages,
         showLineImages: quote.type === 'services_material',
+        showItemColumn: quote.type === 'services_material' || quote.type === 'projects',
         lineImages,
         assemblyImage,
       })
@@ -309,6 +310,7 @@ export function QuotePreviewPage() {
               lineImageUrls={lineImageUrls}
               assemblyImageUrl={assemblyImageUrl}
               showLineImages={quote.type === 'services_material'}
+              showItemColumn={quote.type === 'services_material' || quote.type === 'projects'}
               vatRate={quote.vatRate}
               errors={rowErrors}
               onChange={(next) => {
