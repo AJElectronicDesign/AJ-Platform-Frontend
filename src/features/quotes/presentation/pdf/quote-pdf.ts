@@ -202,8 +202,9 @@ function drawRow(
   }
   let textTop = cursor + 3.2
   const textLeft = sheet.showItemColumn ? cols.item : left
+  const descriptionRight = sheet.showItemColumn ? cols.desc : cols.unit
   row.lines.forEach((line) => {
-    textTop = drawLine(page, line, textLeft + mm(2), textTop, font, images)
+    textTop = drawLine(page, line, textLeft + mm(2), textTop, font, images, descriptionRight)
   })
   const amountY = top - height / 2 - 3
   if (sheet.showItemColumn) {
@@ -213,7 +214,14 @@ function drawRow(
     if (sheet.showLineImages) {
       const picture = images.get(`line:${row.position}`)
       if (picture) {
-        page.drawImage(picture, { x: cols.unit + mm(1), y: top - height + mm(1), width: mm(12), height: mm(12) })
+        const pad = mm(1)
+        const fitted = fitThumb(picture, Math.max(mm(4), cols.image - cols.unit - pad * 2), mm(16))
+        page.drawImage(picture, {
+          x: cols.unit + pad,
+          y: top - height + mm(1),
+          width: fitted.width,
+          height: fitted.height,
+        })
       }
     }
   } else {
@@ -224,20 +232,34 @@ function drawRow(
   return cursor + heightMm
 }
 
-/** Screen thumbnail is about 90px. 24mm is the same size on the page and stays inside the description cell. */
-function fitThumb(image: PDFImage, assembly: boolean): { width: number; height: number } {
-  const maxHeight = assembly ? mm(24) : mm(16)
-  const maxWidth = assembly ? mm(48) : mm(42)
+/** About 90px on screen. Width stays inside the cell after the same inset on both sides. */
+function fitThumb(image: PDFImage, maxWidth: number, maxHeight: number): { width: number; height: number } {
   const scale = Math.min(maxWidth / image.width, maxHeight / image.height)
   return { width: image.width * scale, height: image.height * scale }
 }
 
-function drawLine(page: PDFPage, line: SheetLine, x: number, cursor: number, font: PDFFont, images: Map<string, PDFImage>): number {
+function drawLine(
+  page: PDFPage,
+  line: SheetLine,
+  x: number,
+  cursor: number,
+  font: PDFFont,
+  images: Map<string, PDFImage>,
+  cellRight: number,
+): number {
   if (line.kind === 'image') {
     const image = images.get(line.cardId)
+    const pad = mm(4)
     if (image) {
-      const fitted = fitThumb(image, line.cardId === 'assembly')
-      page.drawImage(image, { x: x + mm(4), y: PAGE_HEIGHT - mm(cursor + 2) - fitted.height, width: fitted.width, height: fitted.height })
+      const available = Math.max(mm(8), cellRight - (x + pad) - pad)
+      const maxHeight = line.cardId === 'assembly' ? mm(24) : mm(16)
+      const fitted = fitThumb(image, available, maxHeight)
+      page.drawImage(image, {
+        x: x + pad,
+        y: PAGE_HEIGHT - mm(cursor + 2) - fitted.height,
+        width: fitted.width,
+        height: fitted.height,
+      })
     }
     return cursor + 22
   }
