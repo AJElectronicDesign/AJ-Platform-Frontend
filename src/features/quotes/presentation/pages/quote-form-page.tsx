@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { mapQuoteError, type MappedQuoteError } from '@/features/quotes/domain/map-quote-error'
+import { LINE_IMAGE_MAX_BYTES } from '@/features/quotes/domain/line-quote'
 import type { QuoteRepository } from '@/features/quotes/domain/quote-repository'
 import {
   emptyQuoteForm,
@@ -20,7 +21,71 @@ import {
 } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
-import { appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
+import { appQuoteEditPath, appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
+import { ApiError } from '@/shared/infrastructure/http/api-error'
+import type { QuotesCatalog } from '@/shared/i18n/types'
+
+function opensQuotePreview(type: string): boolean {
+  return type === 'assemblies' || type === 'projects' || type === 'services_material'
+}
+
+function imageCodeMessage(copy: QuotesCatalog, error: unknown): string {
+  if (error instanceof ApiError) {
+    const code = error.details.find((detail) => detail.code)?.code ?? error.code
+    if (code && Object.prototype.hasOwnProperty.call(copy.detailCodes, code)) {
+      return copy.detailCodes[code as keyof QuotesCatalog['detailCodes']]
+    }
+  }
+  return copy.detailCodes.UNKNOWN_DETAIL
+}
+
+function localImageErrors(
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+  copy: QuotesCatalog,
+): Record<string, string> {
+  const errors: Record<string, string> = {}
+  input.items.forEach((item, index) => {
+    const file = files.get(item.key)
+    if (!file) return
+    if (input.type !== 'services_material') {
+      errors[`items.${index}.image`] = copy.detailCodes.LINE_IMAGE_NOT_ALLOWED
+      return
+    }
+    const allowed = file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/jpg'
+    if (!allowed) errors[`items.${index}.image`] = copy.detailCodes.LINE_IMAGE_TYPE
+    else if (file.size > LINE_IMAGE_MAX_BYTES) errors[`items.${index}.image`] = copy.detailCodes.LINE_IMAGE_TOO_LARGE
+  })
+  return errors
+}
+
+async function uploadLineFiles(
+  repository: QuoteRepository,
+  quote: { id: string; lineQuote: { lines: { id: string | null }[] } | null },
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+  copy: QuotesCatalog,
+): Promise<Record<string, string>> {
+  const errors: Record<string, string> = {}
+  if (input.type !== 'services_material') return errors
+  const sent = input.items
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => line.description.trim() || line.quantity.trim() || line.unitPrice.trim())
+  const saved = quote.lineQuote?.lines ?? []
+  await Promise.all(
+    sent.map(async ({ line, index }, position) => {
+      const file = files.get(line.key)
+      const lineId = saved[position]?.id
+      if (!file || !lineId) return
+      try {
+        await repository.uploadLineImage(quote.id, lineId, file)
+      } catch (error) {
+        errors[`items.${index}.image`] = imageCodeMessage(copy, error)
+      }
+    }),
+  )
+  return errors
+}
 
 async function uploadPcbFiles(
   repository: QuoteRepository,
@@ -47,6 +112,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const { t } = useI18n()
   const copy = t.quotes.form
   const navigate = useNavigate()
+  const location = useLocation()
+  const seeded = (location.state ?? null) as { fieldErrors?: Record<string, string>; banner?: string } | null
   const params = useParams()
   const [searchParams] = useSearchParams()
   const quoteId = params.quoteId ?? ''
@@ -58,8 +125,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [attempt, setAttempt] = useState(0)
   const [formKey, setFormKey] = useState(0)
   const [submitting, setSubmitting] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [banner, setBanner] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>(seeded?.fieldErrors ?? {})
+  const [banner, setBanner] = useState<string | null>(seeded?.banner ?? null)
   const [versionConflict, setVersionConflict] = useState(false)
 
   useEffect(() => {
@@ -138,8 +205,12 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     if (mode === 'create') {
       const parsed = parseCreateQuote(input)
 
-      if (!parsed.ok) {
-        fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), t.quotes.validation.review)
+      const images = localImageErrors(input, pcbFiles, t.quotes)
+      if (!parsed.ok || Object.keys(images).length > 0) {
+        fail(
+          { ...(parsed.ok ? {} : issuesToFieldErrors(t.quotes.validation, parsed.issues)), ...images },
+          t.quotes.validation.review,
+        )
         return
       }
 
@@ -148,7 +219,15 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
       try {
         const created = await repository.create(parsed.payload)
         await uploadPcbFiles(repository, created, input, pcbFiles)
-        navigate(created.type === 'assemblies' ? appQuotePreviewPath(created.id) : appQuotePath(created.id), {
+        const imageErrors = await uploadLineFiles(repository, created, input, pcbFiles, t.quotes)
+        if (Object.keys(imageErrors).length > 0) {
+          navigate(appQuoteEditPath(created.id), {
+            replace: true,
+            state: { fieldErrors: imageErrors, banner: t.quotes.validation.review },
+          })
+          return
+        }
+        navigate(opensQuotePreview(created.type) ? appQuotePreviewPath(created.id) : appQuotePath(created.id), {
           state: { notice: 'saved' },
         })
       } catch (error) {
@@ -167,8 +246,12 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
     const parsed = parsePatchQuote(input, quote.version)
 
-    if (!parsed.ok) {
-      fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), t.quotes.validation.review)
+    const images = localImageErrors(input, pcbFiles, t.quotes)
+    if (!parsed.ok || Object.keys(images).length > 0) {
+      fail(
+        { ...(parsed.ok ? {} : issuesToFieldErrors(t.quotes.validation, parsed.issues)), ...images },
+        t.quotes.validation.review,
+      )
       return
     }
 
@@ -177,7 +260,14 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     try {
       const updated = await repository.update(quote.id, parsed.payload)
       await uploadPcbFiles(repository, updated, input, pcbFiles)
-      navigate(updated.type === 'assemblies' ? appQuotePreviewPath(updated.id) : appQuotePath(updated.id), {
+      const imageErrors = await uploadLineFiles(repository, updated, input, pcbFiles, t.quotes)
+      if (Object.keys(imageErrors).length > 0) {
+        setQuote(updated)
+        setFormKey((value) => value + 1)
+        fail(imageErrors, t.quotes.validation.review)
+        return
+      }
+      navigate(opensQuotePreview(updated.type) ? appQuotePreviewPath(updated.id) : appQuotePath(updated.id), {
         state: { notice: 'saved' },
       })
     } catch (error) {
@@ -234,6 +324,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
         <QuoteForm
           key={`${mode}-${quote?.id ?? presetClientId}-${quote?.version ?? 'new'}-${formKey}`}
           mode={mode}
+          quoteId={quote?.id}
           initial={initial}
           lockedClient={lockedClient}
           submitting={submitting}

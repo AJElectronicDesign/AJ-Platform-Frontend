@@ -31,6 +31,20 @@ describe('mappedToFieldErrors', () => {
     expect(mappedToFieldErrors(es, mapped).notes).not.toBe('Mensaje no catalogado')
   })
 
+  it('paints a lineQuote validation path on the captured price field', () => {
+    const mapped = mapQuoteError(
+      new ApiError(400, 'Request validation failed', 'VALIDATION_ERROR', [
+        { path: 'lineQuote.lines.0.unitPrice', message: 'Debe tener como máximo 4 decimales', code: 'TOO_MANY_DECIMALS' },
+        { path: 'lineQuote.deliveryDays', message: 'Debe ser 30, 60, 90 o 120', code: 'INVALID_ENUM' },
+      ]),
+    )
+
+    expect(mappedToFieldErrors(es, mapped)).toEqual({
+      'items.0.unitPrice': es.detailCodes.TOO_MANY_DECIMALS,
+      deliveryTime: es.detailCodes.INVALID_ENUM,
+    })
+  })
+
   it('uses the conflict translation when details name the field', () => {
     const mapped = mapQuoteError(
       new ApiError(409, 'Client is inactive', 'CLIENT_INACTIVE', [

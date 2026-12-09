@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SelectField, TextField } from '@/features/clients/presentation/components/form-field'
 import { serviceDocumentTotals, serviceIvaFactor, serviceLineAmounts } from '@/features/quotes/domain/service-line'
 import { QUOTE_MAX_ITEMS, type QuoteLineForm } from '@/features/quotes/domain/quote'
 import { formatDecimal } from '@/features/quotes/presentation/format'
 import { quoteFieldId } from '@/features/quotes/presentation/messages'
+import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
 import { FilePicker } from '@/shared/ui/file-picker'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
@@ -13,7 +14,18 @@ import { cn } from '@/shared/utils/cn'
 const calcClass = 'border-brand-100 bg-brand-50 font-semibold text-brand-900'
 
 function blankLine(): QuoteLineForm {
-  return { key: crypto.randomUUID(), description: '', quantity: '', unitPrice: '', imageName: '' }
+  return { key: crypto.randomUUID(), lineId: null, description: '', quantity: '', unitPrice: '', imageName: '', hasImage: false }
+}
+
+function isBlank(item: QuoteLineForm): boolean {
+  return !item.description.trim() && !item.quantity.trim() && !item.unitPrice.trim()
+}
+
+export interface ServiceServerTotals {
+  lines: { unitPrice: string; lineTotal: string }[]
+  subtotal: string
+  vatAmount: string
+  total: string
 }
 
 export function ServiceQuoteBody({
@@ -27,6 +39,8 @@ export function ServiceQuoteBody({
   currency,
   items,
   withImage,
+  quoteId,
+  server,
   errors,
   disabled,
   onPatch,
@@ -43,6 +57,8 @@ export function ServiceQuoteBody({
   currency: string
   items: QuoteLineForm[]
   withImage: boolean
+  quoteId?: string | null
+  server?: ServiceServerTotals | null
   errors: Record<string, string>
   disabled: boolean
   onPatch: (partial: {
@@ -63,7 +79,7 @@ export function ServiceQuoteBody({
   const assembly = t.quotes.assembly
   const iva = serviceIvaFactor(addVat)
   const [editing, setEditing] = useState<string | null>(null)
-  const totals = serviceDocumentTotals(
+  const localTotals = serviceDocumentTotals(
     items
       .filter((item) => item.quantity.trim() && item.unitPrice.trim())
       .map((item) => ({ capturedUnitPrice: item.unitPrice, quantity: item.quantity })),
@@ -71,6 +87,10 @@ export function ServiceQuoteBody({
     isrFactor,
     ajFactor,
   )
+  const totals = server
+    ? { subtotal: server.subtotal, vatAmount: server.vatAmount, total: server.total }
+    : localTotals
+  let serverIndex = 0
 
   return (
     <>
@@ -135,6 +155,11 @@ export function ServiceQuoteBody({
                   isrFactor,
                   ajFactor,
                 })
+                const fromServer = !isBlank(item) ? server?.lines[serverIndex] : undefined
+                if (!isBlank(item)) serverIndex += 1
+                const shownUnit = fromServer?.unitPrice ?? money.finalUnit
+                const shownAmount = fromServer?.lineTotal ?? money.amount
+                const imageError = errors[`items.${index}.image`]
                 return (
                   <tr key={item.key} className="border-b border-border align-top last:border-0">
                     <td className="px-2 py-3 font-medium text-ink">{index + 1}</td>
@@ -151,12 +176,16 @@ export function ServiceQuoteBody({
                     <td className="px-2 py-3">
                       {open ? (
                         <TextField id={quoteFieldId(`items.${index}.unitPrice`)} label={copy.unitPrice} inputMode="decimal" value={item.unitPrice} disabled={disabled} error={errors[`items.${index}.unitPrice`]} onChange={(event) => onItems(items.map((row) => row.key === item.key ? { ...row, unitPrice: event.target.value } : row))} />
-                      ) : <span className="tabular-nums">{money.finalUnit ? `$${formatDecimal(money.finalUnit)}` : '—'}</span>}
+                      ) : <span className="tabular-nums">{shownUnit ? `$${formatDecimal(shownUnit)}` : '—'}</span>}
                     </td>
-                    <td className="px-2 py-3 font-medium tabular-nums text-ink">{money.amount ? `$${formatDecimal(money.amount)}` : '—'}</td>
+                    <td className="px-2 py-3 font-medium tabular-nums text-ink">{shownAmount ? `$${formatDecimal(shownAmount)}` : '—'}</td>
                     {withImage ? (
                       <td className="px-2 py-3">
-                        <FilePicker accept="image/png,image/jpeg" fileName={item.imageName || null} disabled={disabled} onFile={(file) => { onImage(item.key, file); onItems(items.map((row) => row.key === item.key ? { ...row, imageName: file.name } : row)) }} />
+                        <div id={quoteFieldId(`items.${index}.image`)} tabIndex={-1}>
+                          <FilePicker accept="image/png,image/jpeg" fileName={item.imageName || null} disabled={disabled} onFile={(file) => { onImage(item.key, file); onItems(items.map((row) => row.key === item.key ? { ...row, imageName: file.name } : row)) }} />
+                          {imageError ? <p className="mt-1 text-sm text-red-600">{imageError}</p> : null}
+                          <LineThumb quoteId={quoteId ?? ''} lineId={item.lineId} hasImage={Boolean(item.hasImage) && !item.imageName} />
+                        </div>
                       </td>
                     ) : null}
                     <td className="px-2 py-3">
@@ -188,6 +217,32 @@ export function ServiceQuoteBody({
       </section>
     </>
   )
+}
+
+function LineThumb({ quoteId, lineId, hasImage }: { quoteId: string; lineId?: string | null; hasImage: boolean }) {
+  const repository = useQuoteRepository()
+  const [url, setUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!quoteId || !lineId || !hasImage) return
+    const controller = new AbortController()
+    let current: string | null = null
+    void repository
+      .getLineImage(quoteId, lineId, { signal: controller.signal })
+      .then((blob) => {
+        if (controller.signal.aborted) return
+        current = URL.createObjectURL(blob)
+        setUrl(current)
+      })
+      .catch(() => undefined)
+    return () => {
+      controller.abort()
+      if (current) URL.revokeObjectURL(current)
+    }
+  }, [hasImage, lineId, quoteId, repository])
+
+  if (!url) return null
+  return <img src={url} alt="" className="mt-2 size-16 rounded-lg object-cover" />
 }
 
 function TotalRow({ label, value }: { label: string; value: string | undefined }) {

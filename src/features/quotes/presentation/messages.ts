@@ -47,6 +47,30 @@ function detailCodeMessage(copy: QuotesCatalog, code: string): string | null {
   return null
 }
 
+export function quoteApiFieldPath(path: string): string {
+  const line = /^lineQuote\.lines\.(\d+)\.(description|quantity|unitPrice)$/.exec(path)
+  if (line) return `items.${line[1]}.${line[2]}`
+  switch (path) {
+    case 'lineQuote.usdSellRate':
+    case 'lineQuote.exchangeRateDate':
+      return 'exchangeRate'
+    case 'lineQuote.usdBuyRate':
+      return 'usdBuyRate'
+    case 'lineQuote.issuedOn':
+      return 'issuedOn'
+    case 'lineQuote.deliveryDays':
+      return 'deliveryTime'
+    case 'lineQuote.isrFactor':
+      return 'isrFactor'
+    case 'lineQuote.ajFactor':
+      return 'ajFactor'
+    case 'lineQuote.addVat':
+      return 'addVat'
+    default:
+      return path
+  }
+}
+
 export function mappedToFieldErrors(
   copy: QuotesCatalog,
   mapped: MappedQuoteError,
@@ -54,24 +78,27 @@ export function mappedToFieldErrors(
   const errors: Record<string, string> = {}
 
   for (const [path, code] of Object.entries(mapped.fieldDetailCodes)) {
-    errors[path] = detailCodeMessage(copy, code) ?? copy.detailCodes.UNKNOWN_DETAIL
+    const field = quoteApiFieldPath(path)
+    errors[field] = detailCodeMessage(copy, code) ?? copy.detailCodes.UNKNOWN_DETAIL
   }
 
   for (const [path, code] of Object.entries(mapped.fieldCodes)) {
-    if (errors[path]) {
+    const field = quoteApiFieldPath(path)
+    if (errors[field]) {
       continue
     }
 
     const message = codeMessage(copy, code)
 
     if (message) {
-      errors[path] = message
+      errors[field] = message
     }
   }
 
   for (const path of Object.keys(mapped.fieldMessages)) {
-    if (!errors[path]) {
-      errors[path] = copy.detailCodes.UNKNOWN_DETAIL
+    const field = quoteApiFieldPath(path)
+    if (!errors[field]) {
+      errors[field] = copy.detailCodes.UNKNOWN_DETAIL
     }
   }
 
@@ -137,7 +164,11 @@ export const QUOTE_FIELD_ORDER = [
   'attentionTo',
   'currency',
   'exchangeRate',
+  'usdBuyRate',
+  'issuedOn',
   'deliveryTime',
+  'isrFactor',
+  'ajFactor',
   'validUntil',
   'notes',
   'vatRate',

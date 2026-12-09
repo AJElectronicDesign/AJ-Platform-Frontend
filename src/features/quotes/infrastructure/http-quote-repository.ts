@@ -1,4 +1,5 @@
 import type { AssemblyCalculation, CalculateAssemblyBody, UsdMxnRate } from '@/features/quotes/domain/assembly'
+import type { CalculateLineQuoteBody, LineQuoteCalculation } from '@/features/quotes/domain/line-quote'
 import type {
   CreateQuotePayload,
   ListQuotesQuery,
@@ -12,6 +13,7 @@ import type { QuoteRepository, QuoteRequestOptions } from '@/features/quotes/dom
 import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
 import {
   parseAssemblyCalculation,
+  parseLineQuoteCalculation,
   parseQuoteEnvelope,
   parseQuoteList,
   parseQuotePreview,
@@ -100,6 +102,14 @@ export class HttpQuoteRepository implements QuoteRepository {
     }).then(parseAssemblyCalculation)
   }
 
+  calculateLineQuote(body: CalculateLineQuoteBody, options?: QuoteRequestOptions): Promise<LineQuoteCalculation> {
+    return httpRequest<unknown>('/quotes/line-quote/calculate', {
+      method: 'POST',
+      body,
+      signal: options?.signal,
+    }).then(parseLineQuoteCalculation)
+  }
+
   usdMxn(options?: QuoteRequestOptions): Promise<UsdMxnRate> {
     return httpRequest<unknown>('/exchange-rates/usd-mxn', { signal: options?.signal }).then(parseUsdMxnRate)
   }
@@ -127,6 +137,22 @@ export class HttpQuoteRepository implements QuoteRepository {
 
   getPcbImage(quoteId: string, cardId: string, options?: QuoteRequestOptions): Promise<Blob> {
     return httpRequest<Blob>(quotePath(quoteId, `/cards/${encodeURIComponent(cardId)}/pcb-image`), {
+      responseType: 'blob',
+      signal: options?.signal,
+    })
+  }
+
+  async uploadLineImage(quoteId: string, lineId: string, file: File): Promise<void> {
+    const body = new FormData()
+    body.append('file', file)
+    await httpRequest(quotePath(quoteId, `/lines/${encodeURIComponent(lineId)}/image`), {
+      method: 'PUT',
+      body,
+    })
+  }
+
+  getLineImage(quoteId: string, lineId: string, options?: QuoteRequestOptions): Promise<Blob> {
+    return httpRequest<Blob>(quotePath(quoteId, `/lines/${encodeURIComponent(lineId)}/image`), {
       responseType: 'blob',
       signal: options?.signal,
     })

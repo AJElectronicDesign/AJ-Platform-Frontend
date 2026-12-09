@@ -49,7 +49,9 @@ export function serviceDocumentTotals(
     const quantity = parseExact(line.quantity)
     if (captured == null || quantity == null) return null
     const finalUnit = mulExact(mulExact(mulExact(captured, iva), isr), aj)
-    sum += mulExact(finalUnit, quantity)
+    const rounded = parseExact(roundExactToMoney(mulExact(finalUnit, quantity)))
+    if (rounded == null) return null
+    sum += rounded
   }
   const vat = addVat ? 0n : mulExact(sum, parseExact('0.16') ?? 0n)
   return {

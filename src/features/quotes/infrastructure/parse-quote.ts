@@ -13,6 +13,12 @@ import {
 } from '@/features/quotes/domain/assembly'
 import { isPreviewKind, isPreviewLocale, type QuotePreview } from '@/features/quotes/domain/preview'
 import {
+  isDeliveryDays,
+  type LineQuoteCalculation,
+  type LineQuoteLineResource,
+  type LineQuoteResource,
+} from '@/features/quotes/domain/line-quote'
+import {
   isQuoteStatus,
   isQuoteType,
   type Quote,
@@ -159,10 +165,6 @@ function parseItem(value: unknown): QuoteItem {
     lineTotal: expectString(record, 'lineTotal'),
     source: readSource(record),
     calcSection: readCalcSection(record),
-    ...('capturedUnitPrice' in record && record.capturedUnitPrice != null
-      ? { capturedUnitPrice: expectString(record, 'capturedUnitPrice') }
-      : {}),
-    ...('imageName' in record ? { imageName: expectNullableString(record, 'imageName') } : {}),
   }
 }
 
@@ -238,6 +240,7 @@ export function parseQuoteDetail(value: unknown): QuoteDetail {
     notes: expectNullableString(record, 'notes'),
     items: items.map(parseItem),
     assembly: record.assembly == null ? null : parseAssemblyResource(record.assembly),
+    lineQuote: record.lineQuote == null ? null : parseLineQuoteResource(record.lineQuote),
   }
 }
 
@@ -443,6 +446,60 @@ function parseCalcLine(value: unknown): CalcPreviewLine {
     source: readSource(record),
     calcSection: readCalcSection(record),
     ...('cardId' in record ? { cardId: expectNullableString(record, 'cardId') } : {}),
+  }
+}
+
+function parseLineQuoteLine(value: unknown): LineQuoteLineResource {
+  const record = asRecord(value)
+  const position = expectInteger(record.position)
+  const id = record.id
+  if (position < 1) throw new InvalidQuoteResponseError('lineQuote.lines.position')
+  if (id != null && typeof id !== 'string') throw new InvalidQuoteResponseError('lineQuote.lines.id')
+  return {
+    id: typeof id === 'string' ? id : null,
+    position,
+    description: expectString(record, 'description'),
+    quantity: expectString(record, 'quantity'),
+    unitPriceInput: expectString(record, 'unitPriceInput'),
+    unitPrice: expectString(record, 'unitPrice'),
+    lineTotal: expectString(record, 'lineTotal'),
+    hasImage: expectBoolean(record, 'hasImage'),
+  }
+}
+
+export function parseLineQuoteResource(value: unknown): LineQuoteResource {
+  const record = asRecord(value)
+  const source = record.exchangeRateSource
+  const days = record.deliveryDays
+  if (typeof source !== 'string' || !isExchangeRateSource(source)) throw new InvalidQuoteResponseError('lineQuote.exchangeRateSource')
+  if (typeof days !== 'number' || !isDeliveryDays(days)) throw new InvalidQuoteResponseError('lineQuote.deliveryDays')
+  if (!Array.isArray(record.lines)) throw new InvalidQuoteResponseError('lineQuote.lines')
+  return {
+    usdSellRate: expectString(record, 'usdSellRate'),
+    usdBuyRate: expectString(record, 'usdBuyRate'),
+    exchangeRateSource: source,
+    exchangeRateDate: expectNullableString(record, 'exchangeRateDate'),
+    issuedOn: expectString(record, 'issuedOn'),
+    deliveryDays: days,
+    addVat: expectBoolean(record, 'addVat'),
+    ivaFactor: expectString(record, 'ivaFactor'),
+    isrFactor: expectString(record, 'isrFactor'),
+    ajFactor: expectString(record, 'ajFactor'),
+    lines: record.lines.map(parseLineQuoteLine),
+  }
+}
+
+export function parseLineQuoteCalculation(value: unknown): LineQuoteCalculation {
+  const record = asRecord(value)
+  const lines = record.lines
+  return {
+    currency: expectCurrency(record.currency),
+    lineQuote: parseLineQuoteResource(record.lineQuote),
+    lines: Array.isArray(lines) ? lines.map(parseCalcLine) : [],
+    preview: record.preview == null ? null : parseQuotePreview(record.preview),
+    subtotal: expectString(record, 'subtotal'),
+    vatAmount: expectString(record, 'vatAmount'),
+    total: expectString(record, 'total'),
   }
 }
 

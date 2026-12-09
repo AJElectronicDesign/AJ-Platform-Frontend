@@ -13,6 +13,7 @@ import { ServiceQuoteBody } from '@/features/quotes/presentation/components/serv
 import { QuoteTotals } from '@/features/quotes/presentation/components/quote-totals'
 import { useAssemblyPreview } from '@/features/quotes/presentation/use-assembly-preview'
 import { useAssemblyResources } from '@/features/quotes/presentation/use-assembly-resources'
+import { useLineQuotePreview } from '@/features/quotes/presentation/use-line-quote-preview'
 import { quoteFieldId } from '@/features/quotes/presentation/messages'
 import { AreaField, SelectField, TextField } from '@/features/clients/presentation/components/form-field'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
@@ -25,6 +26,7 @@ type ClientLoad = 'idle' | 'loading' | 'ready' | 'inactive' | 'error'
 
 export function QuoteForm({
   mode,
+  quoteId,
   initial,
   lockedClient,
   submitting,
@@ -35,6 +37,7 @@ export function QuoteForm({
   onCancel,
 }: {
   mode: 'create' | 'edit'
+  quoteId?: string | null
   initial: QuoteFormValues
   lockedClient: PickedClient | null
   submitting: boolean
@@ -148,11 +151,19 @@ export function QuoteForm({
     currency: values.currency,
     replaceAssembly,
   })
+  const legalName = client?.legalName ?? summary?.legalName ?? ''
   const live = useAssemblyPreview({
     enabled: assemblyMode && fieldsEnabled,
     currency: values.currency,
-    clientLegalName: client?.legalName ?? summary?.legalName ?? '',
+    clientLegalName: legalName,
     assembly: values.assembly,
+  })
+  const lineLive = useLineQuotePreview({
+    enabled: serviceMode && fieldsEnabled,
+    type: values.type,
+    currency: values.currency,
+    clientLegalName: legalName,
+    values,
   })
 
   useEffect(() => {
@@ -173,10 +184,40 @@ export function QuoteForm({
 
   function changeCurrency(next: Currency | '') {
     setValues((current) => {
-      if (current.type !== 'assemblies') {
-        if (next === 'USD' && (current.type === 'projects' || current.type === 'services_material')) {
-          return { ...current, currency: next, exchangeRate: '1', usdBuyRate: current.usdBuyRate || '1' }
+      if (current.type === 'projects' || current.type === 'services_material') {
+        if (next === 'USD') {
+          if (current.currency !== 'USD') {
+            previousMxn.current = {
+              sell: current.exchangeRate,
+              buy: current.usdBuyRate,
+              source: current.exchangeRateSource,
+              date: current.exchangeRateDate,
+            }
+          }
+          return {
+            ...current,
+            currency: 'USD',
+            exchangeRate: '1',
+            usdBuyRate: current.usdBuyRate || '1',
+            exchangeRateSource: 'manual',
+            exchangeRateDate: '',
+          }
         }
+        if (next === 'MXN' && previousMxn.current?.sell && previousMxn.current.sell !== '1') {
+          const saved = previousMxn.current
+          return {
+            ...current,
+            currency: 'MXN',
+            exchangeRate: saved.sell,
+            usdBuyRate: saved.buy,
+            exchangeRateSource: saved.source,
+            exchangeRateDate: saved.date,
+          }
+        }
+        return { ...current, currency: next }
+      }
+
+      if (current.type !== 'assemblies') {
         return { ...current, currency: next }
       }
 
@@ -530,7 +571,30 @@ export function QuoteForm({
               withImage={values.type === 'services_material'}
               errors={fieldErrors}
               disabled={!fieldsEnabled}
-              onPatch={patch}
+              quoteId={quoteId}
+              server={
+                lineLive.calculation
+                  ? {
+                      lines: lineLive.calculation.lineQuote.lines.map((line) => ({
+                        unitPrice: line.unitPrice,
+                        lineTotal: line.lineTotal,
+                      })),
+                      subtotal: lineLive.calculation.subtotal,
+                      vatAmount: lineLive.calculation.vatAmount,
+                      total: lineLive.calculation.total,
+                    }
+                  : null
+              }
+              onPatch={(partial) => {
+                if (partial.currency !== undefined) changeCurrency(partial.currency)
+                const rest = { ...partial }
+                delete rest.currency
+                if (rest.exchangeRate !== undefined) {
+                  patch({ ...rest, exchangeRateSource: 'manual', exchangeRateDate: '' })
+                  return
+                }
+                if (Object.keys(rest).length > 0) patch(rest)
+              }}
               onItems={(items) => patch({ items })}
               onImage={(key, file) => pcbFiles.current.set(key, file)}
             />

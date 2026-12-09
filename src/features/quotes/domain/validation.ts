@@ -9,8 +9,8 @@ import {
   priceQuote,
   type LineInput,
 } from '@/features/quotes/domain/money'
-import { serviceIvaFactor, serviceLineAmounts } from '@/features/quotes/domain/service-line'
 import { readAssemblyInput, type AssemblyFieldIssue } from '@/features/quotes/domain/assembly-input'
+import { isDeliveryDays, type LineQuoteInput, type LineQuoteLineInput } from '@/features/quotes/domain/line-quote'
 import {
   QUOTE_MAX_ITEMS,
   isQuoteType,
@@ -116,17 +116,13 @@ interface HeaderFields {
   attentionTo: string
   currency: Currency
   exchangeRate: string | null
-  usdBuyRate: string | null
-  issuedOn: string | null
   deliveryTime: string | null
   validUntil: string | null
   notes: string | null
   includeVat: boolean
-  addVat: boolean
-  isrFactor: string | null
-  ajFactor: string | null
   vatRate: string
   items: QuoteItemInput[]
+  lineQuote: LineQuoteInput | null
   contactId: string | null
   contactName: string | null
   contactEmail: string | null
@@ -144,11 +140,6 @@ function readFactor(raw: string, path: string, issues: QuoteValidationIssue[]): 
     return null
   }
   return parsed.value
-}
-
-function padUnitPrice(money: string): string {
-  const [ints = '0', frac = ''] = money.split('.')
-  return `${ints}.${frac.padEnd(4, '0')}`
 }
 
 function readHeader(
@@ -244,6 +235,7 @@ function readHeader(
   }
 
   const items: QuoteItemInput[] = []
+  const lines: LineQuoteLineInput[] = []
   let itemFailed = false
 
   for (let index = 0; index < input.items.length; index += 1) {
@@ -280,41 +272,58 @@ function readHeader(
     }
 
     if (description && description.length <= 500 && quantity?.ok && unitPrice?.ok) {
-      if (serviceMode && isrFactor && ajFactor) {
-        const priced = serviceLineAmounts({
-          capturedUnitPrice: unitPrice.value,
-          quantity: quantity.value,
-          ivaFactor: serviceIvaFactor(input.addVat),
-          isrFactor,
-          ajFactor,
-        })
-        if (!priced.finalUnit) {
-          issues.push({ path: `items.${index}.unitPrice`, key: 'invalidDecimal' })
-          itemFailed = true
-        } else {
-          items.push({
-            description,
-            quantity: quantity.value,
-            capturedUnitPrice: unitPrice.value,
-            unitPrice: padUnitPrice(priced.finalUnit),
-            ...(input.type === 'services_material' && input.items[index]?.imageName?.trim()
-              ? { imageName: input.items[index]?.imageName?.trim() ?? null }
-              : {}),
-          })
-        }
-      } else if (!serviceMode) {
-        items.push({
-          description,
-          quantity: quantity.value,
-          unitPrice: unitPrice.value,
-        })
-      }
+      const row = { description, quantity: quantity.value, unitPrice: unitPrice.value }
+      if (serviceMode) lines.push(row)
+      else items.push(row)
     }
   }
 
-  if (items.length > QUOTE_MAX_ITEMS) {
+  const capturedCount = serviceMode ? lines.length : items.length
+  if (serviceMode && capturedCount === 0 && !itemFailed) {
+    issues.push({ path: 'items', key: 'required' })
+    itemFailed = true
+  }
+  if (capturedCount > QUOTE_MAX_ITEMS) {
     issues.push({ path: 'items', key: 'tooManyItems' })
     itemFailed = true
+  }
+
+  let lineQuote: LineQuoteInput | null = null
+  const days = deliveryValue ? Number(deliveryValue) : Number.NaN
+  if (
+    serviceMode &&
+    !itemFailed &&
+    exchangeRate &&
+    issuedOn &&
+    isrFactor &&
+    ajFactor &&
+    isDeliveryDays(days) &&
+    isCurrency(input.currency)
+  ) {
+    if (input.currency === 'USD' && exchangeRate !== '1.000000') {
+      issues.push({ path: 'exchangeRate', key: 'usdSellOne' })
+    } else {
+      const source = input.currency === 'USD' ? 'manual' : input.exchangeRateSource
+      let exchangeRateDate: string | null = null
+      if (source === 'frankfurter') {
+        if (!isIsoDate(input.exchangeRateDate)) issues.push({ path: 'exchangeRate', key: 'validUntil' })
+        else exchangeRateDate = input.exchangeRateDate
+      }
+      if (source !== 'frankfurter' || exchangeRateDate) {
+        lineQuote = {
+          usdSellRate: exchangeRate,
+          usdBuyRate,
+          exchangeRateSource: source,
+          exchangeRateDate,
+          issuedOn,
+          deliveryDays: days,
+          addVat: input.addVat,
+          isrFactor,
+          ajFactor,
+          lines,
+        }
+      }
+    }
   }
 
   if (
@@ -329,6 +338,7 @@ function readHeader(
     (serviceMode && !issuedOn) ||
     (serviceMode && !isrFactor) ||
     (serviceMode && !ajFactor) ||
+    (serviceMode && !lineQuote) ||
     !notes.ok ||
     !isCurrency(input.currency) ||
     !rate.ok
@@ -336,10 +346,10 @@ function readHeader(
     return null
   }
 
-  if (!itemFailed && items.length > 0 && items.length <= QUOTE_MAX_ITEMS) {
+  if (!serviceMode && !itemFailed && items.length > 0 && items.length <= QUOTE_MAX_ITEMS) {
     const priced = priceQuote(
       items.map((item): LineInput => ({ description: item.description, quantity: item.quantity, unitPrice: item.unitPrice })),
-      serviceMode ? !input.addVat : assemblyMode ? false : input.includeVat,
+      assemblyMode ? false : input.includeVat,
       rate.value,
     )
 
@@ -358,17 +368,13 @@ function readHeader(
     attentionTo: attentionTo.value,
     currency: input.currency,
     exchangeRate,
-    usdBuyRate,
-    issuedOn,
-    deliveryTime: deliveryValue,
+    deliveryTime: serviceMode ? null : deliveryValue,
     validUntil: serviceMode ? null : validUntil,
     notes: notes.value,
-    includeVat: assemblyMode ? false : serviceMode ? !input.addVat : input.includeVat,
-    addVat: input.addVat,
-    isrFactor,
-    ajFactor,
+    includeVat: assemblyMode ? false : input.includeVat,
     vatRate: rate.value,
     items,
+    lineQuote,
     contactId: contactId || null,
     contactName,
     contactEmail,
@@ -419,13 +425,16 @@ export function parseCreateQuote(
       attentionTo: header.attentionTo,
       currency: header.currency,
       exchangeRate: assemblyMode ? assembly.exchangeRate : header.exchangeRate,
-      deliveryTime: header.deliveryTime,
-      validUntil: header.validUntil,
-      notes: header.notes,
-      includeVat: header.includeVat,
-      vatRate: header.vatRate,
-      items: header.items,
-      ...(serviceMode ? serviceFields(header) : {}),
+      ...(serviceMode
+        ? { validUntil: null, notes: null, lineQuote: header.lineQuote ?? undefined }
+        : {
+            deliveryTime: header.deliveryTime,
+            validUntil: header.validUntil,
+            notes: header.notes,
+            includeVat: header.includeVat,
+            vatRate: header.vatRate,
+            items: header.items,
+          }),
       ...(assembly.input ? { assembly: assembly.input } : {}),
     },
   }
@@ -454,26 +463,19 @@ export function parsePatchQuote(
       attentionTo: header.attentionTo,
       currency: header.currency,
       exchangeRate: assemblyMode ? assembly.exchangeRate : header.exchangeRate,
-      deliveryTime: header.deliveryTime,
-      validUntil: header.validUntil,
-      notes: header.notes,
-      includeVat: header.includeVat,
-      vatRate: header.vatRate,
-      items: header.items,
-      ...(serviceMode ? serviceFields(header) : {}),
-      assembly: assembly.input,
+      ...(serviceMode
+        ? { validUntil: null, notes: null, lineQuote: header.lineQuote ?? undefined, assembly: null }
+        : {
+            deliveryTime: header.deliveryTime,
+            validUntil: header.validUntil,
+            notes: header.notes,
+            includeVat: header.includeVat,
+            vatRate: header.vatRate,
+            items: header.items,
+            assembly: assembly.input,
+          }),
       version,
     },
-  }
-}
-
-function serviceFields(header: HeaderFields): Pick<CreateQuotePayload, 'usdBuyRate' | 'issuedOn' | 'addVat' | 'isrFactor' | 'ajFactor'> {
-  return {
-    usdBuyRate: header.usdBuyRate,
-    issuedOn: header.issuedOn,
-    addVat: header.addVat,
-    isrFactor: header.isrFactor ?? '',
-    ajFactor: header.ajFactor ?? '',
   }
 }
 

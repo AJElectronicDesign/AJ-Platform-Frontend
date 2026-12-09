@@ -811,6 +811,16 @@ export interface QuotesCatalog {
     ASSEMBLY_TOTAL_OVERFLOW: string
     UNIT_PRICE_UNRESOLVED: string
     ASSEMBLY_RECALC_REQUIRED: string
+    LINE_IMAGE_TOO_LARGE: string
+    LINE_IMAGE_TYPE: string
+    LINE_IMAGE_NOT_ALLOWED: string
+    LINE_IMAGE_REQUIRED: string
+    IVA_FACTOR_MISMATCH: string
+    LINE_QUOTE_REQUIRES_TYPE: string
+    LINE_QUOTE_CURRENCY_REQUIRED: string
+    LINE_QUOTE_RECALC_REQUIRED: string
+    LINE_QUOTE_TOTAL_OVERFLOW: string
+    ONE_CALCULATOR: string
     UNKNOWN_DETAIL: string
   }
   errors: {

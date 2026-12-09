@@ -44,22 +44,34 @@ describe('parseCreateQuote', () => {
     expect(parsed.payload.requestedByContactId).toBe(contactId)
     expect(parsed.payload).not.toHaveProperty('requestedByName')
     expect(parsed.payload).not.toHaveProperty('requestedByEmail')
-    expect(parsed.payload.vatRate).toBe('0.1600')
-    expect(parsed.payload.addVat).toBe(true)
-    expect(parsed.payload.includeVat).toBe(false)
-    expect(parsed.payload.isrFactor).toBe('1.3200')
-    expect(parsed.payload.ajFactor).toBe('1.1000')
-    expect(parsed.payload.deliveryTime).toBe('30')
+    expect(parsed.payload).not.toHaveProperty('includeVat')
+    expect(parsed.payload).not.toHaveProperty('vatRate')
+    expect(parsed.payload).not.toHaveProperty('deliveryTime')
+    expect(parsed.payload).not.toHaveProperty('items')
+    expect(parsed.payload).not.toHaveProperty('addVat')
     expect(parsed.payload.notes).toBeNull()
     expect(parsed.payload.attentionTo).toBe('Departamento de Compras')
-    expect(parsed.payload.items).toEqual([
+    expect(parsed.payload.exchangeRate).toBe('20.000000')
+    expect(parsed.payload.lineQuote).toMatchObject({
+      usdSellRate: '20.000000',
+      usdBuyRate: null,
+      exchangeRateSource: 'manual',
+      exchangeRateDate: null,
+      deliveryDays: 30,
+      addVat: true,
+      isrFactor: '1.3200',
+      ajFactor: '1.1000',
+    })
+    expect(parsed.payload.lineQuote?.issuedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(parsed.payload.lineQuote?.lines).toEqual([
       {
         description: 'Diseño de PCB, 4 capas',
         quantity: '2.0000',
-        capturedUnitPrice: '1500.5000',
-        unitPrice: '2527.3200',
+        unitPrice: '1500.5000',
       },
     ])
+    expect(JSON.stringify(parsed.payload)).not.toContain('capturedUnitPrice')
+    expect(JSON.stringify(parsed.payload)).not.toContain('imageName')
   })
 
   it('sends a manual requester and leaves an empty buy rate null', () => {
@@ -68,6 +80,7 @@ describe('parseCreateQuote', () => {
         requestedByName: 'María López',
         requestedByEmail: 'maria@acme.example',
         usdBuyRate: '',
+        items: [{ key: 'a', description: 'Cable', quantity: '1', unitPrice: '10' }],
       }),
     )
 
@@ -81,8 +94,10 @@ describe('parseCreateQuote', () => {
     expect(parsed.payload.requestedByName).toBe('María López')
     expect(parsed.payload.requestedByEmail).toBe('maria@acme.example')
     expect(parsed.payload.exchangeRate).toBe('20.000000')
-    expect(parsed.payload.usdBuyRate).toBeNull()
-    expect(parsed.payload.items).toEqual([])
+    expect(parsed.payload.lineQuote?.usdBuyRate).toBeNull()
+    expect(parsed.payload.lineQuote?.lines).toEqual([
+      { description: 'Cable', quantity: '1.0000', unitPrice: '10.0000' },
+    ])
   })
 
   it('reports the client, a non-positive quantity, and a bad email', () => {
@@ -125,11 +140,13 @@ describe('parsePatchQuote', () => {
     }
 
     expect(parsed.payload.version).toBe('AAAAAAAAAAE=')
-    expect(parsed.payload.includeVat).toBe(true)
-    expect(parsed.payload.addVat).toBe(false)
-    expect(parsed.payload.vatRate).toBe('0.1600')
-    expect(parsed.payload.items).toEqual([
-      { description: 'Cable', quantity: '1.5000', capturedUnitPrice: '10.0000', unitPrice: '14.5200' },
+    expect(parsed.payload).not.toHaveProperty('includeVat')
+    expect(parsed.payload).not.toHaveProperty('vatRate')
+    expect(parsed.payload).not.toHaveProperty('deliveryTime')
+    expect(parsed.payload.assembly).toBeNull()
+    expect(parsed.payload.lineQuote?.addVat).toBe(false)
+    expect(parsed.payload.lineQuote?.lines).toEqual([
+      { description: 'Cable', quantity: '1.5000', unitPrice: '10.0000' },
     ])
   })
 })
@@ -162,11 +179,10 @@ describe('documented quote constraints', () => {
     }
 
     expect(parsed.payload.exchangeRate).toBe('17.250000')
-    expect(parsed.payload.items).toHaveLength(100)
-    expect(parsed.payload.items[0]).toEqual({
+    expect(parsed.payload.lineQuote?.lines).toHaveLength(100)
+    expect(parsed.payload.lineQuote?.lines[0]).toEqual({
       description: 'D'.repeat(500),
       quantity: '1.2500',
-      capturedUnitPrice: '0.0000',
       unitPrice: '0.0000',
     })
   })
@@ -205,7 +221,12 @@ describe('documented quote constraints', () => {
   })
 
   it('rejects a seventh exchange-rate decimal and a 101st line item', () => {
-    const tooFine = parseCreateQuote(form({ exchangeRate: '17.2500001' }))
+    const tooFine = parseCreateQuote(
+      form({
+        exchangeRate: '17.2500001',
+        items: [{ key: 'a', description: 'Cable', quantity: '1', unitPrice: '1' }],
+      }),
+    )
     const tooMany = parseCreateQuote(
       form({
         exchangeRate: '20',
