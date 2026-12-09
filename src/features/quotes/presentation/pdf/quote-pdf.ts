@@ -165,10 +165,10 @@ function drawTableHead(page: PDFPage, sheet: SheetModel, left: number, right: nu
   page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.6, color: RULE })
   const y = top - mm(4.5)
   center(page, sheet.locale === 'en' ? 'Description' : 'Descripción', left, cols.unit, y, bold, 8)
-  center(page, sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario', cols.unit, cols.qty, y, bold, 8)
+  center(page, sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario', cols.unit, sheet.showLineImages ? cols.image : cols.qty, y, bold, 8)
+  if (sheet.showLineImages) center(page, sheet.locale === 'en' ? 'Image' : 'Imagen', cols.image, cols.qty, y, bold, 8)
   center(page, sheet.locale === 'en' ? 'Quantity' : 'Cantidad', cols.qty, cols.total, y, bold, 8)
-  center(page, `Total ${sheet.currency}`, cols.total, cols.image, y, bold, 8)
-  if (sheet.showLineImages) center(page, sheet.locale === 'en' ? 'Image' : 'Imagen', cols.image, right, y, bold, 8)
+  center(page, `Total ${sheet.currency}`, cols.total, right, y, bold, 8)
   return cursor + 7
 }
 
@@ -189,7 +189,7 @@ function drawRow(
   const cols = columns(left, right, sheet.showLineImages)
   page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.5 })
   const guides = [cols.unit, cols.qty, cols.total]
-  if (sheet.showLineImages) guides.push(cols.image)
+  if (sheet.showLineImages) guides.splice(1, 0, cols.image)
   for (const x of guides) {
     page.drawLine({ start: { x, y: top }, end: { x, y: top - height }, thickness: 0.5, color: LINE })
   }
@@ -198,9 +198,9 @@ function drawRow(
     textTop = drawLine(page, line, left + mm(2), textTop, font, images)
   })
   const amountY = top - height / 2 - 3
-  drawRight(page, sheetMoney(row.unitPrice), cols.qty - mm(2), amountY, font, 8, BLACK)
+  drawRight(page, sheetMoney(row.unitPrice), (sheet.showLineImages ? cols.image : cols.qty) - mm(2), amountY, font, 8, BLACK)
   drawRight(page, sheetQuantity(row.quantity), cols.total - mm(2), amountY, font, 8, BLACK)
-  drawRight(page, sheetMoney(row.lineTotal), (sheet.showLineImages ? cols.image : right) - mm(2), amountY, bold, 8, BLACK)
+  drawRight(page, sheetMoney(row.lineTotal), right - mm(2), amountY, bold, 8, BLACK)
   if (sheet.showLineImages) {
     const picture = images.get(`line:${row.position}`)
     if (picture) {
@@ -320,14 +320,13 @@ function drawFooter(page: PDFPage, sheet: SheetModel, pageNumber: number, total:
 function columns(left: number, right: number, withImage: boolean) {
   const width = right - left
   if (!withImage) {
-    const total = left + width * 0.84
-    return { unit: left + width * 0.56, qty: left + width * 0.74, total, image: right }
+    return { unit: left + width * 0.56, image: left + width * 0.74, qty: left + width * 0.74, total: left + width * 0.84 }
   }
   return {
-    unit: left + width * 0.46,
-    qty: left + width * 0.62,
-    total: left + width * 0.74,
-    image: left + width * 0.86,
+    unit: left + width * 0.42,
+    image: left + width * 0.58,
+    qty: left + width * 0.74,
+    total: left + width * 0.86,
   }
 }
 

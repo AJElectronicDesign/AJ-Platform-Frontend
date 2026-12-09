@@ -184,7 +184,13 @@ describe('QuoteSheet images', () => {
         onChange={() => undefined}
       />,
     )
-    expect(screen.getByRole('columnheader', { name: 'Imagen' })).toBeTruthy()
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Descripción',
+      'Costo unitario',
+      'Imagen',
+      'Cantidad',
+      'Total MXN',
+    ])
     expect(container.querySelector('.sheet-line-image')?.getAttribute('src')).toBe('blob:line')
   })
 

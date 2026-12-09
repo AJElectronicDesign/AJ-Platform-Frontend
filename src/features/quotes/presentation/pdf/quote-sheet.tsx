@@ -125,9 +125,9 @@ export function QuoteSheet({
               <tr>
                 <th>{sheet.locale === 'en' ? 'Description' : 'Descripción'}</th>
                 <th>{sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario'}</th>
+                {showLineImages ? <th>{sheet.locale === 'en' ? 'Image' : 'Imagen'}</th> : null}
                 <th>{sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}</th>
                 <th>{`Total ${currency}`}</th>
-                {showLineImages ? <th>{sheet.locale === 'en' ? 'Image' : 'Imagen'}</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -165,6 +165,11 @@ export function QuoteSheet({
                     />
                     {priceError ? <p className="sheet-field-error">{priceError}</p> : null}
                   </td>
+                  {showLineImages ? (
+                    <td className="sheet-image">
+                      {lineImageUrls[row.position] ? <img src={lineImageUrls[row.position]} alt="" className="sheet-line-image" /> : null}
+                    </td>
+                  ) : null}
                   <td className="sheet-num">
                     <input
                       id={quoteFieldId(`rows.${row.sourceIndex}.quantity`)}
@@ -176,11 +181,6 @@ export function QuoteSheet({
                     {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
                   </td>
                   <td className="sheet-num sheet-strong">{sheetMoney(row.lineTotal)}</td>
-                  {showLineImages ? (
-                    <td className="sheet-image">
-                      {lineImageUrls[row.position] ? <img src={lineImageUrls[row.position]} alt="" className="sheet-line-image" /> : null}
-                    </td>
-                  ) : null}
                 </tr>
                 )
               })}
