@@ -539,6 +539,18 @@
   text-decoration: underline;
 }
 
+.quote-sheet .sheet-line-image,
+.quote-sheet .sheet-assembly-image {
+  display: block;
+  width: 16mm;
+  height: 16mm;
+  object-fit: contain;
+}
+
+.quote-sheet .sheet-assembly-image {
+  margin: 2mm 0 3mm;
+}
+
 .quote-sheet .sheet-pcb {
   display: block;
   width: 42mm;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
-import { repricePreview } from '@/features/quotes/domain/preview-pricing'
+import { alignPreviewVat, repricePreview } from '@/features/quotes/domain/preview-pricing'
 
 function preview(rows: QuotePreview['rows'], addVat = false): QuotePreview {
   return {
@@ -123,5 +123,23 @@ describe('repricePreview', () => {
     expect(priced?.vatAmount).toBe('0.00')
     expect(priced?.total).toBe('100.00')
     expect(priced?.showVatBreakdown).toBe(false)
+  })
+
+  it('drops subtotal and VAT when the calculator already includes IVA, and keeps them otherwise', () => {
+    const broken = preview([shipping], false)
+    broken.subtotal = '33.69'
+    broken.vatAmount = '5.39'
+    broken.total = '39.08'
+    const included = alignPreviewVat(broken, true)
+    expect(included.addVat).toBe(true)
+    expect(included.showVatBreakdown).toBe(false)
+    expect(included.vatAmount).toBe('0.00')
+    expect(included.total).toBe('33.69')
+
+    const open = preview([shipping], false)
+    open.subtotal = '29.04'
+    open.vatAmount = '4.65'
+    open.total = '33.69'
+    expect(alignPreviewVat(open, false)).toBe(open)
   })
 })

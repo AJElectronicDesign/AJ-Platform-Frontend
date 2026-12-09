@@ -28,6 +28,9 @@ export function QuoteSheet({
   shippingCompany,
   clientLogoUrl,
   pcbUrls,
+  lineImageUrls = {},
+  assemblyImageUrl = null,
+  showLineImages = false,
   vatRate = '0.1600',
   errors = {},
   onChange,
@@ -39,6 +42,10 @@ export function QuoteSheet({
   shippingCompany: string
   clientLogoUrl: string | null
   pcbUrls: Record<string, string>
+  /** Object URLs keyed by the preview row position. Servicio/Material only. */
+  lineImageUrls?: Record<number, string>
+  assemblyImageUrl?: string | null
+  showLineImages?: boolean
   vatRate?: string
   errors?: Record<string, string>
   onChange: (next: QuotePreview) => void
@@ -53,6 +60,7 @@ export function QuoteSheet({
     cards,
     shippingCompany,
     hasClientLogo: Boolean(clientLogoUrl),
+    showLineImages,
   })
 
   function patch(partial: Partial<QuotePreview>) {
@@ -111,6 +119,7 @@ export function QuoteSheet({
           {page.first && clientLogoUrl ? <img src={clientLogoUrl} alt="" className="sheet-client-logo" /> : null}
           {page.first ? <Intro sheet={sheet} onChange={patch} /> : null}
           {page.first ? <h2 className="sheet-title">{sheet.locale === 'en' ? 'Quote' : 'Cotización'}</h2> : null}
+          {page.first && assemblyImageUrl ? <img src={assemblyImageUrl} alt="" className="sheet-assembly-image" /> : null}
           <table className="sheet-table">
             <thead>
               <tr>
@@ -118,6 +127,7 @@ export function QuoteSheet({
                 <th>{sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario'}</th>
                 <th>{sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}</th>
                 <th>{`Total ${currency}`}</th>
+                {showLineImages ? <th>{sheet.locale === 'en' ? 'Image' : 'Imagen'}</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -166,6 +176,11 @@ export function QuoteSheet({
                     {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
                   </td>
                   <td className="sheet-num sheet-strong">{sheetMoney(row.lineTotal)}</td>
+                  {showLineImages ? (
+                    <td className="sheet-image">
+                      {lineImageUrls[row.position] ? <img src={lineImageUrls[row.position]} alt="" className="sheet-line-image" /> : null}
+                    </td>
+                  ) : null}
                 </tr>
                 )
               })}

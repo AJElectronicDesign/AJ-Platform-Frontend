@@ -1,6 +1,6 @@
 import type { Currency } from '@/features/clients/domain/client'
 import { defaultPricingProfile, type PricingProfile } from '@/features/clients/domain/pricing-profile'
-import { trimTrailingZeros } from '@/features/quotes/domain/money'
+import { formatEntryDecimal } from '@/features/quotes/domain/money'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
 
 export type { PricingProfile }
@@ -53,13 +53,13 @@ export function ajComponentsFor(
 ): string {
   switch (terms) {
     case 'net_30':
-      return trimTrailingZeros(profile.ajComponents30)
+      return formatEntryDecimal(profile.ajComponents30)
     case 'net_60':
-      return trimTrailingZeros(profile.ajComponents60)
+      return formatEntryDecimal(profile.ajComponents60)
     case 'net_90':
-      return trimTrailingZeros(profile.ajComponents90)
+      return formatEntryDecimal(profile.ajComponents90)
     case 'net_120':
-      return trimTrailingZeros(profile.ajComponents120)
+      return formatEntryDecimal(profile.ajComponents120)
   }
 }
 
@@ -197,17 +197,17 @@ export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
     addVat: true,
     includeComponents: true,
     includePcb: true,
-    isrComponents: trimTrailingZeros(defaults.isrFactor),
-    dhlComponentsUsd: trimTrailingZeros(defaults.dhlUsd),
-    isrPcb: trimTrailingZeros(defaults.isrFactor),
-    dhlPcbUsd: trimTrailingZeros(defaults.dhlUsd),
-    isrAssembly: trimTrailingZeros(defaults.isrFactor),
+    isrComponents: formatEntryDecimal(defaults.isrFactor),
+    dhlComponentsUsd: formatEntryDecimal(defaults.dhlUsd),
+    isrPcb: formatEntryDecimal(defaults.isrFactor),
+    dhlPcbUsd: formatEntryDecimal(defaults.dhlUsd),
+    isrAssembly: formatEntryDecimal(defaults.isrFactor),
     dhlAssemblyUsd: '0',
-    ajComponents: trimTrailingZeros(defaults.ajComponents30),
-    ajDigikey: trimTrailingZeros(defaults.ajDigikey),
-    ajPcb: trimTrailingZeros(defaults.ajPcb),
-    ajAssembly: trimTrailingZeros(defaults.ajAssembly),
-    releaseFactor: trimTrailingZeros(defaults.releaseFactor),
+    ajComponents: formatEntryDecimal(defaults.ajComponents30),
+    ajDigikey: formatEntryDecimal(defaults.ajDigikey),
+    ajPcb: formatEntryDecimal(defaults.ajPcb),
+    ajAssembly: formatEntryDecimal(defaults.ajAssembly),
+    releaseFactor: formatEntryDecimal(defaults.releaseFactor),
     cards: [emptyCard('')],
   }
 }
@@ -216,16 +216,16 @@ export function applyProfileFactors(form: AssemblyFormValues, profile: PricingPr
   const terms = isPaymentTerms(form.paymentTerms) ? form.paymentTerms : null
   return {
     ...form,
-    isrComponents: trimTrailingZeros(profile.isrFactor),
-    isrPcb: trimTrailingZeros(profile.isrFactor),
-    isrAssembly: trimTrailingZeros(profile.isrFactor),
-    dhlComponentsUsd: trimTrailingZeros(profile.dhlUsd),
-    dhlPcbUsd: trimTrailingZeros(profile.dhlUsd),
+    isrComponents: formatEntryDecimal(profile.isrFactor),
+    isrPcb: formatEntryDecimal(profile.isrFactor),
+    isrAssembly: formatEntryDecimal(profile.isrFactor),
+    dhlComponentsUsd: formatEntryDecimal(profile.dhlUsd),
+    dhlPcbUsd: formatEntryDecimal(profile.dhlUsd),
     ajComponents: terms ? ajComponentsFor(terms, profile) : form.ajComponents,
-    ajDigikey: trimTrailingZeros(profile.ajDigikey),
-    ajPcb: trimTrailingZeros(profile.ajPcb),
-    ajAssembly: trimTrailingZeros(profile.ajAssembly),
-    releaseFactor: trimTrailingZeros(profile.releaseFactor),
+    ajDigikey: formatEntryDecimal(profile.ajDigikey),
+    ajPcb: formatEntryDecimal(profile.ajPcb),
+    ajAssembly: formatEntryDecimal(profile.ajAssembly),
+    releaseFactor: formatEntryDecimal(profile.releaseFactor),
   }
 }
 
@@ -245,8 +245,8 @@ export function applySellRate(
 ): AssemblyFormValues {
   return {
     ...form,
-    usdSellRate: sell,
-    usdBuyRate: followBuy ? sell : form.usdBuyRate,
+    usdSellRate: sell ? formatEntryDecimal(sell) : sell,
+    usdBuyRate: followBuy ? (sell ? formatEntryDecimal(sell) : sell) : form.usdBuyRate,
     exchangeRateSource: source,
     exchangeRateDate: source === 'frankfurter' ? date : '',
   }
@@ -321,6 +321,8 @@ export interface AssemblyResource {
   includePcb: boolean
   ivaFactor: string
   issuedOn: string
+  /** Quote-level PCB image at `GET /quotes/:id/assembly/image`. Absent on older responses. */
+  hasImage: boolean
   factors: {
     isrComponents: string
     dhlComponentsUsd: string
@@ -423,25 +425,25 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
   return {
     issuedOn: resource.issuedOn,
     quantity: String(resource.quantity),
-    usdSellRate: trimTrailingZeros(resource.usdSellRate),
-    usdBuyRate: trimTrailingZeros(resource.usdBuyRate),
+    usdSellRate: formatEntryDecimal(resource.usdSellRate),
+    usdBuyRate: formatEntryDecimal(resource.usdBuyRate),
     exchangeRateSource: resource.exchangeRateSource,
     exchangeRateDate: resource.exchangeRateDate ?? '',
     paymentTerms: resource.paymentTerms,
     addVat: resource.addVat,
     includeComponents: resource.includeComponents,
     includePcb: resource.includePcb,
-    isrComponents: trimTrailingZeros(resource.factors.isrComponents),
-    dhlComponentsUsd: trimTrailingZeros(resource.factors.dhlComponentsUsd),
-    isrPcb: trimTrailingZeros(resource.factors.isrPcb),
-    dhlPcbUsd: trimTrailingZeros(resource.factors.dhlPcbUsd),
-    isrAssembly: trimTrailingZeros(resource.factors.isrAssembly),
-    dhlAssemblyUsd: trimTrailingZeros(resource.factors.dhlAssemblyUsd),
-    ajComponents: trimTrailingZeros(resource.factors.ajComponents),
-    ajDigikey: trimTrailingZeros(resource.factors.ajDigikey),
-    ajPcb: trimTrailingZeros(resource.factors.ajPcb),
-    ajAssembly: trimTrailingZeros(resource.factors.ajAssembly),
-    releaseFactor: trimTrailingZeros(resource.factors.releaseFactor),
+    isrComponents: formatEntryDecimal(resource.factors.isrComponents),
+    dhlComponentsUsd: formatEntryDecimal(resource.factors.dhlComponentsUsd),
+    isrPcb: formatEntryDecimal(resource.factors.isrPcb),
+    dhlPcbUsd: formatEntryDecimal(resource.factors.dhlPcbUsd),
+    isrAssembly: formatEntryDecimal(resource.factors.isrAssembly),
+    dhlAssemblyUsd: formatEntryDecimal(resource.factors.dhlAssemblyUsd),
+    ajComponents: formatEntryDecimal(resource.factors.ajComponents),
+    ajDigikey: formatEntryDecimal(resource.factors.ajDigikey),
+    ajPcb: formatEntryDecimal(resource.factors.ajPcb),
+    ajAssembly: formatEntryDecimal(resource.factors.ajAssembly),
+    releaseFactor: formatEntryDecimal(resource.factors.releaseFactor),
     cards: resource.cards.map((card) => ({
       key: card.id,
       serverId: card.id,
@@ -452,11 +454,11 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
         unavailableCount:
           card.components.unavailableCount == null ? '' : String(card.components.unavailableCount),
         leadTime: card.components.leadTime ?? '',
-        mouserUsd: trimTrailingZeros(card.components.mouserUsd),
+        mouserUsd: formatEntryDecimal(card.components.mouserUsd),
         pendingDigikeyUsd: '',
         digikey: card.components.digikey.map((row) => ({
           key: crypto.randomUUID(),
-          digikeyUsd: trimTrailingZeros(row.digikeyUsd),
+          digikeyUsd: formatEntryDecimal(row.digikeyUsd),
         })),
       },
       pcb: {
@@ -467,8 +469,8 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
         leadTime: card.pcb.leadTime ?? '',
         imageFilename: '',
         hasImage: card.pcb.hasImage,
-        purchaseUsd: trimTrailingZeros(card.pcb.purchaseUsd),
-        shippingUsd: trimTrailingZeros(card.pcb.shippingUsd),
+        purchaseUsd: formatEntryDecimal(card.pcb.purchaseUsd),
+        shippingUsd: formatEntryDecimal(card.pcb.shippingUsd),
       },
       assemblyService: {
         name: card.assemblyService.name ?? '',
@@ -477,7 +479,7 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
         smt: card.assemblyService.smt == null ? '' : String(card.assemblyService.smt),
         th: card.assemblyService.th == null ? '' : String(card.assemblyService.th),
         leadTime: card.assemblyService.leadTime ?? '',
-        costUsd: trimTrailingZeros(card.assemblyService.costUsd),
+        costUsd: formatEntryDecimal(card.assemblyService.costUsd),
       },
     })),
   }

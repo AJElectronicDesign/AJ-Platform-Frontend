@@ -295,4 +295,27 @@ describe('HttpQuoteRepository', () => {
 
     await expect(repository.list({ page: 1, pageSize: 20 })).rejects.toMatchObject({ code: 'invalid_response' })
   })
+
+  it('sends line and assembly images to the documented paths', async () => {
+    accessToken.save('secret-token', 3600)
+    installFetch(async () => new Response(null, { status: 204 }))
+    const file = new File([new Uint8Array([1, 2, 3])], 'pieza.png', { type: 'image/png' })
+
+    await repository.uploadLineImage(quoteId, 'line-1', file)
+    expect(lastCall().url).toBe(`http://api.test/api/v1/quotes/${quoteId}/lines/line-1/image`)
+    expect(lastCall().init.method).toBe('PUT')
+    expect(lastCall().init.body).toBeInstanceOf(FormData)
+
+    await repository.deleteLineImage(quoteId, 'line-1')
+    expect(lastCall().init.method).toBe('DELETE')
+
+    await repository.uploadAssemblyImage(quoteId, file)
+    expect(lastCall().url).toBe(`http://api.test/api/v1/quotes/${quoteId}/assembly/image`)
+    expect(lastCall().init.method).toBe('PUT')
+    expect((lastCall().init.body as FormData).get('file')).toBe(file)
+
+    await repository.deleteAssemblyImage(quoteId)
+    expect(lastCall().url).toBe(`http://api.test/api/v1/quotes/${quoteId}/assembly/image`)
+    expect(lastCall().init.method).toBe('DELETE')
+  })
 })

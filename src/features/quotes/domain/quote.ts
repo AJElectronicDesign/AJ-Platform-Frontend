@@ -11,7 +11,7 @@ import {
   type ItemSource,
 } from '@/features/quotes/domain/assembly'
 import type { LineQuoteInput, LineQuoteResource } from '@/features/quotes/domain/line-quote'
-import { trimTrailingZeros, vatRateToPercent } from '@/features/quotes/domain/money'
+import { formatEntryDecimal, vatRateToPercent } from '@/features/quotes/domain/money'
 
 export const QUOTE_TYPES = ['assemblies', 'projects', 'services_material'] as const
 export type QuoteType = (typeof QUOTE_TYPES)[number]
@@ -184,6 +184,7 @@ export interface QuoteLineForm {
   /** Local file name. The image itself is uploaded after save, by line id. */
   imageName?: string
   hasImage?: boolean
+  imageCleared?: boolean
 }
 
 export interface QuoteFormValues {
@@ -210,6 +211,9 @@ export interface QuoteFormValues {
   vatPercent: string
   items: QuoteLineForm[]
   assembly: AssemblyFormValues
+  assemblyImageName: string
+  assemblyHasImage: boolean
+  assemblyImageCleared: boolean
 }
 
 export function emptyQuoteForm(clientId = ''): QuoteFormValues {
@@ -233,10 +237,13 @@ export function emptyQuoteForm(clientId = ''): QuoteFormValues {
     includeVat: true,
     addVat: true,
     isrFactor: '1.32',
-    ajFactor: '1.1',
+    ajFactor: '1.10',
     vatPercent: DEFAULT_VAT_PERCENT,
     items: [],
     assembly: emptyAssemblyForm(),
+    assemblyImageName: '',
+    assemblyHasImage: false,
+    assemblyImageCleared: false,
   }
 }
 
@@ -250,8 +257,8 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
     requestedByEmail: quote.requestedByEmail ?? '',
     attentionTo: quote.attentionTo,
     currency: quote.currency,
-    exchangeRate: trimTrailingZeros(quote.lineQuote?.usdSellRate ?? quote.exchangeRate ?? ''),
-    usdBuyRate: quote.lineQuote ? trimTrailingZeros(quote.lineQuote.usdBuyRate) : '',
+    exchangeRate: formatEntryDecimal(quote.lineQuote?.usdSellRate ?? quote.exchangeRate ?? ''),
+    usdBuyRate: quote.lineQuote ? formatEntryDecimal(quote.lineQuote.usdBuyRate) : '',
     exchangeRateSource: quote.lineQuote?.exchangeRateSource ?? 'manual',
     exchangeRateDate: quote.lineQuote?.exchangeRateDate ?? '',
     issuedOn: quote.lineQuote?.issuedOn ?? mexicoCityToday(),
@@ -260,8 +267,8 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
     notes: quote.notes ?? '',
     includeVat: quote.includeVat,
     addVat: quote.lineQuote?.addVat ?? !quote.includeVat,
-    isrFactor: quote.lineQuote ? trimTrailingZeros(quote.lineQuote.isrFactor) : '1.32',
-    ajFactor: quote.lineQuote ? trimTrailingZeros(quote.lineQuote.ajFactor) : '1.1',
+    isrFactor: quote.lineQuote ? formatEntryDecimal(quote.lineQuote.isrFactor) : '1.32',
+    ajFactor: quote.lineQuote ? formatEntryDecimal(quote.lineQuote.ajFactor) : '1.10',
     vatPercent: vatRateToPercent(quote.vatRate),
     items: quote.lineQuote
       ? quote.lineQuote.lines
@@ -271,8 +278,8 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
             key: line.id ?? crypto.randomUUID(),
             lineId: line.id,
             description: line.description,
-            quantity: trimTrailingZeros(line.quantity),
-            unitPrice: trimTrailingZeros(line.unitPriceInput),
+            quantity: formatEntryDecimal(line.quantity),
+            unitPrice: formatEntryDecimal(line.unitPriceInput),
             hasImage: line.hasImage,
             imageName: '',
           }))
@@ -284,14 +291,17 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
             key: item.id,
             lineId: item.id,
             description: item.description,
-            quantity: trimTrailingZeros(item.quantity),
-            unitPrice: trimTrailingZeros(item.unitPrice),
+            quantity: formatEntryDecimal(item.quantity),
+            unitPrice: formatEntryDecimal(item.unitPrice),
             hasImage: false,
             imageName: '',
           })),
     assembly: quote.assembly
       ? assemblyFromResource(quote.assembly)
       : emptyAssemblyForm(),
+    assemblyImageName: '',
+    assemblyHasImage: quote.assembly?.hasImage ?? false,
+    assemblyImageCleared: false,
   }
 }
 

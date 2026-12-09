@@ -10,7 +10,7 @@ import {
   type AssemblyFormValues,
   type UsdMxnRate,
 } from '@/features/quotes/domain/assembly'
-import { trimTrailingZeros } from '@/features/quotes/domain/money'
+import { roundQuotedRate } from '@/features/quotes/domain/money'
 import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
 
@@ -22,6 +22,7 @@ export function useAssemblyResources({
   clientReady,
   currency,
   replaceAssembly,
+  onAutomaticRate,
 }: {
   mode: 'create' | 'edit'
   enabled: boolean
@@ -30,6 +31,7 @@ export function useAssemblyResources({
   clientReady: boolean
   currency: Currency | ''
   replaceAssembly: (updater: (current: AssemblyFormValues) => AssemblyFormValues) => void
+  onAutomaticRate?: (rate: UsdMxnRate, buyFollowsSell: boolean) => void
 }): {
   profile: PricingProfile | null
   profileFailed: boolean
@@ -46,6 +48,8 @@ export function useAssemblyResources({
   const [rate, setRate] = useState<UsdMxnRate | null>(null)
   const [rateStatus, setRateStatus] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
   const buyFollowsSell = useRef(mode === 'create')
+  const onRateRef = useRef(onAutomaticRate)
+  onRateRef.current = onAutomaticRate
   const factorsTouched = useRef(mode === 'edit')
   const termsTouched = useRef(mode === 'edit')
   const appliedClient = useRef(mode === 'edit' ? clientId : '')
@@ -114,6 +118,7 @@ export function useAssemblyResources({
 
         setRate(next)
         setRateStatus('ready')
+        onRateRef.current?.(next, buyFollowsSell.current)
         replaceRef.current((current) => {
           if (current.usdSellRate.trim()) {
             return current
@@ -123,7 +128,7 @@ export function useAssemblyResources({
             return applySellRate(current, '1', 'manual', '', buyFollowsSell.current)
           }
 
-          return applySellRate(current, trimTrailingZeros(next.rate), 'frankfurter', next.date, buyFollowsSell.current)
+          return applySellRate(current, roundQuotedRate(next.rate), 'frankfurter', next.date, buyFollowsSell.current)
         })
       })
       .catch((error: unknown) => {

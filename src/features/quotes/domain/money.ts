@@ -279,6 +279,35 @@ export function trimTrailingZeros(value: string): string {
   return value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 }
 
+/**
+ * Captured rates, costs and factors.
+ * At least 2 decimals. Extra significant digits stay. Trailing zeros past 2 are dropped.
+ * 20.000000 → 20.00, 0.010000 → 0.01, 0.0875 → 0.0875, 19.876543 → 19.876543.
+ */
+export function formatEntryDecimal(raw: string): string {
+  const trimmed = raw.trim()
+  const normalized = normalizeDecimalInput(trimmed)
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return trimmed
+  const negative = normalized.startsWith('-')
+  const body = negative ? normalized.slice(1) : normalized
+  const [ints = '0', frac = ''] = body.split('.')
+  const significant = frac.replace(/0+$/, '')
+  const kept = significant.length <= 2 ? significant.padEnd(2, '0') : significant
+  return `${negative ? '-' : ''}${ints || '0'}.${kept}`
+}
+
+/** Calculated totals, prices and amounts. Always exactly 2 decimals. */
+export function formatResultDecimal(raw: string): string {
+  const exact = parseExact(normalizeDecimalInput(raw.trim()))
+  if (exact == null) return raw.trim()
+  return roundExactToMoney(exact)
+}
+
+/** Automatic exchange rate, rounded half away from zero to 2 decimals before it is shown or sent. */
+export function roundQuotedRate(raw: string): string {
+  return formatResultDecimal(raw)
+}
+
 export function groupDecimal(value: string): string {
   const negative = value.startsWith('-')
   const body = negative ? value.slice(1) : value

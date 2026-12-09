@@ -1,4 +1,5 @@
 import type { CardResource, PaymentTerms } from '@/features/quotes/domain/assembly'
+import { formatResultDecimal } from '@/features/quotes/domain/money'
 import type { PreviewKind, QuotePreview } from '@/features/quotes/domain/preview'
 import { getCatalog } from '@/shared/i18n'
 
@@ -10,6 +11,7 @@ export type SheetLine =
 
 export interface SheetRow {
   sourceIndex: number
+  position: number
   kind: PreviewKind
   cardId: string | null
   lines: SheetLine[]
@@ -51,6 +53,7 @@ export interface SheetModel {
   phone: string
   email: string
   hasClientLogo: boolean
+  showLineImages: boolean
 }
 
 const PAGE_MM = 297
@@ -143,10 +146,12 @@ export function addressLines(address: string): string[] {
 }
 
 export function sheetMoney(value: string): string {
-  const negative = value.trim().startsWith('-')
-  const [ints = '0', frac = '00'] = value.replace('-', '').split('.')
+  const money = formatResultDecimal(value)
+  const negative = money.startsWith('-')
+  const body = negative ? money.slice(1) : money
+  const [ints = '0', frac = '00'] = body.split('.')
   const grouped = ints.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `${negative ? '-' : ''}$${grouped}.${(frac + '00').slice(0, 2)}`
+  return `${negative ? '-' : ''}$${grouped}.${frac}`
 }
 
 export function sheetQuantity(value: string): string {
@@ -188,6 +193,7 @@ export function buildSheet(input: {
   cards: CardResource[]
   shippingCompany: string
   hasClientLogo?: boolean
+  showLineImages?: boolean
 }): SheetModel {
   const locale: SheetLocale = input.preview.locale === 'en' ? 'en' : 'es'
   const rows = composeRows(input.preview, input.cards, input.shippingCompany, locale)
@@ -220,6 +226,7 @@ export function buildSheet(input: {
     phone: input.preview.issuer.phone,
     email: input.preview.issuer.email,
     hasClientLogo,
+    showLineImages: input.showLineImages ?? false,
   }
 }
 
@@ -247,6 +254,7 @@ function composeRows(
     const lines = descriptionLines(row.description, row.kind, card, shippingCompany, locale)
     return {
       sourceIndex,
+      position: row.position,
       kind: row.kind,
       cardId: row.cardId ?? card?.id ?? null,
       lines: insertImage(lines, row.kind, imageCardId),

@@ -414,6 +414,7 @@ export function parseAssemblyResource(value: unknown): AssemblyResource {
     exchangeRateDate: expectNullableString(record, 'exchangeRateDate'),
     paymentTerms,
     addVat: expectBoolean(record, 'addVat'),
+    hasImage: optionalBoolean(record, 'hasImage', false),
     includeComponents: optionalBoolean(record, 'includeComponents', true),
     includePcb: optionalBoolean(record, 'includePcb', true),
     ivaFactor: expectString(record, 'ivaFactor'),

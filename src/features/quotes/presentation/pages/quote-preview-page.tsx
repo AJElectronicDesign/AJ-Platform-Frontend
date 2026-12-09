@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/presentation/use-auth'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
 import { withDigikeyInPreview } from '@/features/quotes/domain/component-amounts'
 import { previewWithoutExcludedSections } from '@/features/quotes/domain/included-sections'
+import { alignPreviewVat } from '@/features/quotes/domain/preview-pricing'
 import { previewRowIssues } from '@/features/quotes/domain/preview-rows'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
 import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
@@ -30,6 +31,8 @@ export function QuotePreviewPage() {
   const [preview, setPreview] = useState<QuotePreview | null>(null)
   const [pdfLocale, setPdfLocale] = useState<PreviewLocale | null>(null)
   const [pcbUrls, setPcbUrls] = useState<Record<string, string>>({})
+  const [lineImageUrls, setLineImageUrls] = useState<Record<number, string>>({})
+  const [assemblyImageUrl, setAssemblyImageUrl] = useState<string | null>(null)
   const [clientLogoUrl, setClientLogoUrl] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
@@ -62,7 +65,35 @@ export function QuotePreviewPage() {
               }
             }),
         )
-        if (!controller.signal.aborted) setPcbUrls(urls)
+        const lineUrls: Record<number, string> = {}
+        if (nextQuote.type === 'services_material') {
+          await Promise.all(
+            (nextQuote.lineQuote?.lines ?? [])
+              .filter((line) => line.hasImage && line.id)
+              .map(async (line) => {
+                try {
+                  const blob = await repository.getLineImage(nextQuote.id, line.id as string)
+                  lineUrls[line.position] = URL.createObjectURL(blob)
+                } catch {
+                  // A missing thumbnail leaves the image cell empty.
+                }
+              }),
+          )
+        }
+        let assemblyUrl: string | null = null
+        if (nextQuote.type === 'assemblies' && nextQuote.assembly?.hasImage) {
+          try {
+            const blob = await repository.getAssemblyImage(nextQuote.id)
+            assemblyUrl = URL.createObjectURL(blob)
+          } catch {
+            assemblyUrl = null
+          }
+        }
+        if (!controller.signal.aborted) {
+          setPcbUrls(urls)
+          setLineImageUrls(lineUrls)
+          setAssemblyImageUrl(assemblyUrl)
+        }
         if (clients) {
           try {
             const detail = await clients.get(nextQuote.clientId)
@@ -95,10 +126,13 @@ export function QuotePreviewPage() {
           cards: assembly.cards,
         }, quote.currency, quote.vatRate)
       : document
-    return previewWithoutExcludedSections(
-      priced,
-      assembly ?? { includeComponents: true, includePcb: true },
-      quote.vatRate,
+    return alignPreviewVat(
+      previewWithoutExcludedSections(
+        priced,
+        assembly ?? { includeComponents: true, includePcb: true },
+        quote.vatRate,
+      ),
+      quote.lineQuote?.addVat ?? quote.assembly?.addVat,
     )
   }
 
@@ -166,6 +200,30 @@ export function QuotePreviewPage() {
         signedByEmail: loaded.signedByEmail ?? user?.email ?? null,
         signedAt: loaded.signedAt ?? new Date().toISOString(),
       }
+      const lineImages: Record<number, Uint8Array> = {}
+      if (quote.type === 'services_material') {
+        await Promise.all(
+          (quote.lineQuote?.lines ?? [])
+            .filter((line) => line.hasImage && line.id)
+            .map(async (line) => {
+              try {
+                const blob = await repository.getLineImage(quote.id, line.id as string)
+                lineImages[line.position] = new Uint8Array(await blob.arrayBuffer())
+              } catch {
+                // The cell stays empty.
+              }
+            }),
+        )
+      }
+      let assemblyImage: Uint8Array | null = null
+      if (quote.type === 'assemblies' && quote.assembly?.hasImage) {
+        try {
+          const blob = await repository.getAssemblyImage(quote.id)
+          assemblyImage = new Uint8Array(await blob.arrayBuffer())
+        } catch {
+          assemblyImage = null
+        }
+      }
       const pcbImages: Record<string, Uint8Array> = {}
       await Promise.all(
         (quote.assembly?.cards ?? [])
@@ -198,6 +256,9 @@ export function QuotePreviewPage() {
         shippingCompany: quote.client.tradeName || document.companyName || '',
         clientLogo,
         pcbImages,
+        showLineImages: quote.type === 'services_material',
+        lineImages,
+        assemblyImage,
       })
       downloadPdf(bytes, `${quote.folio}-${language}.pdf`)
     } catch {
@@ -245,6 +306,9 @@ export function QuotePreviewPage() {
               shippingCompany={quote.client.tradeName || shown.companyName || ''}
               clientLogoUrl={clientLogoUrl}
               pcbUrls={pcbUrls}
+              lineImageUrls={lineImageUrls}
+              assemblyImageUrl={assemblyImageUrl}
+              showLineImages={quote.type === 'services_material'}
               vatRate={quote.vatRate}
               errors={rowErrors}
               onChange={(next) => {

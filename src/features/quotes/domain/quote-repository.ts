@@ -35,4 +35,8 @@ export interface QuoteRepository {
   getPcbImage(quoteId: string, cardId: string, options?: QuoteRequestOptions): Promise<Blob>
   uploadLineImage(quoteId: string, lineId: string, file: File): Promise<void>
   getLineImage(quoteId: string, lineId: string, options?: QuoteRequestOptions): Promise<Blob>
+  deleteLineImage(quoteId: string, lineId: string): Promise<void>
+  uploadAssemblyImage(quoteId: string, file: File): Promise<void>
+  getAssemblyImage(quoteId: string, options?: QuoteRequestOptions): Promise<Blob>
+  deleteAssemblyImage(quoteId: string): Promise<void>
 }

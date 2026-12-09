@@ -8,6 +8,23 @@ import { mulExact, parseExact, parseQuantity, parseUnitPrice, roundExactToMoney 
  * Only the stored display strings are rounded to 2 decimals, half away from zero.
  * When `addVat` is true, VAT is already inside the prices, so the VAT amount is 0.
  */
+/**
+ * The sheet shows only Total when IVA is already inside the unit price.
+ * The calculator flag wins when the saved document still lists Subtotal and VAT.
+ */
+export function alignPreviewVat(preview: QuotePreview, addVat: boolean | null | undefined): QuotePreview {
+  if (addVat == null) return preview
+  if (preview.addVat === addVat && preview.showVatBreakdown === !addVat) return preview
+  if (!addVat) return { ...preview, addVat: false, showVatBreakdown: true }
+  return {
+    ...preview,
+    addVat: true,
+    showVatBreakdown: false,
+    vatAmount: '0.00',
+    total: preview.addVat ? preview.total : preview.subtotal,
+  }
+}
+
 export function repricePreview(preview: QuotePreview, vatRate = '0.1600'): QuotePreview | null {
   const exactLines: bigint[] = []
   const quantities: string[] = []

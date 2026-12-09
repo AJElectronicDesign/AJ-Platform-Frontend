@@ -1,4 +1,4 @@
-import { groupDecimal } from '@/features/quotes/domain/money'
+import { formatEntryDecimal, formatResultDecimal, groupDecimal } from '@/features/quotes/domain/money'
 import type { QuoteActor } from '@/features/quotes/domain/quote'
 
 export function displayText(value: string | null | undefined, empty = '—'): string {
@@ -6,12 +6,34 @@ export function displayText(value: string | null | undefined, empty = '—'): st
   return trimmed ? trimmed : empty
 }
 
+/** Captured field: at least 2 decimals, extra significant digits kept. */
 export function formatDecimal(value: string | null | undefined, empty = '—'): string {
-  if (!value) {
+  if (!value?.trim()) {
     return empty
   }
 
-  return groupDecimal(value)
+  return groupDecimal(formatEntryDecimal(value))
+}
+
+/** Calculated total, price or amount: exactly 2 decimals. */
+export function formatResult(value: string | null | undefined, empty = '—'): string {
+  if (!value?.trim()) {
+    return empty
+  }
+
+  return groupDecimal(formatResultDecimal(value))
+}
+
+export function formatCapturedMoney(
+  amount: string | null | undefined,
+  currency: string,
+  empty = '—',
+): string {
+  if (!amount?.trim()) {
+    return empty
+  }
+
+  return `${groupDecimal(formatEntryDecimal(amount))} ${currency}`
 }
 
 export function formatMoney(
@@ -19,11 +41,11 @@ export function formatMoney(
   currency: string,
   empty = '—',
 ): string {
-  if (!amount) {
+  if (!amount?.trim()) {
     return empty
   }
 
-  return `${groupDecimal(amount)} ${currency}`
+  return `${groupDecimal(formatResultDecimal(amount))} ${currency}`
 }
 
 export function formatQuoteDate(value: string | null | undefined, locale: string, empty = '—'): string {

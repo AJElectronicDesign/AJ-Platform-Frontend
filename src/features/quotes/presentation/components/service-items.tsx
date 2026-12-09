@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { SelectField, TextField } from '@/features/clients/presentation/components/form-field'
 import { serviceDocumentTotals, serviceIvaFactor, serviceLineAmounts } from '@/features/quotes/domain/service-line'
 import { QUOTE_MAX_ITEMS, type QuoteLineForm } from '@/features/quotes/domain/quote'
-import { formatDecimal } from '@/features/quotes/presentation/format'
+import { formatResult } from '@/features/quotes/presentation/format'
 import { quoteFieldId } from '@/features/quotes/presentation/messages'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
 import { FilePicker } from '@/shared/ui/file-picker'
@@ -46,6 +46,7 @@ export function ServiceQuoteBody({
   onPatch,
   onItems,
   onImage,
+  onRemoveImage,
 }: {
   addVat: boolean
   isrFactor: string
@@ -73,6 +74,7 @@ export function ServiceQuoteBody({
   }) => void
   onItems: (items: QuoteLineForm[]) => void
   onImage: (key: string, file: File) => void
+  onRemoveImage: (key: string) => void
 }) {
   const { t } = useI18n()
   const copy = t.quotes.form
@@ -176,13 +178,18 @@ export function ServiceQuoteBody({
                     <td className="px-2 py-3">
                       {open ? (
                         <TextField id={quoteFieldId(`items.${index}.unitPrice`)} label={copy.unitPrice} inputMode="decimal" value={item.unitPrice} disabled={disabled} error={errors[`items.${index}.unitPrice`]} onChange={(event) => onItems(items.map((row) => row.key === item.key ? { ...row, unitPrice: event.target.value } : row))} />
-                      ) : <span className="tabular-nums">{shownUnit ? `$${formatDecimal(shownUnit)}` : '—'}</span>}
+                      ) : <span className="tabular-nums">{shownUnit ? `$${formatResult(shownUnit)}` : '—'}</span>}
                     </td>
-                    <td className="px-2 py-3 font-medium tabular-nums text-ink">{shownAmount ? `$${formatDecimal(shownAmount)}` : '—'}</td>
+                    <td className="px-2 py-3 font-medium tabular-nums text-ink">{shownAmount ? `$${formatResult(shownAmount)}` : '—'}</td>
                     {withImage ? (
                       <td className="px-2 py-3">
                         <div id={quoteFieldId(`items.${index}.image`)} tabIndex={-1}>
-                          <FilePicker accept="image/png,image/jpeg" fileName={item.imageName || null} disabled={disabled} onFile={(file) => { onImage(item.key, file); onItems(items.map((row) => row.key === item.key ? { ...row, imageName: file.name } : row)) }} />
+                          <FilePicker accept="image/png,image/jpeg" fileName={item.imageName || null} disabled={disabled} onFile={(file) => { onImage(item.key, file); onItems(items.map((row) => row.key === item.key ? { ...row, imageName: file.name, imageCleared: false } : row)) }} />
+                          {item.imageName || item.hasImage ? (
+                            <Button type="button" size="sm" variant="ghost" className="assembly-card-button mt-2" disabled={disabled} onClick={() => onRemoveImage(item.key)}>
+                              {assembly.removeDigikey}
+                            </Button>
+                          ) : null}
                           {imageError ? <p className="mt-1 text-sm text-red-600">{imageError}</p> : null}
                           <LineThumb quoteId={quoteId ?? ''} lineId={item.lineId} hasImage={Boolean(item.hasImage) && !item.imageName} />
                         </div>
@@ -210,7 +217,7 @@ export function ServiceQuoteBody({
             )}
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-semibold text-ink">{copy.total}</span>
-              <span className="text-lg font-bold tabular-nums text-ink">{totals ? `$${formatDecimal(totals.total)}` : '—'}</span>
+              <span className="text-lg font-bold tabular-nums text-ink">{totals ? `$${formatResult(totals.total)}` : '—'}</span>
             </div>
           </div>
         </div>
@@ -249,7 +256,7 @@ function TotalRow({ label, value }: { label: string; value: string | undefined }
   return (
     <div className={cn('flex items-baseline justify-between gap-3', AppTextStyles.bodySm)}>
       <span>{label}</span>
-      <span className="tabular-nums">{value ? `$${formatDecimal(value)}` : '—'}</span>
+      <span className="tabular-nums">{value ? `$${formatResult(value)}` : '—'}</span>
     </div>
   )
 }

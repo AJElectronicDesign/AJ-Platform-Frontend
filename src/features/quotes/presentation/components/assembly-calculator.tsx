@@ -21,7 +21,7 @@ import {
 import { assemblyServiceAmounts, componentAmounts, pcbAmounts } from '@/features/quotes/domain/component-amounts'
 import { canonicalizeDecimal, normalizeDecimalInput } from '@/features/quotes/domain/money'
 import { SelectField, TextField } from '@/features/clients/presentation/components/form-field'
-import { formatDecimal, formatQuoteDate } from '@/features/quotes/presentation/format'
+import { formatResult, formatQuoteDate } from '@/features/quotes/presentation/format'
 import { quoteFieldId } from '@/features/quotes/presentation/messages'
 import { useI18n } from '@/shared/i18n'
 import type { AssemblyCatalog } from '@/shared/i18n/types'
@@ -49,6 +49,10 @@ export function AssemblyCalculator({
   onTermsEdited,
   buyFollowsSell,
   onPcbFile,
+  assemblyImageName = '',
+  assemblyHasImage = false,
+  onAssemblyImage,
+  onRemoveAssemblyImage,
 }: {
   assembly: AssemblyFormValues
   currency: Currency | ''
@@ -66,6 +70,10 @@ export function AssemblyCalculator({
   onFactorsEdited: () => void
   onTermsEdited: () => void
   onPcbFile?: (cardKey: string, file: File) => void
+  assemblyImageName?: string
+  assemblyHasImage?: boolean
+  onAssemblyImage?: (file: File) => void
+  onRemoveAssemblyImage?: () => void
 }) {
   const { t, locale } = useI18n()
   const copy = t.quotes.assembly
@@ -165,6 +173,23 @@ export function AssemblyCalculator({
           </div>
           <div className="assembly-fields mt-4">
             <TextField id="assembly-iva-factor" label={copy.ivaFactor} value={iva} readOnly hint={copy.ivaLocked} inputClassName={calcClass} />
+            <div id={quoteFieldId('assembly.image')} tabIndex={-1}>
+              <span className={AppTextStyles.label}>{t.quotes.form.image}</span>
+              <div className="mt-2">
+                <FilePicker
+                  accept="image/png,image/jpeg"
+                  fileName={assemblyImageName || null}
+                  disabled={disabled}
+                  onFile={(file) => onAssemblyImage?.(file)}
+                />
+              </div>
+              {fieldErrors['assembly.image'] ? <p className="mt-1 text-sm text-red-600">{fieldErrors['assembly.image']}</p> : null}
+              {assemblyHasImage || assemblyImageName ? (
+                <Button type="button" size="sm" variant="ghost" className="assembly-card-button mt-2" disabled={disabled} onClick={() => onRemoveAssemblyImage?.()}>
+                  {copy.removeDigikey}
+                </Button>
+              ) : null}
+            </div>
           </div>
         </section>
 
@@ -385,7 +410,7 @@ function CardBlock({ title, children }: { title: string; children: ReactNode }) 
 }
 
 function shown(value: string | null | undefined): string {
-  return value ? formatDecimal(value) : '—'
+  return formatResult(value, '—')
 }
 
 function sameRate(raw: string, fetched: string): boolean {

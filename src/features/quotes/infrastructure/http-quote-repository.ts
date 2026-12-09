@@ -157,4 +157,25 @@ export class HttpQuoteRepository implements QuoteRepository {
       signal: options?.signal,
     })
   }
+
+  async deleteLineImage(quoteId: string, lineId: string): Promise<void> {
+    await httpRequest(quotePath(quoteId, `/lines/${encodeURIComponent(lineId)}/image`), { method: 'DELETE' })
+  }
+
+  async uploadAssemblyImage(quoteId: string, file: File): Promise<void> {
+    const body = new FormData()
+    body.append('file', file)
+    await httpRequest(quotePath(quoteId, '/assembly/image'), { method: 'PUT', body })
+  }
+
+  getAssemblyImage(quoteId: string, options?: QuoteRequestOptions): Promise<Blob> {
+    return httpRequest<Blob>(quotePath(quoteId, '/assembly/image'), {
+      responseType: 'blob',
+      signal: options?.signal,
+    })
+  }
+
+  async deleteAssemblyImage(quoteId: string): Promise<void> {
+    await httpRequest(quotePath(quoteId, '/assembly/image'), { method: 'DELETE' })
+  }
 }

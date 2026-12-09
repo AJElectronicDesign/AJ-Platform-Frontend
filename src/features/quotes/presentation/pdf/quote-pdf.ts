@@ -38,6 +38,9 @@ export async function buildQuotePdf(options: {
   shippingCompany: string
   clientLogo?: Uint8Array | null
   pcbImages?: Record<string, Uint8Array>
+  showLineImages?: boolean
+  lineImages?: Record<number, Uint8Array>
+  assemblyImage?: Uint8Array | null
 }): Promise<Uint8Array> {
   const locale = options.preview.locale === 'en' ? 'en' : 'es'
   const sheet = buildSheet({
@@ -47,6 +50,7 @@ export async function buildQuotePdf(options: {
     cards: options.cards,
     shippingCompany: options.shippingCompany,
     hasClientLogo: Boolean(options.clientLogo),
+    showLineImages: options.showLineImages,
   })
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
@@ -59,10 +63,14 @@ export async function buildQuotePdf(options: {
   for (const [cardId, bytes] of Object.entries(options.pcbImages ?? {})) {
     images.set(cardId, await embedAny(doc, bytes))
   }
+  for (const [position, bytes] of Object.entries(options.lineImages ?? {})) {
+    images.set(`line:${position}`, await embedAny(doc, bytes))
+  }
+  const assemblyImage = options.assemblyImage ? await embedAny(doc, options.assemblyImage) : null
 
   sheet.pages.forEach((pageModel, index) => {
     const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT])
-    drawPage(page, sheet, pageModel, index, font, bold, logo, header, footer, clientLogo, images)
+    drawPage(page, sheet, pageModel, index, font, bold, logo, header, footer, clientLogo, images, assemblyImage)
   })
   return doc.save()
 }
@@ -93,6 +101,7 @@ function drawPage(
   footer: PDFImage,
   clientLogo: PDFImage | null,
   images: Map<string, PDFImage>,
+  assemblyImage: PDFImage | null,
 ) {
   const left = mm(12)
   const right = PAGE_WIDTH - mm(12)
@@ -128,6 +137,10 @@ function drawPage(
       drawRightPair(page, label, value, right, PAGE_HEIGHT - mm(cursor + line * 4.2), font, bold)
     })
     cursor += meta.length * 4.2 + 6
+    if (assemblyImage) {
+      page.drawImage(assemblyImage, { x: left, y: PAGE_HEIGHT - mm(cursor + 18), width: mm(28), height: mm(16) })
+      cursor += 20
+    }
     const title = sheet.locale === 'en' ? 'Quote' : 'Cotización'
     const titleWidth = bold.widthOfTextAtSize(title, 13)
     const titleX = (PAGE_WIDTH - titleWidth) / 2
@@ -139,7 +152,7 @@ function drawPage(
 
   cursor = drawTableHead(page, sheet, left, right, cursor, bold)
   model.rows.forEach((row) => {
-    cursor = drawRow(page, row, left, right, cursor, font, bold, images)
+    cursor = drawRow(page, sheet, row, left, right, cursor, font, bold, images)
   })
   if (model.closing) drawClosing(page, sheet, left, right, cursor, font, bold)
   drawFooter(page, sheet, index + 1, sheet.pages.length, footer, font)
@@ -148,18 +161,20 @@ function drawPage(
 function drawTableHead(page: PDFPage, sheet: SheetModel, left: number, right: number, cursor: number, bold: PDFFont): number {
   const top = PAGE_HEIGHT - mm(cursor)
   const height = mm(7)
-  const cols = columns(left, right)
+  const cols = columns(left, right, sheet.showLineImages)
   page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.6, color: RULE })
   const y = top - mm(4.5)
   center(page, sheet.locale === 'en' ? 'Description' : 'Descripción', left, cols.unit, y, bold, 8)
   center(page, sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario', cols.unit, cols.qty, y, bold, 8)
   center(page, sheet.locale === 'en' ? 'Quantity' : 'Cantidad', cols.qty, cols.total, y, bold, 8)
-  center(page, `Total ${sheet.currency}`, cols.total, right, y, bold, 8)
+  center(page, `Total ${sheet.currency}`, cols.total, cols.image, y, bold, 8)
+  if (sheet.showLineImages) center(page, sheet.locale === 'en' ? 'Image' : 'Imagen', cols.image, right, y, bold, 8)
   return cursor + 7
 }
 
 function drawRow(
   page: PDFPage,
+  sheet: SheetModel,
   row: SheetRow,
   left: number,
   right: number,
@@ -171,9 +186,11 @@ function drawRow(
   const heightMm = rowHeightMm(row)
   const top = PAGE_HEIGHT - mm(cursor)
   const height = mm(heightMm)
-  const cols = columns(left, right)
+  const cols = columns(left, right, sheet.showLineImages)
   page.drawRectangle({ x: left, y: top - height, width: right - left, height, borderColor: LINE, borderWidth: 0.5 })
-  for (const x of [cols.unit, cols.qty, cols.total]) {
+  const guides = [cols.unit, cols.qty, cols.total]
+  if (sheet.showLineImages) guides.push(cols.image)
+  for (const x of guides) {
     page.drawLine({ start: { x, y: top }, end: { x, y: top - height }, thickness: 0.5, color: LINE })
   }
   let textTop = cursor + 3.2
@@ -183,7 +200,13 @@ function drawRow(
   const amountY = top - height / 2 - 3
   drawRight(page, sheetMoney(row.unitPrice), cols.qty - mm(2), amountY, font, 8, BLACK)
   drawRight(page, sheetQuantity(row.quantity), cols.total - mm(2), amountY, font, 8, BLACK)
-  drawRight(page, sheetMoney(row.lineTotal), right - mm(2), amountY, bold, 8, BLACK)
+  drawRight(page, sheetMoney(row.lineTotal), (sheet.showLineImages ? cols.image : right) - mm(2), amountY, bold, 8, BLACK)
+  if (sheet.showLineImages) {
+    const picture = images.get(`line:${row.position}`)
+    if (picture) {
+      page.drawImage(picture, { x: cols.image + mm(1), y: top - height + mm(1), width: mm(12), height: mm(12) })
+    }
+  }
   return cursor + heightMm
 }
 
@@ -294,9 +317,18 @@ function drawFooter(page: PDFPage, sheet: SheetModel, pageNumber: number, total:
   })
 }
 
-function columns(left: number, right: number) {
+function columns(left: number, right: number, withImage: boolean) {
   const width = right - left
-  return { unit: left + width * 0.56, qty: left + width * 0.74, total: left + width * 0.84 }
+  if (!withImage) {
+    const total = left + width * 0.84
+    return { unit: left + width * 0.56, qty: left + width * 0.74, total, image: right }
+  }
+  return {
+    unit: left + width * 0.46,
+    qty: left + width * 0.62,
+    total: left + width * 0.74,
+    image: left + width * 0.86,
+  }
 }
 
 function center(page: PDFPage, text: string, from: number, to: number, y: number, font: PDFFont, size: number) {

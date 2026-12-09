@@ -16,6 +16,7 @@ import {
   displayText,
   formatDecimal,
   formatMoney,
+  formatResult,
   formatQuoteDate,
   formatQuoteDateTime,
   quoteEventSentence,
@@ -450,7 +451,7 @@ export function QuoteDetailPage() {
                               {item.description}
                             </th>
                             <td className="px-2 py-3 text-ink-muted">{formatDecimal(item.quantity)}</td>
-                            <td className="px-2 py-3 text-ink-muted">{formatDecimal(item.unitPrice)}</td>
+                            <td className="px-2 py-3 text-ink-muted">{formatResult(item.unitPrice)}</td>
                             <td className="px-2 py-3 font-medium text-ink">{formatMoney(item.lineTotal, quote.currency)}</td>
                           </tr>
                         ))}

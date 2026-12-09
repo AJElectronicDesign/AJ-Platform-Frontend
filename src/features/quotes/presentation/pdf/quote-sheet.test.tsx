@@ -168,6 +168,61 @@ describe('QuoteSheet rows', () => {
   })
 })
 
+describe('QuoteSheet images', () => {
+  it('shows an image column with the line thumbnail only for Servicio/Material', () => {
+    const { container } = render(
+      <QuoteSheet
+        preview={preview()}
+        folio="GMB_00012"
+        currency="MXN"
+        cards={[]}
+        shippingCompany="GMB"
+        clientLogoUrl={null}
+        pcbUrls={{}}
+        showLineImages
+        lineImageUrls={{ 1: 'blob:line' }}
+        onChange={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('columnheader', { name: 'Imagen' })).toBeTruthy()
+    expect(container.querySelector('.sheet-line-image')?.getAttribute('src')).toBe('blob:line')
+  })
+
+  it('leaves the image cell empty and hides the column when the quote is not Servicio/Material', () => {
+    const { container } = render(
+      <QuoteSheet
+        preview={preview()}
+        folio="GMB_00012"
+        currency="MXN"
+        cards={[]}
+        shippingCompany="GMB"
+        clientLogoUrl={null}
+        pcbUrls={{}}
+        onChange={() => undefined}
+      />,
+    )
+    expect(screen.queryByRole('columnheader', { name: 'Imagen' })).toBeNull()
+    expect(container.querySelector('.sheet-line-image')).toBeNull()
+  })
+
+  it('shows the single assembly image on the sheet', () => {
+    const { container } = render(
+      <QuoteSheet
+        preview={preview()}
+        folio="GMB_00012"
+        currency="MXN"
+        cards={[]}
+        shippingCompany="GMB"
+        clientLogoUrl={null}
+        pcbUrls={{}}
+        assemblyImageUrl="blob:pcb"
+        onChange={() => undefined}
+      />,
+    )
+    expect(container.querySelector('.sheet-assembly-image')?.getAttribute('src')).toBe('blob:pcb')
+  })
+})
+
 describe('QuoteSheet client logo', () => {
   it('renders nothing when the client has no logo', () => {
     const { container } = sheet(null)

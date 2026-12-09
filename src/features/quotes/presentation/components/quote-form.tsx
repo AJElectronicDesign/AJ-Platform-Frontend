@@ -3,7 +3,7 @@ import type { ClientDetail, Currency } from '@/features/clients/domain/client'
 import { mapClientError } from '@/features/clients/domain/map-client-error'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
 import { applySellRate, type AssemblyFormValues, type ExchangeRateSource } from '@/features/quotes/domain/assembly'
-import { previewQuoteTotals, trimTrailingZeros } from '@/features/quotes/domain/money'
+import { formatEntryDecimal, previewQuoteTotals, roundQuotedRate } from '@/features/quotes/domain/money'
 import { isQuoteType, type QuoteFormValues } from '@/features/quotes/domain/quote'
 import { AssemblyCalculator } from '@/features/quotes/presentation/components/assembly-calculator'
 import { AssemblySummary } from '@/features/quotes/presentation/components/assembly-summary'
@@ -150,6 +150,30 @@ export function QuoteForm({
     clientReady: clientStatus === 'ready',
     currency: values.currency,
     replaceAssembly,
+    onAutomaticRate: (next, followBuy) => {
+      setValues((current) => {
+        if (current.type !== 'projects' && current.type !== 'services_material') return current
+        if (current.exchangeRate.trim()) return current
+        if (current.currency === 'USD') {
+          return {
+            ...current,
+            exchangeRate: '1.00',
+            usdBuyRate: followBuy ? '1.00' : current.usdBuyRate,
+            exchangeRateSource: 'manual',
+            exchangeRateDate: '',
+          }
+        }
+        if (current.currency !== 'MXN') return current
+        const sell = roundQuotedRate(next.rate)
+        return {
+          ...current,
+          exchangeRate: sell,
+          usdBuyRate: followBuy ? sell : current.usdBuyRate,
+          exchangeRateSource: 'frankfurter',
+          exchangeRateDate: next.date,
+        }
+      })
+    },
   })
   const legalName = client?.legalName ?? summary?.legalName ?? ''
   const live = useAssemblyPreview({
@@ -173,8 +197,8 @@ export function QuoteForm({
     serviceFactorsApplied.current = values.clientId
     setValues((current) => ({
       ...current,
-      isrFactor: trimTrailingZeros(resources.profile?.isrFactor ?? current.isrFactor),
-      ajFactor: trimTrailingZeros(resources.profile?.ajComponents30 ?? current.ajFactor),
+      isrFactor: formatEntryDecimal(resources.profile?.isrFactor ?? current.isrFactor),
+      ajFactor: formatEntryDecimal(resources.profile?.ajComponents30 ?? current.ajFactor),
     }))
   }, [mode, resources.profile, serviceMode, values.clientId])
 
@@ -197,13 +221,13 @@ export function QuoteForm({
           return {
             ...current,
             currency: 'USD',
-            exchangeRate: '1',
-            usdBuyRate: current.usdBuyRate || '1',
+            exchangeRate: '1.00',
+            usdBuyRate: current.usdBuyRate || '1.00',
             exchangeRateSource: 'manual',
             exchangeRateDate: '',
           }
         }
-        if (next === 'MXN' && previousMxn.current?.sell && previousMxn.current.sell !== '1') {
+        if (next === 'MXN' && previousMxn.current?.sell && previousMxn.current.sell !== '1' && previousMxn.current.sell !== '1.00') {
           const saved = previousMxn.current
           return {
             ...current,
@@ -212,6 +236,17 @@ export function QuoteForm({
             usdBuyRate: saved.buy,
             exchangeRateSource: saved.source,
             exchangeRateDate: saved.date,
+          }
+        }
+        if (next === 'MXN' && resources.rate) {
+          const sell = roundQuotedRate(resources.rate.rate)
+          return {
+            ...current,
+            currency: 'MXN',
+            exchangeRate: sell,
+            usdBuyRate: resources.buyFollowsSell.current ? sell : current.usdBuyRate,
+            exchangeRateSource: 'frankfurter',
+            exchangeRateDate: resources.rate.date,
           }
         }
         return { ...current, currency: next }
@@ -264,7 +299,7 @@ export function QuoteForm({
             currency: 'MXN',
             assembly: applySellRate(
               current.assembly,
-              trimTrailingZeros(fetched.rate),
+              roundQuotedRate(fetched.rate),
               'frankfurter',
               fetched.date,
               resources.buyFollowsSell.current,
@@ -554,6 +589,16 @@ export function QuoteForm({
               onPcbFile={(cardKey, file) => {
                 pcbFiles.current.set(cardKey, file)
               }}
+              assemblyImageName={values.assemblyImageName}
+              assemblyHasImage={values.assemblyHasImage}
+              onAssemblyImage={(file) => {
+                pcbFiles.current.set('assembly-image', file)
+                patch({ assemblyImageName: file.name, assemblyImageCleared: false })
+              }}
+              onRemoveAssemblyImage={() => {
+                pcbFiles.current.delete('assembly-image')
+                patch({ assemblyImageName: '', assemblyHasImage: false, assemblyImageCleared: true })
+              }}
             />
           ) : null}
 
@@ -589,6 +634,7 @@ export function QuoteForm({
                 if (partial.currency !== undefined) changeCurrency(partial.currency)
                 const rest = { ...partial }
                 delete rest.currency
+                if (rest.usdBuyRate !== undefined) resources.buyFollowsSell.current = false
                 if (rest.exchangeRate !== undefined) {
                   patch({ ...rest, exchangeRateSource: 'manual', exchangeRateDate: '' })
                   return
@@ -597,6 +643,14 @@ export function QuoteForm({
               }}
               onItems={(items) => patch({ items })}
               onImage={(key, file) => pcbFiles.current.set(key, file)}
+              onRemoveImage={(key) => {
+                pcbFiles.current.delete(key)
+                patch({
+                  items: values.items.map((row) =>
+                    row.key === key ? { ...row, imageName: '', hasImage: false, imageCleared: true } : row,
+                  ),
+                })
+              }}
             />
           ) : null}
 

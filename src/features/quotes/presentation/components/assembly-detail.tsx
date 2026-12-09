@@ -1,5 +1,5 @@
 import type { AssemblyResource } from '@/features/quotes/domain/assembly'
-import { formatDecimal, formatMoney, formatQuoteDate } from '@/features/quotes/presentation/format'
+import { formatCapturedMoney, formatDecimal, formatMoney, formatQuoteDate } from '@/features/quotes/presentation/format'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { cn } from '@/shared/utils/cn'
@@ -28,18 +28,18 @@ export function AssemblyDetail({ assembly, currency }: { assembly: AssemblyResou
             <dl className="mt-3 grid gap-3 sm:grid-cols-2">
               {assembly.includeComponents ? (
                 <>
-                  <Fact label={copy.mouserCost} value={formatMoney(card.components.mouserUsd, 'USD', none)} />
+                  <Fact label={copy.mouserCost} value={formatCapturedMoney(card.components.mouserUsd, 'USD', none)} />
                   <Fact label={copy.totalInCurrency.replace('{currency}', currency)} value={formatMoney(card.components.chargedCurrency, currency, none)} />
                 </>
               ) : null}
               {assembly.includePcb ? (
                 <>
-                  <Fact label={copy.purchaseCost} value={formatMoney(card.pcb.purchaseUsd, 'USD', none)} />
-                  <Fact label={copy.shippingCost} value={formatMoney(card.pcb.shippingUsd, 'USD', none)} />
+                  <Fact label={copy.purchaseCost} value={formatCapturedMoney(card.pcb.purchaseUsd, 'USD', none)} />
+                  <Fact label={copy.shippingCost} value={formatCapturedMoney(card.pcb.shippingUsd, 'USD', none)} />
                   <Fact label={copy.pcbTitle} value={formatMoney(card.pcb.chargedCurrency, currency, none)} />
                 </>
               ) : null}
-              <Fact label={copy.assemblyCost} value={formatMoney(card.assemblyService.costUsd, 'USD', none)} />
+              <Fact label={copy.assemblyCost} value={formatCapturedMoney(card.assemblyService.costUsd, 'USD', none)} />
               <Fact label={copy.assemblyTitle} value={formatMoney(card.assemblyService.chargedCurrency, currency, none)} />
             </dl>
           </article>

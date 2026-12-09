@@ -19,9 +19,9 @@ describe('paymentTermsFromDays', () => {
 
   it('copies the AJ components factor for the term, including 120 days', () => {
     const profile = defaultPricingProfile('client')
-    expect(ajComponentsFor('net_30', profile)).toBe('1.1')
+    expect(ajComponentsFor('net_30', profile)).toBe('1.10')
     expect(ajComponentsFor('net_60', profile)).toBe('1.15')
-    expect(ajComponentsFor('net_90', profile)).toBe('1.2')
+    expect(ajComponentsFor('net_90', profile)).toBe('1.20')
     expect(ajComponentsFor('net_120', profile)).toBe('1.25')
   })
 })

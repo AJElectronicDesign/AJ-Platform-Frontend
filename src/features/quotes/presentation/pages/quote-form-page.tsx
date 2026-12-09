@@ -39,6 +39,15 @@ function imageCodeMessage(copy: QuotesCatalog, error: unknown): string {
   return copy.detailCodes.UNKNOWN_DETAIL
 }
 
+const ASSEMBLY_IMAGE_KEY = 'assembly-image'
+
+function imageFileIssue(file: File, copy: QuotesCatalog): string | null {
+  const allowed = file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/jpg'
+  if (!allowed) return copy.detailCodes.LINE_IMAGE_TYPE
+  if (file.size > LINE_IMAGE_MAX_BYTES) return copy.detailCodes.LINE_IMAGE_TOO_LARGE
+  return null
+}
+
 function localImageErrors(
   input: QuoteFormValues,
   files: ReadonlyMap<string, File>,
@@ -52,11 +61,22 @@ function localImageErrors(
       errors[`items.${index}.image`] = copy.detailCodes.LINE_IMAGE_NOT_ALLOWED
       return
     }
-    const allowed = file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/jpg'
-    if (!allowed) errors[`items.${index}.image`] = copy.detailCodes.LINE_IMAGE_TYPE
-    else if (file.size > LINE_IMAGE_MAX_BYTES) errors[`items.${index}.image`] = copy.detailCodes.LINE_IMAGE_TOO_LARGE
+    const issue = imageFileIssue(file, copy)
+    if (issue) errors[`items.${index}.image`] = issue
   })
+  const assemblyFile = files.get(ASSEMBLY_IMAGE_KEY)
+  if (assemblyFile) {
+    if (input.type !== 'assemblies') errors['assembly.image'] = copy.detailCodes.LINE_IMAGE_NOT_ALLOWED
+    else {
+      const issue = imageFileIssue(assemblyFile, copy)
+      if (issue) errors['assembly.image'] = issue
+    }
+  }
   return errors
+}
+
+function imageIsMissing(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.code.endsWith('_NOT_FOUND') || error.code === 'NOT_FOUND')
 }
 
 async function uploadLineFiles(
@@ -76,15 +96,36 @@ async function uploadLineFiles(
     sent.map(async ({ line, index }, position) => {
       const file = files.get(line.key)
       const lineId = saved[position]?.id
-      if (!file || !lineId) return
+      if (!lineId) return
       try {
-        await repository.uploadLineImage(quote.id, lineId, file)
+        if (file) await repository.uploadLineImage(quote.id, lineId, file)
+        else if (line.imageCleared) await repository.deleteLineImage(quote.id, lineId)
       } catch (error) {
+        if (imageIsMissing(error)) return
         errors[`items.${index}.image`] = imageCodeMessage(copy, error)
       }
     }),
   )
   return errors
+}
+
+async function syncAssemblyImage(
+  repository: QuoteRepository,
+  quoteId: string,
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+  copy: QuotesCatalog,
+): Promise<Record<string, string>> {
+  if (input.type !== 'assemblies') return {}
+  const file = files.get(ASSEMBLY_IMAGE_KEY)
+  try {
+    if (file) await repository.uploadAssemblyImage(quoteId, file)
+    else if (input.assemblyImageCleared) await repository.deleteAssemblyImage(quoteId)
+  } catch (error) {
+    if (imageIsMissing(error)) return {}
+    return { 'assembly.image': imageCodeMessage(copy, error) }
+  }
+  return {}
 }
 
 async function uploadPcbFiles(
@@ -219,7 +260,10 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
       try {
         const created = await repository.create(parsed.payload)
         await uploadPcbFiles(repository, created, input, pcbFiles)
-        const imageErrors = await uploadLineFiles(repository, created, input, pcbFiles, t.quotes)
+        const imageErrors = {
+          ...(await uploadLineFiles(repository, created, input, pcbFiles, t.quotes)),
+          ...(await syncAssemblyImage(repository, created.id, input, pcbFiles, t.quotes)),
+        }
         if (Object.keys(imageErrors).length > 0) {
           navigate(appQuoteEditPath(created.id), {
             replace: true,
@@ -260,7 +304,10 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     try {
       const updated = await repository.update(quote.id, parsed.payload)
       await uploadPcbFiles(repository, updated, input, pcbFiles)
-      const imageErrors = await uploadLineFiles(repository, updated, input, pcbFiles, t.quotes)
+      const imageErrors = {
+        ...(await uploadLineFiles(repository, updated, input, pcbFiles, t.quotes)),
+        ...(await syncAssemblyImage(repository, updated.id, input, pcbFiles, t.quotes)),
+      }
       if (Object.keys(imageErrors).length > 0) {
         setQuote(updated)
         setFormKey((value) => value + 1)
