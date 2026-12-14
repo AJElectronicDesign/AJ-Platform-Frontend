@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mapDeliveryOrderError } from '@/features/delivery-orders/domain/map-delivery-order-error'
 import { deliverySubmitBanner, mappedToFieldErrors } from '@/features/delivery-orders/presentation/messages'
+import { deliveryOrders as enDeliveryOrders } from '@/shared/i18n/locales/en/delivery-orders'
 import { deliveryOrders } from '@/shared/i18n/locales/es/delivery-orders'
 import { ApiError } from '@/shared/infrastructure/http/api-error'
 
@@ -75,5 +76,16 @@ describe('deliverySubmitBanner', () => {
     expect(deliverySubmitBanner(deliveryOrders, mapped, fields, ['line-1'])).toBe(
       'No se puede modificar una orden de entrega cancelada. La partida no pertenece a esta orden.',
     )
+  })
+
+  it('translates a duplicate order number for the field', () => {
+    const mapped = mapDeliveryOrderError(
+      new ApiError(409, 'Este número de orden ya existe', 'ORDER_NUMBER_EXISTS', [
+        { path: 'orderNumber', message: 'Este número de orden ya existe', code: 'ORDER_NUMBER_EXISTS' },
+      ]),
+    )
+
+    expect(mappedToFieldErrors(deliveryOrders, mapped).orderNumber).toBe('Este número de orden ya existe')
+    expect(mappedToFieldErrors(enDeliveryOrders, mapped).orderNumber).toBe('This order number already exists')
   })
 })

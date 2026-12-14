@@ -386,6 +386,7 @@ export const quotes: QuotesCatalog = {
     clientPoNumber: 'Número de OC del cliente',
     clientPoNumberHint: 'Opcional. Máximo 80 caracteres.',
     viewDeliveryOrder: 'Ver orden de entrega',
+    createDeliveryOrder: 'Crear orden de entrega',
     rejectTitle: 'Rechazar cotización',
     rejectBody: 'La cotización quedará rechazada.',
     expiredAccept: 'No se puede aceptar porque la vigencia ya venció. Puedes rechazarla o regresarla a borrador.',

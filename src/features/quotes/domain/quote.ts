@@ -87,6 +87,8 @@ export interface Quote {
   version: string
   /** Delivery order created with accept. Null until the quote is accepted. */
   deliveryOrderId: string | null
+  /** Order number once the delivery order exists. */
+  deliveryOrderNumber: string | null
   client: QuoteClientSummary
 }
 

@@ -308,6 +308,20 @@ export function QuoteDetailPage() {
                   {copy.viewDeliveryOrder}
                 </Link>
               ) : null}
+              {actions.showCreateDeliveryOrder ? (
+                <Button
+                  type="button"
+                  disabled={pending !== null}
+                  onClick={() => {
+                    setAcceptError(null)
+                    setAcceptBanner(null)
+                    setAcceptedHref(null)
+                    setConfirm('accept')
+                  }}
+                >
+                  {copy.createDeliveryOrder}
+                </Button>
+              ) : null}
               {actions.showAccept ? (
                 <Button
                   type="button"

@@ -24,6 +24,21 @@ const DeliveryOrderDetailPage = lazy(() =>
     default: module.DeliveryOrderDetailPage,
   })),
 )
+const DeliveryOrderFormPage = lazy(() =>
+  import('@/features/delivery-orders/presentation/pages/delivery-order-form-page').then((module) => ({
+    default: module.DeliveryOrderFormPage,
+  })),
+)
+const CertificateFormPage = lazy(() =>
+  import('@/features/delivery-orders/presentation/pages/certificate-form-page').then((module) => ({
+    default: module.CertificateFormPage,
+  })),
+)
+const CertificatePreviewPage = lazy(() =>
+  import('@/features/delivery-orders/presentation/pages/certificate-preview-page').then((module) => ({
+    default: module.CertificatePreviewPage,
+  })),
+)
 
 function DeliveryRoute({
   loading,
@@ -81,6 +96,46 @@ export function DeliveryOrderDetailRoute() {
   return (
     <DeliveryRoute loading="detail">
       <DeliveryOrderDetailPage />
+    </DeliveryRoute>
+  )
+}
+
+export function DeliveryOrderCreateRoute() {
+  return (
+    <DeliveryRoute loading="detail">
+      <DeliveryOrderFormPage mode="create" />
+    </DeliveryRoute>
+  )
+}
+
+export function DeliveryOrderEditRoute() {
+  return (
+    <DeliveryRoute loading="detail">
+      <DeliveryOrderFormPage mode="edit" />
+    </DeliveryRoute>
+  )
+}
+
+export function CertificateCreateRoute() {
+  return (
+    <DeliveryRoute loading="certificate">
+      <CertificateFormPage mode="create" />
+    </DeliveryRoute>
+  )
+}
+
+export function CertificateEditRoute() {
+  return (
+    <DeliveryRoute loading="certificate">
+      <CertificateFormPage mode="edit" />
+    </DeliveryRoute>
+  )
+}
+
+export function CertificatePreviewRoute() {
+  return (
+    <DeliveryRoute loading="certificate">
+      <CertificatePreviewPage />
     </DeliveryRoute>
   )
 }

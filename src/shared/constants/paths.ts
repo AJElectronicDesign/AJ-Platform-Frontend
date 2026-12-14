@@ -48,12 +48,33 @@ export function appDeliveryOrderPath(id: string): string {
   return `/app/ordenes-de-entrega/${encodeURIComponent(id)}`
 }
 
+export function appDeliveryOrderNewPath(clientId?: string): string {
+  const base = '/app/ordenes-de-entrega/nueva'
+  return clientId ? `${base}?clientId=${encodeURIComponent(clientId)}` : base
+}
+
+export function appDeliveryOrderEditPath(id: string): string {
+  return `/app/ordenes-de-entrega/${encodeURIComponent(id)}/editar`
+}
+
 export function appRegisterDeliveryPath(id: string): string {
   return `/app/ordenes-de-entrega/${encodeURIComponent(id)}/registrar-entrega`
 }
 
 export function appDeliveryCertificatePath(orderId: string, deliveryId: string): string {
   return `/app/ordenes-de-entrega/${encodeURIComponent(orderId)}/certificados/${encodeURIComponent(deliveryId)}`
+}
+
+export function appDeliveryCertificateNewPath(orderId: string): string {
+  return `/app/ordenes-de-entrega/${encodeURIComponent(orderId)}/certificados/nuevo`
+}
+
+export function appDeliveryCertificateEditPath(orderId: string, certificateId: string): string {
+  return `/app/ordenes-de-entrega/${encodeURIComponent(orderId)}/certificados/${encodeURIComponent(certificateId)}/editar`
+}
+
+export function appDeliveryCertificatePreviewPath(orderId: string, certificateId: string): string {
+  return `/app/ordenes-de-entrega/${encodeURIComponent(orderId)}/certificados/${encodeURIComponent(certificateId)}/vista-previa`
 }
 
 export const whoWeAreHash = {

@@ -2,7 +2,7 @@ import { certificatePrefixLocked, isDeliveryPriority, type CreateDeliveryPayload
 import { compareQuantity } from '@/features/delivery-orders/domain/progress'
 import { parseQuantity, priceQuote, trimTrailingZeros } from '@/features/quotes/domain/money'
 
-const CERTIFICATE_PREFIX = /^[A-Z0-9]{1,11}[A-Z]$/
+const CERTIFICATE_PREFIX = /^[A-Z0-9]{2,12}$/
 
 export type OrderPatchIssueKey =
   | 'clientPoNumber'
@@ -15,6 +15,9 @@ export type OrderPatchIssueKey =
   | 'city'
   | 'street'
   | 'postalCode'
+  | 'colonia'
+  | 'requestedByName'
+  | 'requestedByEmail'
   | 'notes'
   | 'certificatePrefix'
 
@@ -33,6 +36,9 @@ export interface OrderHeaderFormValues {
   city: string
   street: string
   postalCode: string
+  colonia: string
+  requestedByName: string
+  requestedByEmail: string
   notes: string
   certificatePrefix: string
 }
@@ -88,6 +94,9 @@ export function orderToHeaderForm(order: DeliveryOrderDetail): OrderHeaderFormVa
     city: order.address.city ?? '',
     street: order.address.street ?? '',
     postalCode: order.address.postalCode ?? '',
+    colonia: order.address.colonia ?? '',
+    requestedByName: order.requestedByName ?? '',
+    requestedByEmail: order.requestedByEmail ?? '',
     notes: order.notes ?? '',
     certificatePrefix: order.certificatePrefix,
   }
@@ -177,6 +186,7 @@ export function validateOrderPatch(
   const city = clearable(input.city)
   const street = clearable(input.street)
   const postalCode = clearable(input.postalCode)
+  const colonia = clearable(input.colonia)
 
   if (!/^[A-Z]{2}$/.test(country)) {
     issues.push({ path: 'address.country', key: 'country' })
@@ -198,15 +208,35 @@ export function validateOrderPatch(
     issues.push({ path: 'address.postalCode', key: 'postalCode' })
   }
 
+  if ((colonia?.length ?? 0) > 120) {
+    issues.push({ path: 'address.colonia', key: 'colonia' })
+  }
+
+  const requestedByName = clearable(input.requestedByName)
+  const requestedByEmail = clearable(input.requestedByEmail)
+
+  if ((requestedByName?.length ?? 0) > 200) {
+    issues.push({ path: 'requestedByName', key: 'requestedByName' })
+  } else if ((requestedByName ?? '') !== (clearable(baseline.requestedByName) ?? '')) {
+    payload.requestedByName = requestedByName
+  }
+
+  if ((requestedByEmail?.length ?? 0) > 200) {
+    issues.push({ path: 'requestedByEmail', key: 'requestedByEmail' })
+  } else if ((requestedByEmail ?? '') !== (clearable(baseline.requestedByEmail) ?? '')) {
+    payload.requestedByEmail = requestedByEmail
+  }
+
   const addressChanged =
     country !== baseline.country.trim().toUpperCase() ||
     (state ?? '') !== (clearable(baseline.state) ?? '') ||
     (city ?? '') !== (clearable(baseline.city) ?? '') ||
     (street ?? '') !== (clearable(baseline.street) ?? '') ||
-    (postalCode ?? '') !== (clearable(baseline.postalCode) ?? '')
+    (postalCode ?? '') !== (clearable(baseline.postalCode) ?? '') ||
+    (colonia ?? '') !== (clearable(baseline.colonia) ?? '')
 
   if (addressChanged && !issues.some((issue) => issue.path.startsWith('address.'))) {
-    payload.address = { country, state, city, street, postalCode }
+    payload.address = { country, state, city, street, postalCode, colonia }
   }
 
   const notes = clearable(input.notes)

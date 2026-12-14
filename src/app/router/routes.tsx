@@ -4,6 +4,11 @@ import { PublicLayout } from '@/app/layouts/public-layout'
 import {
   DeliveryCertificateRoute,
   DeliveryOrderDetailRoute,
+  CertificateCreateRoute,
+  CertificateEditRoute,
+  CertificatePreviewRoute,
+  DeliveryOrderCreateRoute,
+  DeliveryOrderEditRoute,
   DeliveryOrderListRoute,
   RegisterDeliveryRoute,
 } from '@/app/router/delivery-order-routes'
@@ -106,6 +111,26 @@ export const routes: RouteObject[] = [
           {
             path: 'ordenes-de-entrega',
             element: <DeliveryOrderListRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/nueva',
+            element: <DeliveryOrderCreateRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/editar',
+            element: <DeliveryOrderEditRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/certificados/nuevo',
+            element: <CertificateCreateRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/certificados/:certificateId/editar',
+            element: <CertificateEditRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/certificados/:certificateId/vista-previa',
+            element: <CertificatePreviewRoute />,
           },
           {
             path: 'ordenes-de-entrega/:orderId/registrar-entrega',

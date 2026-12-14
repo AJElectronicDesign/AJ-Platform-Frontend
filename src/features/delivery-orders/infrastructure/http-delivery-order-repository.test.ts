@@ -254,6 +254,86 @@ describe('HttpDeliveryOrderRepository', () => {
     expect(loaded.notes).toBe('Entrega parcial')
   })
 
+  it('lists orders grouped by client', async () => {
+    accessToken.save('secret-token', 3600)
+    installFetch(async () =>
+      jsonResponse({
+        groups: [{ client: order.client, orderCount: 1, orders: [{ ...order, origin: 'quote', orderNumber: 'ACME_00001' }] }],
+        page: 1,
+        pageSize: 20,
+        total: 1,
+      }),
+    )
+
+    const result = await repository.listGrouped({ page: 1, pageSize: 20 })
+
+    expect(lastCall().url).toContain('groupBy=client')
+    expect(result.total).toBe(1)
+    expect(result.groups[0]?.orders[0]?.orderNumber).toBe('ACME_00001')
+    expect(result.groups[0]?.orderCount).toBe(1)
+  })
+
+  it('creates a manual order and reads a certificate draft', async () => {
+    accessToken.save('secret-token', 3600)
+    installFetch(async () => jsonResponse({ order: detail }, 201))
+
+    await repository.create({
+      clientId,
+      orderNumber: 'OC-100',
+      description: 'Tablero',
+      quantity: '100',
+      unitPrice: '10.5',
+      startDate: '2026-10-07',
+      address: { country: 'MX', colonia: 'Centro' },
+    })
+
+    expect(lastCall().init.method).toBe('POST')
+    expect(lastCall().url).toBe('http://api.test/api/v1/delivery-orders')
+    expect(JSON.parse(String(lastCall().init.body))).toMatchObject({
+      orderNumber: 'OC-100',
+      quantity: '100',
+      unitPrice: '10.5',
+      address: { colonia: 'Centro' },
+    })
+
+    installFetch(async () =>
+      jsonResponse({
+        draft: {
+          deliveryDate: '2026-12-14',
+          folio: 'ACME_00003',
+          purchaseOrder: 'PO-77',
+          deliveryAddressText: 'Calle 1',
+          companyName: 'Acme Industrial SA de CV',
+          orderedBy: 'María López',
+          notes: '100/100',
+          relatedDeliveries: '- ACME_00001',
+          currency: 'MXN',
+          includeVat: true,
+          vatRate: '0.1600',
+          lines: [
+            {
+              orderItemId: lineId,
+              position: 1,
+              description: 'Piezas',
+              productAlias: null,
+              quantity: '50',
+              unitPrice: '10.5',
+              lineTotal: '525.00',
+            },
+          ],
+          subtotal: '525.00',
+          vatAmount: '84.00',
+          total: '609.00',
+        },
+      }),
+    )
+
+    const draft = await repository.getCertificateDraft(orderId)
+    expect(draft.folio).toBe('ACME_00003')
+    expect(draft.notes).toBe('100/100')
+    expect(draft.lines[0]?.quantity).toBe('50')
+  })
+
   it('rejects a detail that drops the lines', async () => {
     accessToken.save('secret-token', 3600)
     installFetch(async () => jsonResponse({ order }))

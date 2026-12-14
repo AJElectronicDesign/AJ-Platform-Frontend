@@ -1,0 +1,239 @@
+import { AppColorClasses, AppTextStyles } from '@/shared/theme'
+import { Button } from '@/shared/ui/button'
+import { Input } from '@/shared/ui/input'
+import { cn } from '@/shared/utils/cn'
+
+export interface MoneyLine {
+  key: string
+  description: string
+  quantity: string
+  unitPrice: string
+}
+
+export function MoneyLinesEditor({
+  items,
+  currency,
+  lineTotals,
+  errors,
+  disabled,
+  title,
+  intro,
+  emptyLabel,
+  addLabel,
+  maxItems,
+  variant,
+  labels,
+  fieldId,
+  onChange,
+}: {
+  items: MoneyLine[]
+  currency: string
+  lineTotals: readonly (string | null)[]
+  errors: Record<string, string>
+  disabled?: boolean
+  title: string
+  intro?: string
+  emptyLabel: string
+  addLabel: string
+  maxItems: number
+  variant: 'quote' | 'certificate'
+  labels: {
+    item: string
+    description: string
+    quantity: string
+    unitPrice: string
+    lineTotal: string
+    moveUp: string
+    moveDown: string
+    remove: string
+  }
+  fieldId: (path: string) => string
+  onChange: (items: MoneyLine[]) => void
+}) {
+  const itemsError = errors.items
+  const certificate = variant === 'certificate'
+
+  function update(index: number, patch: Partial<MoneyLine>) {
+    onChange(items.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)))
+  }
+
+  function move(index: number, direction: -1 | 1) {
+    const nextIndex = index + direction
+    const current = items[index]
+    const swap = items[nextIndex]
+    if (!current || !swap || nextIndex < 0 || nextIndex >= items.length) return
+    const next = items.slice()
+    next[index] = swap
+    next[nextIndex] = current
+    onChange(next)
+  }
+
+  return (
+    <section className="rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className={AppTextStyles.h3}>{title}</h2>
+          {intro ? <p className={cn(AppTextStyles.caption, 'mt-1')}>{intro}</p> : null}
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={disabled || items.length >= maxItems}
+          onClick={() =>
+            onChange([...items, { key: crypto.randomUUID(), description: '', quantity: '', unitPrice: '' }])
+          }
+        >
+          {addLabel}
+        </Button>
+      </div>
+      {itemsError ? (
+        <p id={fieldId('items')} tabIndex={-1} className={cn('mt-3', AppTextStyles.caption, AppColorClasses.text.danger)}>
+          {itemsError}
+        </p>
+      ) : null}
+      {items.length === 0 ? (
+        <p className={cn(AppTextStyles.bodySm, 'mt-4')}>{emptyLabel}</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <caption className="sr-only">{title}</caption>
+            <thead className="border-b border-border text-ink-muted">
+              <tr>
+                {certificate ? (
+                  <th scope="col" className="w-14 px-2 py-2 text-center font-medium">
+                    {labels.item}
+                  </th>
+                ) : null}
+                {certificate ? null : <th scope="col" className="px-2 py-2 font-medium">{labels.description}</th>}
+                <th scope="col" className="w-32 px-2 py-2 font-medium">{labels.quantity}</th>
+                {certificate ? <th scope="col" className="min-w-56 px-2 py-2 font-medium">{labels.description}</th> : null}
+                <th scope="col" className="w-36 px-2 py-2 font-medium">{`${labels.unitPrice} (${currency})`}</th>
+                <th scope="col" className="w-36 px-2 py-2 font-medium">{`${labels.lineTotal} (${currency})`}</th>
+                <th scope="col" className="w-40 px-2 py-2 font-medium">
+                  <span className="sr-only">{title}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item, index) => {
+                const descriptionError = errors[`items.${index}.description`] ?? errors[`lines.${index}.description`]
+                const quantityError = errors[`items.${index}.quantity`] ?? errors[`lines.${index}.quantity`]
+                const priceError = errors[`items.${index}.unitPrice`] ?? errors[`lines.${index}.unitPrice`]
+                const descriptionPath = certificate ? `lines.${index}.description` : `items.${index}.description`
+                const quantityPath = certificate ? `lines.${index}.quantity` : `items.${index}.quantity`
+                const pricePath = certificate ? `lines.${index}.unitPrice` : `items.${index}.unitPrice`
+
+                return (
+                  <tr key={item.key} className="border-b border-border align-top last:border-0">
+                    {certificate ? (
+                      <td className="w-14 px-2 py-3 text-center font-medium text-ink">{index + 1}</td>
+                    ) : null}
+                    {certificate ? null : (
+                      <DescriptionCell
+                        id={fieldId(descriptionPath)}
+                        value={item.description}
+                        disabled={disabled}
+                        error={descriptionError}
+                        onChange={(description) => update(index, { description })}
+                      />
+                    )}
+                    <td className="px-2 py-3">
+                      <Input
+                        id={fieldId(quantityPath)}
+                        inputMode="decimal"
+                        value={item.quantity}
+                        disabled={disabled}
+                        aria-invalid={Boolean(quantityError)}
+                        onChange={(event) => update(index, { quantity: event.target.value })}
+                      />
+                      {quantityError ? <FieldError message={quantityError} /> : null}
+                    </td>
+                    {certificate ? (
+                      <DescriptionCell
+                        id={fieldId(descriptionPath)}
+                        value={item.description}
+                        disabled={disabled}
+                        error={descriptionError}
+                        onChange={(description) => update(index, { description })}
+                      />
+                    ) : null}
+                    <td className="px-2 py-3">
+                      <Input
+                        id={fieldId(pricePath)}
+                        inputMode="decimal"
+                        value={item.unitPrice}
+                        disabled={disabled}
+                        aria-invalid={Boolean(priceError)}
+                        onChange={(event) => update(index, { unitPrice: event.target.value })}
+                      />
+                      {priceError ? <FieldError message={priceError} /> : null}
+                    </td>
+                    <td className="px-2 py-3 pt-5 font-medium text-ink">{lineTotals[index] ?? '—'}</td>
+                    <td className="px-2 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        <Button type="button" size="sm" variant="ghost" disabled={disabled || index === 0} onClick={() => move(index, -1)}>
+                          {labels.moveUp}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={disabled || index === items.length - 1}
+                          onClick={() => move(index, 1)}
+                        >
+                          {labels.moveDown}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={disabled}
+                          onClick={() => onChange(items.filter((line) => line.key !== item.key))}
+                        >
+                          {labels.remove}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function DescriptionCell({
+  id,
+  value,
+  disabled,
+  error,
+  onChange,
+}: {
+  id: string
+  value: string
+  disabled?: boolean
+  error?: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <td className="px-2 py-3">
+      <Input
+        id={id}
+        value={value}
+        maxLength={500}
+        disabled={disabled}
+        aria-invalid={Boolean(error)}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error ? <FieldError message={error} /> : null}
+    </td>
+  )
+}
+
+function FieldError({ message }: { message: string }) {
+  return <p className={cn('mt-1', AppTextStyles.caption, AppColorClasses.text.danger)}>{message}</p>
+}

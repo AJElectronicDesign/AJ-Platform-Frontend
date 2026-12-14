@@ -1,4 +1,19 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib'
+import { PDFDocument, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib'
+import {
+  BLACK,
+  GREEN,
+  INK,
+  LINE,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  PAPER,
+  RULE,
+  WHITE,
+  loadLetterhead,
+  mm,
+  paintFooter,
+  paintLetterhead,
+} from '@/shared/pdf/letterhead'
 import type { CardResource } from '@/features/quotes/domain/assembly'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
 import {
@@ -14,22 +29,6 @@ import {
   type SheetPage,
   type SheetRow,
 } from '@/features/quotes/presentation/pdf/sheet-model'
-import logoUrl from '@/shared/assets/images/logo.png'
-import footerUrl from '@/shared/assets/images/quote/footer-corner-ref.png'
-import headerUrl from '@/shared/assets/images/quote/header-bar.png'
-
-const PAGE_WIDTH = 595.28
-const PAGE_HEIGHT = 841.89
-const INK = rgb(0.1, 0.12, 0.14)
-const BLACK = rgb(0, 0, 0)
-const LINE = rgb(0.45, 0.5, 0.55)
-const RULE = rgb(0.75, 0.78, 0.8)
-const PAPER = rgb(1, 1, 1)
-const GREEN = rgb(0.12, 0.48, 0.23)
-const WHITE = rgb(1, 1, 1)
-
-const mm = (value: number) => (value * 72) / 25.4
-
 export async function buildQuotePdf(options: {
   preview: QuotePreview
   folio: string
@@ -56,11 +55,7 @@ export async function buildQuotePdf(options: {
     assemblyHasImage: Boolean(options.assemblyImage),
   })
   const doc = await PDFDocument.create()
-  const font = await doc.embedFont(StandardFonts.Helvetica)
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold)
-  const logo = await embedUrl(doc, logoUrl)
-  const header = await embedUrl(doc, headerUrl)
-  const footer = await embedUrl(doc, footerUrl)
+  const { font, bold, logo, header, footer } = await loadLetterhead(doc)
   const clientLogo = options.clientLogo ? await embedAny(doc, options.clientLogo) : null
   const images = new Map<string, PDFImage>()
   for (const [cardId, bytes] of Object.entries(options.pcbImages ?? {})) {
@@ -76,11 +71,6 @@ export async function buildQuotePdf(options: {
     drawPage(page, sheet, pageModel, index, font, bold, logo, header, footer, clientLogo, images)
   })
   return doc.save()
-}
-
-async function embedUrl(doc: PDFDocument, url: string): Promise<PDFImage> {
-  const raw = (await fetch(url).then((response) => response.arrayBuffer())) as ArrayBuffer
-  return doc.embedPng(new Uint8Array(raw))
 }
 
 async function embedAny(doc: PDFDocument, bytes: Uint8Array): Promise<PDFImage> {
@@ -105,12 +95,7 @@ function drawPage(
   clientLogo: PDFImage | null,
   images: Map<string, PDFImage>,
 ) {
-  const left = mm(12)
-  const right = PAGE_WIDTH - mm(12)
-  page.drawImage(logo, { x: left, y: PAGE_HEIGHT - mm(22), width: mm(16), height: mm(16) })
-  const artWidth = right - left - mm(20)
-  const artHeight = artWidth * (header.height / header.width)
-  page.drawImage(header, { x: left + mm(20), y: PAGE_HEIGHT - mm(4) - artHeight, width: artWidth, height: artHeight })
+  const { left, right } = paintLetterhead(page, logo, header)
   drawRight(page, sheet.issuedLine, right, PAGE_HEIGHT - mm(24), font, 9, INK)
 
   let cursor = 34
@@ -344,22 +329,7 @@ function wrapToWidth(text: string, font: PDFFont, size: number, maxWidth: number
 }
 
 function drawFooter(page: PDFPage, sheet: SheetModel, pageNumber: number, total: number, footer: PDFImage, font: PDFFont) {
-  const width = mm(58)
-  const height = width * (footer.height / footer.width)
-  page.drawImage(footer, { x: PAGE_WIDTH - width, y: 0, width, height })
-  page.drawText(`${pageNumber}/${total}`, { x: mm(12), y: mm(8), size: 9, font, color: BLACK })
-  const lines = [...sheet.addressLines, `Tel: ${sheet.phone}`, sheet.email]
-  lines.forEach((line, index) => {
-    const size = 8
-    const textWidth = font.widthOfTextAtSize(line, size)
-    page.drawText(line, {
-      x: (PAGE_WIDTH - textWidth) / 2,
-      y: mm(28 - index * 3.3),
-      size,
-      font,
-      color: BLACK,
-    })
-  })
+  paintFooter(page, footer, font, [...sheet.addressLines, `Tel: ${sheet.phone}`, sheet.email], pageNumber, total)
 }
 
 function columns(left: number, right: number, withImage: boolean, withItem: boolean) {
@@ -401,7 +371,7 @@ function center(page: PDFPage, text: string, from: number, to: number, y: number
   page.drawText(text, { x: from + (to - from - width) / 2, y, size, font, color: BLACK })
 }
 
-function drawRight(page: PDFPage, text: string, right: number, y: number, font: PDFFont, size: number, color: ReturnType<typeof rgb>) {
+function drawRight(page: PDFPage, text: string, right: number, y: number, font: PDFFont, size: number, color: RGB) {
   page.drawText(text, { x: right - font.widthOfTextAtSize(text, size), y, size, font, color })
 }
 
@@ -412,12 +382,4 @@ function drawRightPair(page: PDFPage, label: string, value: string, right: numbe
   page.drawText(value, { x: right - valueWidth, y, size: 8, font, color: INK })
 }
 
-export function downloadPdf(bytes: Uint8Array, filename: string): void {
-  const blob = new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
-}
+export { downloadPdf } from '@/shared/pdf/letterhead'

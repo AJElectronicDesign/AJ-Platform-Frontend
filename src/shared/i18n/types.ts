@@ -867,6 +867,7 @@ export interface QuotesCatalog {
     clientPoNumber: string
     clientPoNumberHint: string
     viewDeliveryOrder: string
+    createDeliveryOrder: string
     rejectTitle: string
     rejectBody: string
     expiredAccept: string
@@ -966,6 +967,8 @@ export interface DeliveryOrdersCatalog {
     page: string
     results: string
     errorTitle: string
+    newOrder: string
+    orderNumber: string
   }
   status: {
     pending: string
@@ -1009,6 +1012,15 @@ export interface DeliveryOrdersCatalog {
     pending: string
     unitPrice: string
     lineTotal: string
+    productAlias: string
+    colonia: string
+    quantity: string
+    newCertificate: string
+    editCertificate: string
+    deleteCertificate: string
+    preview: string
+    deleteTitle: string
+    deleteBody: string
     certificates: string
     certificatesEmpty: string
     certificateFolio: string
@@ -1038,6 +1050,9 @@ export interface DeliveryOrdersCatalog {
     city: string
     street: string
     postalCode: string
+    colonia: string
+    requestedBy: string
+    email: string
     notes: string
     certificatePrefix: string
     certificatePrefixHint: string
@@ -1110,6 +1125,9 @@ export interface DeliveryOrdersCatalog {
     city: string
     street: string
     postalCode: string
+    colonia: string
+    requestedByName: string
+    requestedByEmail: string
     notes: string
     certificatePrefix: string
     deliveryDate: string
@@ -1163,6 +1181,105 @@ export interface DeliveryOrdersCatalog {
     quantityExceeds: string
     certificateFolioExists: string
     concurrentUpdate: string
+    orderNumberExists: string
+    clientInactive: string
+    clientNotFound: string
+    dueBeforeStart: string
+  }
+  formErrors: {
+    required: string
+    orderNumber: string
+    prefix: string
+    description: string
+    quantity: string
+    unitPrice: string
+    date: string
+    dueBeforeStart: string
+    priority: string
+    country: string
+    tooLong: string
+    atLeastOneLine: string
+    duplicateLine: string
+  }
+  manual: {
+    title: string
+    editTitle: string
+    save: string
+    saving: string
+    cancel: string
+    orderNumber: string
+    prefix: string
+    description: string
+    quantity: string
+    unitPrice: string
+    productAlias: string
+    startDate: string
+    endDate: string
+    requestedBy: string
+    email: string
+    currency: string
+    priority: string
+    country: string
+    state: string
+    city: string
+    street: string
+    postalCode: string
+    colonia: string
+    purchaseOrder: string
+    lines: string
+  }
+  certificateForm: {
+    title: string
+    editTitle: string
+    date: string
+    folio: string
+    purchaseOrder: string
+    deliverTo: string
+    companyName: string
+    orderedBy: string
+    validatedBy: string
+    notes: string
+    related: string
+    products: string
+    item: string
+    quantity: string
+    description: string
+    unitPrice: string
+    amount: string
+    addItem: string
+    removeItem: string
+    moveUp: string
+    moveDown: string
+    save: string
+    saving: string
+    cancel: string
+    empty: string
+    back: string
+  }
+  document: {
+    title: string
+    folio: string
+    date: string
+    companyName: string
+    orderedBy: string
+    purchaseOrder: string
+    deliverTo: string
+    products: string
+    item: string
+    quantity: string
+    description: string
+    unitPrice: string
+    amount: string
+    subtotal: string
+    vat: string
+    total: string
+    note: string
+    signed: string
+    email: string
+    signedDate: string
+    related: string
+    received: string
+    signature: string
   }
   notice: {
     updated: string

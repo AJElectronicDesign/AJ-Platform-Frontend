@@ -223,6 +223,8 @@ export function parseQuote(value: unknown): Quote {
     updatedAt: expectString(record, 'updatedAt'),
     version: expectString(record, 'version'),
     deliveryOrderId: expectNullableString(record, 'deliveryOrderId'),
+    deliveryOrderNumber:
+      'deliveryOrderNumber' in record ? expectNullableString(record, 'deliveryOrderNumber') : null,
     client: parseClientSummary(record.client),
   }
 }

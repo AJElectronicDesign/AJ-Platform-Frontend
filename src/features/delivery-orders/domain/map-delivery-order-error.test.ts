@@ -4,6 +4,22 @@ import { mapLineQuantityErrors } from '@/features/delivery-orders/domain/validat
 import { ApiError } from '@/shared/infrastructure/http/api-error'
 
 describe('mapDeliveryOrderError', () => {
+  it('puts ORDER_NUMBER_EXISTS on the order number field', () => {
+    const mapped = mapDeliveryOrderError(
+      new ApiError(409, 'Este número de orden ya existe', 'ORDER_NUMBER_EXISTS', [
+        {
+          path: 'orderNumber',
+          message: 'Este número de orden ya existe',
+          code: 'ORDER_NUMBER_EXISTS',
+        },
+      ]),
+    )
+
+    expect(mapped.fieldCodes.orderNumber).toBe('ORDER_NUMBER_EXISTS')
+    expect(mapped.bannerCode).toBeNull()
+    expect(mapped.fieldMessages.orderNumber).toBe('Este número de orden ya existe')
+  })
+
   it('keeps DELIVERY_QUANTITY_EXCEEDS_PENDING on lines.{i}.quantity', () => {
     const mapped = mapDeliveryOrderError(
       new ApiError(409, 'La cantidad supera lo pendiente por entregar', 'DELIVERY_QUANTITY_EXCEEDS_PENDING', [

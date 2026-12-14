@@ -12,7 +12,13 @@ export const DeliveryOrderErrorCode = {
   prefixTaken: 'CERTIFICATE_PREFIX_TAKEN',
   prefixInvalid: 'CERTIFICATE_PREFIX_INVALID',
   quantityExceeds: 'DELIVERY_QUANTITY_EXCEEDS_PENDING',
+  quantityBelow: 'DELIVERY_QUANTITY_BELOW_DELIVERED',
   certificateFolioExists: 'CERTIFICATE_FOLIO_EXISTS',
+  orderNumberExists: 'ORDER_NUMBER_EXISTS',
+  certificateVersionConflict: 'CERTIFICATE_VERSION_CONFLICT',
+  clientInactive: 'CLIENT_INACTIVE',
+  clientNotFound: 'CLIENT_NOT_FOUND',
+  dueBeforeStart: 'DUE_BEFORE_START',
   concurrentUpdate: 'CONCURRENT_UPDATE',
   validation: 'VALIDATION_ERROR',
   forbidden: 'FORBIDDEN',
@@ -91,9 +97,25 @@ export function mapDeliveryOrderError(error: unknown): MappedDeliveryOrderError 
 
   switch (error.code) {
     case DeliveryOrderErrorCode.versionConflict:
+    case DeliveryOrderErrorCode.certificateVersionConflict:
       versionConflict = true
       retryable = true
       bannerCode = 'version_conflict'
+      break
+    case DeliveryOrderErrorCode.orderNumberExists:
+      fieldCodes.orderNumber = error.code
+      bannerCode = null
+      break
+    case DeliveryOrderErrorCode.clientInactive:
+      fieldCodes.clientId = error.code
+      bannerCode = null
+      break
+    case DeliveryOrderErrorCode.clientNotFound:
+      bannerCode = 'client_not_found'
+      break
+    case DeliveryOrderErrorCode.dueBeforeStart:
+      fieldCodes.dueDate = error.code
+      bannerCode = null
       break
     case DeliveryOrderErrorCode.concurrentUpdate:
       retryable = true
@@ -127,6 +149,7 @@ export function mapDeliveryOrderError(error: unknown): MappedDeliveryOrderError 
       bannerCode = null
       break
     case DeliveryOrderErrorCode.quantityExceeds:
+    case DeliveryOrderErrorCode.quantityBelow:
       bannerCode = Object.keys(fieldMessages).length === 0 ? 'quantity_exceeds' : null
       break
     case DeliveryOrderErrorCode.forbidden:
@@ -147,6 +170,18 @@ export function mapDeliveryOrderError(error: unknown): MappedDeliveryOrderError 
   for (const [path, code] of Object.entries(fieldDetailCodes)) {
     if (PREFIX_CODES.has(code) && path === 'certificatePrefix') {
       fieldCodes.certificatePrefix = code
+    }
+
+    if (code === DeliveryOrderErrorCode.orderNumberExists) {
+      fieldCodes.orderNumber = code
+    }
+
+    if (code === DeliveryOrderErrorCode.clientInactive && path === 'clientId') {
+      fieldCodes.clientId = code
+    }
+
+    if (code === DeliveryOrderErrorCode.dueBeforeStart && path === 'dueDate') {
+      fieldCodes.dueDate = code
     }
   }
 

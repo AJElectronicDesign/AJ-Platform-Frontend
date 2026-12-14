@@ -386,6 +386,7 @@ export const quotes: QuotesCatalog = {
     clientPoNumber: 'Client PO number',
     clientPoNumberHint: 'Optional. 80 characters maximum.',
     viewDeliveryOrder: 'View delivery order',
+    createDeliveryOrder: 'Create delivery order',
     rejectTitle: 'Reject quote',
     rejectBody: 'The quote will be rejected.',
     expiredAccept: 'It cannot be accepted because the validity date has passed. You can reject it or return it to draft.',
