@@ -1,4 +1,4 @@
-import { PDFDocument, type PDFFont, type PDFPage } from 'pdf-lib'
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import type { CertificateDocument } from '@/features/delivery-orders/presentation/pdf/certificate-document'
 import {
   BLACK,
@@ -15,6 +15,10 @@ import {
   paintFooter,
   paintLetterhead,
 } from '@/shared/pdf/letterhead'
+
+const ORDER_RED = rgb(0.75, 0, 0)
+/** Last usable line above the letterhead footer, in mm from the top. */
+const CONTENT_BOTTOM = 258
 
 export async function buildCertificatePdf(document: CertificateDocument): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
@@ -59,7 +63,7 @@ export async function buildCertificatePdf(document: CertificateDocument): Promis
     page.drawText(value ?? '', { x: left + labelWidth, y, size: 9, font: letter.font, color: INK })
   })
   const rightTop = PAGE_HEIGHT - mm(cursor)
-  drawRightPair(page, `${copy.purchaseOrder}: `, document.purchaseOrder, right, rightTop, letter.font, letter.bold)
+  drawRightPair(page, `${copy.purchaseOrder}: `, document.purchaseOrder, right, rightTop, letter.bold, letter.bold, ORDER_RED)
   page.drawText(`${copy.deliverTo}:`, {
     x: right - letter.bold.widthOfTextAtSize(`${copy.deliverTo}:`, 9),
     y: rightTop - mm(5),
@@ -95,7 +99,7 @@ export async function buildCertificatePdf(document: CertificateDocument): Promis
     cursor = drawLine(page, line, left, right, cursor, letter.font, letter.bold)
   }
 
-  if (cursor > 210) {
+  if (drawClosing(null, document, left, right, cursor, letter.font, letter.bold) > CONTENT_BOTTOM) {
     const next = addPage()
     page = next.page
     left = next.left
@@ -168,82 +172,112 @@ function drawLine(
   return cursor + heightMm
 }
 
+/** Draws totals, note, signatures and contact. With a null page it only measures; returns the last y in mm. */
 function drawClosing(
-  page: PDFPage,
+  page: PDFPage | null,
   document: CertificateDocument,
   left: number,
   right: number,
   cursor: number,
   font: PDFFont,
   bold: PDFFont,
-) {
+): number {
   const copy = document.copy
   const rows = [
     { label: copy.subtotal, amount: document.subtotal, emphasis: false },
     { label: copy.vat, amount: document.vatAmount, emphasis: false },
     { label: copy.total, amount: document.total, emphasis: true },
   ]
-  const tableWidth = mm(78)
-  const rowHeight = mm(7)
-  const x = right - tableWidth
-  let top = PAGE_HEIGHT - mm(cursor + 4)
-  for (const row of rows) {
-    const y = top - rowHeight
-    const color = row.emphasis ? WHITE : BLACK
-    const face = row.emphasis ? bold : font
-    page.drawRectangle({
-      x,
-      y,
-      width: tableWidth,
-      height: rowHeight,
-      borderColor: LINE,
-      borderWidth: 0.7,
-      color: row.emphasis ? GREEN : PAPER,
+  if (page) {
+    const tableWidth = mm(78)
+    const rowHeight = mm(7)
+    const x = right - tableWidth
+    let top = PAGE_HEIGHT - mm(cursor + 4)
+    for (const row of rows) {
+      const y = top - rowHeight
+      const color = row.emphasis ? WHITE : BLACK
+      const face = row.emphasis ? bold : font
+      page.drawRectangle({
+        x,
+        y,
+        width: tableWidth,
+        height: rowHeight,
+        borderColor: LINE,
+        borderWidth: 0.7,
+        color: row.emphasis ? GREEN : PAPER,
+      })
+      const textY = y + mm(2.2)
+      page.drawText(row.label, { x: x + mm(2.5), y: textY, size: 10, font: face, color })
+      const amountWidth = face.widthOfTextAtSize(row.amount, 10)
+      page.drawText(row.amount, { x: x + tableWidth - mm(2.5) - amountWidth, y: textY, size: 10, font: face, color })
+      top = y
+    }
+  }
+
+  const text = (value: string, x: number, y: number, size: number, face: PDFFont) => {
+    page?.drawText(value, { x, y: PAGE_HEIGHT - mm(y), size, font: face, color: INK })
+  }
+  const centered = (value: string, y: number, size: number, face: PDFFont) => {
+    text(value, (PAGE_WIDTH - face.widthOfTextAtSize(value, size)) / 2, y, size, face)
+  }
+  const signLine = (y: number) => {
+    page?.drawLine({
+      start: { x: PAGE_WIDTH / 2 - mm(35), y: PAGE_HEIGHT - mm(y) },
+      end: { x: PAGE_WIDTH / 2 + mm(35), y: PAGE_HEIGHT - mm(y) },
+      thickness: 0.6,
+      color: INK,
     })
-    const textY = y + mm(2.2)
-    page.drawText(row.label, { x: x + mm(2.5), y: textY, size: 10, font: face, color })
-    const amountWidth = face.widthOfTextAtSize(row.amount, 10)
-    page.drawText(row.amount, { x: x + tableWidth - mm(2.5) - amountWidth, y: textY, size: 10, font: face, color })
-    top = y
   }
 
   let y = cursor + 4 + rows.length * 7 + 8
-  page.drawText(`${copy.note}:`, { x: left, y: PAGE_HEIGHT - mm(y), size: 9, font: bold, color: INK })
-  y += 4
+  text(`${copy.note}:`, left, y, 10, bold)
+  y += 5
   for (const line of document.notes.split('\n')) {
-    for (const part of wrap(line, font, 8, right - left)) {
-      page.drawText(part, { x: left, y: PAGE_HEIGHT - mm(y), size: 8, font, color: INK })
-      y += 4
+    for (const part of wrap(line, bold, 10, right - left)) {
+      text(part, left, y, 10, bold)
+      y += 5
     }
   }
-  y += 4
+
+  y += 10
+  signLine(y)
+  y += 4.5
   for (const line of [
     `${copy.signed}: ${document.signedByName}`,
     `${copy.email}: ${document.signedByEmail}`,
     `${copy.signedDate}: ${document.signedAtLabel}`,
   ]) {
-    const width = bold.widthOfTextAtSize(line, 9)
-    page.drawText(line, { x: (PAGE_WIDTH - width) / 2, y: PAGE_HEIGHT - mm(y), size: 9, font: bold, color: INK })
+    centered(line, y, 9, bold)
     y += 4.4
   }
-  y += 4
-  page.drawText(copy.related, { x: left, y: PAGE_HEIGHT - mm(y), size: 9, font: bold, color: INK })
-  y += 4
-  const related = document.relatedDeliveries.trim() ? document.relatedDeliveries.split('\n') : ['-']
-  for (const line of related) {
-    page.drawText(line || '-', { x: left, y: PAGE_HEIGHT - mm(y), size: 9, font, color: INK })
-    y += 4.2
+
+  const related = document.relatedDeliveries
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  if (related.length > 0) {
+    y += 6
+    text(copy.related, left, y, 9, bold)
+    y += 4.4
+    for (const line of related) {
+      text(line, left, y, 9, font)
+      y += 4.2
+    }
   }
-  y += 6
-  page.drawText(copy.received, { x: left, y: PAGE_HEIGHT - mm(y), size: 9, font: bold, color: INK })
+
   y += 8
-  page.drawText(copy.signature, { x: left, y: PAGE_HEIGHT - mm(y), size: 9, font, color: INK })
-  page.drawLine({
-    start: { x: left + mm(70), y: PAGE_HEIGHT - mm(y) },
-    end: { x: left + mm(130), y: PAGE_HEIGHT - mm(y) },
-    thickness: 0.6,
-    color: INK,
-  })
+  centered(copy.received, y, 9, bold)
+  y += 14
+  signLine(y)
+  y += 4.5
+  centered(copy.signature, y, 9, font)
+
+  y += 8
+  for (const part of wrap(document.contactLine, font, 9, right - left)) {
+    centered(part, y, 9, font)
+    y += 4.4
+  }
+  return y
 }
 
 function columns(left: number, right: number) {
@@ -281,11 +315,12 @@ function drawRightPair(
   y: number,
   font: PDFFont,
   bold: PDFFont,
+  valueColor: typeof INK = INK,
 ) {
   const valueWidth = font.widthOfTextAtSize(value, 9)
   const labelWidth = bold.widthOfTextAtSize(label, 9)
   page.drawText(label, { x: right - valueWidth - labelWidth, y, size: 9, font: bold, color: INK })
-  page.drawText(value, { x: right - valueWidth, y, size: 9, font, color: INK })
+  page.drawText(value, { x: right - valueWidth, y, size: 9, font, color: valueColor })
 }
 
 function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {

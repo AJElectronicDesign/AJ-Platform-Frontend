@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
@@ -47,6 +47,27 @@ export function DeliveryOrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [banner, setBanner] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(mode === 'edit' ? 'loading' : 'ready')
+  /** Last number we prefilled; replaced only while the user has not typed another. */
+  const suggestedNumber = useRef('')
+
+  useEffect(() => {
+    const clientId = values.clientId
+    if (mode !== 'create' || !clientId) return
+    const controller = new AbortController()
+    void repository
+      .nextOrderNumber(clientId, { signal: controller.signal })
+      .then((next) => {
+        if (controller.signal.aborted) return
+        setValues((current) => {
+          if (current.clientId !== clientId) return current
+          if (current.orderNumber !== '' && current.orderNumber !== suggestedNumber.current) return current
+          suggestedNumber.current = next
+          return { ...current, orderNumber: next }
+        })
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [mode, repository, values.clientId])
 
   useEffect(() => {
     if (mode !== 'edit' || !orderId) return

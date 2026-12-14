@@ -1,12 +1,13 @@
-import type { DeliveryCertificate } from '@/features/delivery-orders/domain/delivery-order'
+import type { CertificateIssuer, DeliveryCertificate } from '@/features/delivery-orders/domain/delivery-order'
 import { priceCertificate } from '@/features/delivery-orders/domain/certificate-money'
-import type { CertificateFormValues } from '@/features/delivery-orders/domain/forms'
+import { compactQuantity, type CertificateFormValues } from '@/features/delivery-orders/domain/forms'
 import { formatCertificateDate } from '@/features/delivery-orders/presentation/format'
-import { formatEntryDecimal, groupDecimal } from '@/features/quotes/domain/money'
+import { groupDecimal } from '@/features/quotes/domain/money'
 import { addressLines, formatSignedAt, sheetMoney } from '@/features/quotes/presentation/pdf/sheet-model'
 import { getCatalog, type Locale } from '@/shared/i18n'
 import type { DeliveryOrdersCatalog } from '@/shared/i18n/types'
 
+/** Fallback only for responses without issuer. The API sends the company data. */
 export const CERTIFICATE_ISSUER = {
   address: 'Enrique Díaz de León 157, Miguel de la Madrid, Zapopan, Jalisco',
   phone: '33 27 33 09 62',
@@ -43,6 +44,8 @@ export interface CertificateDocument {
   addressLines: string[]
   phone: string
   email: string
+  /** "Cualquier duda o aclaración…" with the office phone. */
+  contactLine: string
 }
 
 export function buildCertificateDocument(input: {
@@ -58,6 +61,8 @@ export function buildCertificateDocument(input: {
   currency: string
   includeVat: boolean
   vatRate: string
+  vatIncluded?: boolean
+  issuer?: CertificateIssuer | null
   lines: readonly { description: string; quantity: string; unitPrice: string }[]
   subtotal?: string | null
   vatAmount?: string | null
@@ -67,10 +72,12 @@ export function buildCertificateDocument(input: {
   signedAt: string | null
 }): CertificateDocument {
   const locale = input.locale === 'en' ? 'en' : 'es'
-  const priced = priceCertificate(input.lines, input.includeVat, input.vatRate)
+  const priced = priceCertificate(input.lines, input.includeVat, input.vatRate, input.vatIncluded ?? false)
+  const issuer = input.issuer ?? CERTIFICATE_ISSUER
+  const copy = getCatalog(locale).deliveryOrders.document
   return {
     locale,
-    copy: getCatalog(locale).deliveryOrders.document,
+    copy,
     folio: input.folio,
     dateLabel: formatCertificateDate(input.deliveryDate, locale),
     companyName: input.companyName,
@@ -93,9 +100,10 @@ export function buildCertificateDocument(input: {
     signedByEmail: input.signedByEmail,
     signedAtLabel: formatSignedAt(input.signedAt),
     relatedDeliveries: input.relatedDeliveries,
-    addressLines: addressLines(CERTIFICATE_ISSUER.address),
-    phone: CERTIFICATE_ISSUER.phone,
-    email: CERTIFICATE_ISSUER.email,
+    addressLines: addressLines(issuer.address),
+    phone: issuer.phone,
+    email: issuer.email,
+    contactLine: `${copy.contact} ${issuer.phone}`,
   }
 }
 
@@ -118,6 +126,7 @@ export function documentFromCertificate(
     currency: certificate.currency,
     includeVat: certificate.includeVat,
     vatRate: certificate.vatRate,
+    issuer: certificate.issuer,
     lines: certificate.lines,
     subtotal: certificate.subtotal,
     vatAmount: certificate.vatAmount,
@@ -131,8 +140,9 @@ export function documentFromCertificate(
 export function documentFromForm(
   form: CertificateFormValues,
   locale: Locale,
-  pricing: { currency: string; includeVat: boolean; vatRate: string },
+  pricing: { currency: string; includeVat: boolean; vatRate: string; vatIncluded?: boolean },
   signer: { name: string; email: string },
+  issuer?: CertificateIssuer | null,
 ): CertificateDocument {
   return buildCertificateDocument({
     locale,
@@ -147,6 +157,8 @@ export function documentFromForm(
     currency: pricing.currency,
     includeVat: pricing.includeVat,
     vatRate: pricing.vatRate,
+    vatIncluded: pricing.vatIncluded ?? false,
+    issuer: issuer ?? null,
     lines: form.lines,
     signedByName: signer.name,
     signedByEmail: signer.email,
@@ -154,7 +166,7 @@ export function documentFromForm(
   })
 }
 
+/** Pieces as typed: 23.0000 → 23. */
 function shownQuantity(value: string): string {
-  const shown = formatEntryDecimal(value)
-  return groupDecimal(shown)
+  return groupDecimal(compactQuantity(value))
 }

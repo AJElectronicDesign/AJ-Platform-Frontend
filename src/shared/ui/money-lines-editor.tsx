@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { AppColorClasses, AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
@@ -24,6 +25,8 @@ export function MoneyLinesEditor({
   variant,
   labels,
   fieldId,
+  wholeQuantity = false,
+  iconActions = false,
   onChange,
 }: {
   items: MoneyLine[]
@@ -48,6 +51,10 @@ export function MoneyLinesEditor({
     remove: string
   }
   fieldId: (path: string) => string
+  /** Pieces: whole numbers only (step 1). */
+  wholeQuantity?: boolean
+  /** Move and remove as icon buttons. */
+  iconActions?: boolean
   onChange: (items: MoneyLine[]) => void
 }) {
   const itemsError = errors.items
@@ -141,7 +148,9 @@ export function MoneyLinesEditor({
                     <td className="px-2 py-3">
                       <Input
                         id={fieldId(quantityPath)}
-                        inputMode="decimal"
+                        {...(wholeQuantity
+                          ? { type: 'number', inputMode: 'numeric' as const, step: 1, min: 1 }
+                          : { inputMode: 'decimal' as const })}
                         value={item.quantity}
                         disabled={disabled}
                         aria-invalid={Boolean(quantityError)}
@@ -171,6 +180,27 @@ export function MoneyLinesEditor({
                     </td>
                     <td className="px-2 py-3 pt-5 font-medium text-ink">{lineTotals[index] ?? '—'}</td>
                     <td className="px-2 py-3">
+                      {iconActions ? (
+                        <div className="flex gap-1">
+                          <IconButton label={labels.moveUp} disabled={disabled || index === 0} onClick={() => move(index, -1)}>
+                            <path d="M12 19V5M5 12l7-7 7 7" />
+                          </IconButton>
+                          <IconButton
+                            label={labels.moveDown}
+                            disabled={disabled || index === items.length - 1}
+                            onClick={() => move(index, 1)}
+                          >
+                            <path d="M12 5v14M19 12l-7 7-7-7" />
+                          </IconButton>
+                          <IconButton
+                            label={labels.remove}
+                            disabled={disabled}
+                            onClick={() => onChange(items.filter((line) => line.key !== item.key))}
+                          >
+                            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+                          </IconButton>
+                        </div>
+                      ) : (
                       <div className="flex flex-wrap gap-1">
                         <Button type="button" size="sm" variant="ghost" disabled={disabled || index === 0} onClick={() => move(index, -1)}>
                           {labels.moveUp}
@@ -194,6 +224,7 @@ export function MoneyLinesEditor({
                           {labels.remove}
                         </Button>
                       </div>
+                      )}
                     </td>
                   </tr>
                 )
@@ -203,6 +234,35 @@ export function MoneyLinesEditor({
         </div>
       )}
     </section>
+  )
+}
+
+function IconButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Button type="button" size="sm" variant="ghost" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="size-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {children}
+      </svg>
+    </Button>
   )
 }
 

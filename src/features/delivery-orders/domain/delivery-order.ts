@@ -102,12 +102,21 @@ export interface DeliveryOrderDetail extends DeliveryOrder {
   requestedByEmail: string | null
   includeVat: boolean
   vatRate: string
+  /** Unit prices already carry VAT (quote with "Agregar IVA"). */
+  vatIncluded: boolean
   notes: string | null
   subtotal: string
   vatAmount: string
   total: string
   lines: DeliveryOrderLine[]
   certificates: DeliveryCertificateSummary[]
+}
+
+/** Company data printed on the certificate. */
+export interface CertificateIssuer {
+  address: string
+  phone: string
+  email: string
 }
 
 export interface ValidatedBy {
@@ -145,6 +154,7 @@ export interface DeliveryCertificate {
   purchaseOrder: string | null
   relatedDeliveries: string | null
   validatedBy: ValidatedBy | null
+  issuer: CertificateIssuer | null
   currency: Currency
   includeVat: boolean
   vatRate: string
@@ -268,6 +278,7 @@ export interface CertificateDraft {
   orderedBy: string | null
   notes: string | null
   relatedDeliveries: string | null
+  issuer: CertificateIssuer | null
   currency: Currency
   includeVat: boolean
   vatRate: string

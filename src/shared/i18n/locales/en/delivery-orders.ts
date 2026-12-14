@@ -265,6 +265,7 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     tooLong: 'The text is too long.',
     atLeastOneLine: 'Add a line.',
     duplicateLine: 'The line is repeated.',
+    wholeQuantity: 'Enter a whole number greater than zero.',
   },
   manual: {
     title: 'New order',
@@ -345,6 +346,7 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     related: 'Related deliveries',
     received: 'I received the product correctly',
     signature: 'Name and signature of conformity',
+    contact: 'For any questions or clarifications, please call our office at',
   },
   notice: {
     updated: 'The order was updated.',

@@ -19,6 +19,7 @@ import {
   type DeliveryOrigin,
   type DeliveryProgress,
   type ValidatedBy,
+  type CertificateIssuer,
 } from '@/features/delivery-orders/domain/delivery-order'
 
 export class InvalidDeliveryOrderResponseError extends Error {
@@ -72,6 +73,21 @@ function optionalString(record: Record<string, unknown>, key: string): string | 
   }
 
   return record[key]
+}
+
+function optionalBoolean(record: Record<string, unknown>, key: string): boolean {
+  if (!(key in record) || record[key] == null) return false
+  return expectBoolean(record, key)
+}
+
+function parseIssuer(value: unknown): CertificateIssuer | null {
+  if (value == null) return null
+  const record = asRecord(value)
+  return {
+    address: expectString(record, 'address'),
+    phone: expectString(record, 'phone'),
+    email: expectString(record, 'email'),
+  }
 }
 
 function expectBoolean(record: Record<string, unknown>, key: string): boolean {
@@ -330,6 +346,7 @@ export function parseDeliveryOrderDetail(value: unknown): DeliveryOrderDetail {
     requestedByEmail: expectNullableString(record, 'requestedByEmail'),
     includeVat: expectBoolean(record, 'includeVat'),
     vatRate: expectString(record, 'vatRate'),
+    vatIncluded: optionalBoolean(record, 'vatIncluded'),
     notes: expectNullableString(record, 'notes'),
     subtotal: expectString(record, 'subtotal'),
     vatAmount: expectString(record, 'vatAmount'),
@@ -389,6 +406,7 @@ export function parseDeliveryCertificate(value: unknown): DeliveryCertificate {
     purchaseOrder: optionalString(record, 'purchaseOrder'),
     relatedDeliveries: optionalString(record, 'relatedDeliveries'),
     validatedBy: 'validatedBy' in record ? parseValidatedBy(record.validatedBy) : null,
+    issuer: parseIssuer(record.issuer),
     currency: expectCurrency(record.currency),
     includeVat: expectBoolean(record, 'includeVat'),
     vatRate: expectString(record, 'vatRate'),
@@ -453,6 +471,7 @@ export function parseCertificateDraft(value: unknown): CertificateDraft {
     orderedBy: optionalString(draft, 'orderedBy'),
     notes: optionalString(draft, 'notes'),
     relatedDeliveries: optionalString(draft, 'relatedDeliveries'),
+    issuer: parseIssuer(draft.issuer),
     currency: expectCurrency(draft.currency),
     includeVat: expectBoolean(draft, 'includeVat'),
     vatRate: expectString(draft, 'vatRate'),
@@ -494,4 +513,8 @@ export function parseDeliveryOrderGroups(value: unknown): DeliveryOrderGroupList
     pageSize: pageSize as number,
     total: total as number,
   }
+}
+
+export function parseNextOrderNumber(value: unknown): string {
+  return expectString(asRecord(value), 'orderNumber')
 }

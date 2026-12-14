@@ -23,6 +23,7 @@ export function priceCertificate(
   lines: readonly CertificateMoneyLine[],
   includeVat: boolean,
   vatRate: string,
+  vatIncluded = false,
 ): CertificateMoney {
   const exacts: Array<bigint | null> = lines.map((line) => {
     const quantity = parseExact(line.quantity)
@@ -36,6 +37,12 @@ export function priceCertificate(
   }
 
   const sum = exacts.reduce<bigint>((total, exact) => total + (exact ?? 0n), 0n)
+  if (vatIncluded) {
+    const split = splitIncludedVat(sum, vatRate)
+    if (!split) return { lineTotals, subtotal: null, vatAmount: null, total: null }
+    return { lineTotals, ...split }
+  }
+
   const subtotal = roundExactToMoney(sum)
   const rate = parseExact(vatRate)
   const vatAmount = includeVat ? (rate == null ? null : roundExactToMoney(mulExact(sum, rate))) : '0.00'
@@ -69,4 +76,29 @@ export function sumQuantities(values: readonly string[]): string | null {
   if (!trimmed.includes('.')) return `${trimmed}.00`
   const fraction = trimmed.split('.')[1] ?? ''
   return fraction.length >= 2 ? trimmed : `${trimmed}${'0'.repeat(2 - fraction.length)}`
+}
+
+/**
+ * Prices that already carry VAT (quote with "Agregar IVA"). Total is the
+ * exact sum rounded once. Subtotal is the exact sum / (1 + rate), rounded
+ * once. VAT is total - subtotal, so VAT is never added twice.
+ */
+export function splitIncludedVat(
+  exactSum: bigint,
+  vatRate: string,
+): { subtotal: string; vatAmount: string; total: string } | null {
+  const rate = parseExact(vatRate)
+  if (rate == null) return null
+  const unit = 10n ** BigInt(EXACT_SCALE)
+  const totalCents = parseExact(roundExactToMoney(exactSum))
+  if (totalCents == null) return null
+  const numerator = exactSum * unit
+  const denominator = (unit + rate) * 10n ** BigInt(EXACT_SCALE - 2)
+  const subtotalCents = (2n * numerator + denominator) / (2n * denominator)
+  const totalInCents = totalCents / 10n ** BigInt(EXACT_SCALE - 2)
+  return {
+    subtotal: formatScaled(subtotalCents, 2),
+    vatAmount: formatScaled(totalInCents - subtotalCents, 2),
+    total: formatScaled(totalInCents, 2),
+  }
 }

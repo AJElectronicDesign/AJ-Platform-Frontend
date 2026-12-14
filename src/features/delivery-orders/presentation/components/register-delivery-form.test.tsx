@@ -52,6 +52,7 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
     requestedByEmail: 'maria@acme.example',
     includeVat: true,
     vatRate: '0.1600',
+    vatIncluded: false,
     notes: null,
     subtotal: '20.00',
     vatAmount: '3.20',

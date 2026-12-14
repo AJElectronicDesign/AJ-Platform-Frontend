@@ -1200,6 +1200,7 @@ export interface DeliveryOrdersCatalog {
     tooLong: string
     atLeastOneLine: string
     duplicateLine: string
+    wholeQuantity: string
   }
   manual: {
     title: string
@@ -1280,6 +1281,7 @@ export interface DeliveryOrdersCatalog {
     related: string
     received: string
     signature: string
+    contact: string
   }
   notice: {
     updated: string

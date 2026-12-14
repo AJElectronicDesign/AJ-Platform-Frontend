@@ -5,10 +5,14 @@ import { StatusBanner } from '@/features/clients/presentation/components/status-
 import { priceCertificate } from '@/features/delivery-orders/domain/certificate-money'
 import type { DeliveryOrderDetail } from '@/features/delivery-orders/domain/delivery-order'
 import {
+  certificateProgressNote,
   certificateToForm,
   draftToForm,
+  orderLineQuantity,
+  subtractQuantity,
   validateCertificateForm,
   type CertificateFormValues,
+  type CertificateLineForm,
 } from '@/features/delivery-orders/domain/forms'
 import { mapDeliveryOrderError } from '@/features/delivery-orders/domain/map-delivery-order-error'
 import { formatMoney } from '@/features/delivery-orders/presentation/format'
@@ -46,6 +50,10 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [banner, setBanner] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
+  /** Pieces of this order delivered by other certificates. */
+  const [deliveredBefore, setDeliveredBefore] = useState('0')
+  /** The user typed the note; stop rewriting it from the quantities. */
+  const [notesTouched, setNotesTouched] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -55,17 +63,28 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
         ? repository.getCertificateDraft(orderId, { signal: controller.signal }).then((draft) => ({
             form: draftToForm(draft),
             version: undefined as string | undefined,
+            own: '0',
           }))
         : repository.getCertificate(orderId, certificateId, { signal: controller.signal }).then((certificate) => ({
             form: certificateToForm(certificate),
             version: certificate.version,
+            own: orderLineQuantity(certificate.lines),
           }))
 
     void Promise.all([orderRequest, formRequest])
       .then(([nextOrder, nextForm]) => {
         if (controller.signal.aborted) return
+        const before = subtractQuantity(nextOrder.progress.delivered, nextForm.own)
+        const auto = certificateProgressNote({
+          ordered: nextOrder.progress.ordered,
+          deliveredBefore: before,
+          lines: nextForm.form.lines,
+        })
+        const touched = mode === 'edit' && nextForm.form.notes.trim() !== '' && nextForm.form.notes.trim() !== auto
         setOrder(nextOrder)
-        setValues(nextForm.form)
+        setDeliveredBefore(before)
+        setNotesTouched(touched)
+        setValues(touched || auto == null ? nextForm.form : { ...nextForm.form, notes: auto })
         setVersion(nextForm.version)
         setLoadState('ready')
       })
@@ -79,8 +98,14 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
   }, [certificateId, mode, orderId, repository, t.deliveryOrders])
 
   const priced = order && values
-    ? priceCertificate(values.lines, order.includeVat, order.vatRate)
+    ? priceCertificate(values.lines, order.includeVat, order.vatRate, order.vatIncluded)
     : null
+
+  function withLines(current: CertificateFormValues, lines: CertificateLineForm[]): CertificateFormValues {
+    if (notesTouched || !order) return { ...current, lines }
+    const auto = certificateProgressNote({ ordered: order.progress.ordered, deliveredBefore, lines })
+    return { ...current, lines, notes: auto ?? current.notes }
+  }
 
   async function submit() {
     if (!values || !order) return
@@ -139,7 +164,10 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 <TextField id={deliveryFieldId('orderedBy')} label={copy.orderedBy} value={values.orderedBy} maxLength={200} disabled={submitting} error={fieldErrors.orderedBy} onChange={(event) => setValues({ ...values, orderedBy: event.target.value })} />
                 <TextField id="certificate-validated-by" label={copy.validatedBy} className="field-span-2" value={user ? `${user.name} · ${user.email}` : ''} readOnly />
                 <AreaField id={deliveryFieldId('deliveryAddressText')} label={copy.deliverTo} className="field-span-2" rows={3} value={values.deliveryAddressText} maxLength={600} disabled={submitting} error={fieldErrors.deliveryAddressText} onChange={(event) => setValues({ ...values, deliveryAddressText: event.target.value })} />
-                <AreaField id={deliveryFieldId('notes')} label={copy.notes} rows={3} value={values.notes} maxLength={2000} disabled={submitting} error={fieldErrors.notes} onChange={(event) => setValues({ ...values, notes: event.target.value })} />
+                <AreaField id={deliveryFieldId('notes')} label={copy.notes} rows={3} value={values.notes} maxLength={2000} disabled={submitting} error={fieldErrors.notes} onChange={(event) => {
+                  setNotesTouched(event.target.value.trim() !== '')
+                  setValues({ ...values, notes: event.target.value })
+                }} />
                 <AreaField id={deliveryFieldId('relatedDeliveries')} label={copy.related} rows={4} value={values.relatedDeliveries} maxLength={2000} disabled={submitting} error={fieldErrors.relatedDeliveries} onChange={(event) => setValues({ ...values, relatedDeliveries: event.target.value })} />
               </div>
             </section>
@@ -155,6 +183,8 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
               addLabel={copy.addItem}
               maxItems={50}
               fieldId={deliveryFieldId}
+              wholeQuantity
+              iconActions
               labels={{
                 item: copy.item,
                 description: copy.description,
@@ -166,13 +196,15 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 remove: copy.removeItem,
               }}
               onChange={(lines) => {
-                setValues({
-                  ...values,
-                  lines: lines.map((line) => ({
-                    ...line,
-                    orderItemId: values.lines.find((item) => item.key === line.key)?.orderItemId ?? null,
-                  })),
-                })
+                setValues(
+                  withLines(
+                    values,
+                    lines.map((line) => ({
+                      ...line,
+                      orderItemId: values.lines.find((item) => item.key === line.key)?.orderItemId ?? null,
+                    })),
+                  ),
+                )
               }}
             />
             <div className="flex gap-2">
@@ -198,7 +230,7 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
             subtotal={priced.subtotal}
             vatAmount={priced.vatAmount}
             total={priced.total}
-            includeVat={order.includeVat}
+            includeVat={order.includeVat || order.vatIncluded}
             vatPercent={vatRateToPercent(order.vatRate)}
           />
         </form>

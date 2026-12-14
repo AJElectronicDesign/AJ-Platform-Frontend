@@ -22,6 +22,7 @@ import {
   parseDeliveryOrderEnvelope,
   parseDeliveryOrderGroups,
   parseDeliveryOrderList,
+  parseNextOrderNumber,
 } from '@/features/delivery-orders/infrastructure/parse-delivery-order'
 import { httpRequest } from '@/shared/infrastructure/http/http-client'
 
@@ -94,6 +95,13 @@ export class HttpDeliveryOrderRepository implements DeliveryOrderRepository {
     return httpRequest<unknown>(orderPath(orderId, `/deliveries/${encodeURIComponent(deliveryId)}`), {
       signal: options?.signal,
     }).then(parseDeliveryEnvelope)
+  }
+
+  nextOrderNumber(clientId: string, options?: DeliveryOrderRequestOptions): Promise<string> {
+    const params = new URLSearchParams({ clientId })
+    return httpRequest<unknown>(`/delivery-orders/next-number?${params.toString()}`, { signal: options?.signal }).then(
+      parseNextOrderNumber,
+    )
   }
 
   getCertificateDraft(orderId: string, options?: DeliveryOrderRequestOptions): Promise<CertificateDraft> {

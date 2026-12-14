@@ -5,7 +5,10 @@ import headerUrl from '@/shared/assets/images/quote/header-bar.png'
 
 export function CertificateSheet({ document }: { document: CertificateDocument }) {
   const copy = document.copy
-  const related = document.relatedDeliveries.split('\n')
+  const related = document.relatedDeliveries
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
 
   return (
     <article className="quote-sheet">
@@ -31,7 +34,7 @@ export function CertificateSheet({ document }: { document: CertificateDocument }
         </div>
         <div className="sheet-meta">
           <p>
-            <strong>{copy.purchaseOrder}:</strong> {document.purchaseOrder}
+            <strong>{copy.purchaseOrder}:</strong> <span className="certificate-po">{document.purchaseOrder}</span>
           </p>
           <p>
             <strong>{copy.deliverTo}:</strong>
@@ -79,19 +82,28 @@ export function CertificateSheet({ document }: { document: CertificateDocument }
             </tr>
           </tbody>
         </table>
-        <p className="sheet-notes-label">{copy.note}:</p>
-        <p className="sheet-notes">{document.notes}</p>
-        <div className="sheet-sign">
+        <p className="sheet-notes-label certificate-note-label">{copy.note}:</p>
+        <p className="certificate-note whitespace-pre-wrap">{document.notes}</p>
+        <div className="certificate-sign">
+          <span className="certificate-sign-line" />
           <p>{`${copy.signed}: ${document.signedByName}`}</p>
           <p>{`${copy.email}: ${document.signedByEmail}`}</p>
           <p>{`${copy.signedDate}: ${document.signedAtLabel}`}</p>
         </div>
-        <p className="sheet-notes-label">{copy.related}</p>
-        {related.map((line, index) => (
-          <p key={`${line}-${index}`}>{line}</p>
-        ))}
-        <p className="sheet-notes-label">{copy.received}</p>
-        <p>{copy.signature}</p>
+        {related.length > 0 ? (
+          <div className="certificate-related">
+            <p className="sheet-notes-label">{copy.related}</p>
+            {related.map((line, index) => (
+              <p key={`${line}-${index}`}>{line}</p>
+            ))}
+          </div>
+        ) : null}
+        <div className="certificate-sign certificate-received">
+          <p>{copy.received}</p>
+          <span className="certificate-sign-line" />
+          <p className="certificate-sign-caption">{copy.signature}</p>
+        </div>
+        <p className="certificate-contact">{document.contactLine}</p>
       </div>
       <footer className="sheet-footer">
         <img src={footerUrl} alt="" className="sheet-corner" />

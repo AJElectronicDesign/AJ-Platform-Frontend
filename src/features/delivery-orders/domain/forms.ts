@@ -11,7 +11,7 @@ import type {
 } from '@/features/delivery-orders/domain/delivery-order'
 import { isDeliveryPriority } from '@/features/delivery-orders/domain/delivery-order'
 import { isCertificatePrefix } from '@/features/delivery-orders/domain/validation'
-import { parseExact } from '@/features/quotes/domain/money'
+import { EXACT_SCALE, formatEntryDecimal, formatScaled, parseExact } from '@/features/quotes/domain/money'
 
 export interface ManualOrderForm {
   clientId: string
@@ -70,6 +70,7 @@ export type FormIssueKey =
   | 'tooLong'
   | 'atLeastOneLine'
   | 'duplicateLine'
+  | 'wholeQuantity'
 
 export interface FormIssue {
   path: string
@@ -104,6 +105,61 @@ function moneyDecimal(raw: string, scale: number): boolean {
   if (exact == null || exact < 0n) return false
   const fraction = raw.trim().split('.')[1] ?? ''
   return fraction.length <= scale
+}
+
+/** Delivered pieces: whole number greater than zero. "5" and "5.0" pass, "1.5" does not. */
+export function isWholeQuantity(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!/^\d+(\.0+)?$/.test(trimmed)) return false
+  return BigInt(trimmed.split('.')[0] ?? '0') > 0n
+}
+
+/** 100.0000 → 100, 2.5000 → 2.5. Text only, no rounding. */
+export function compactQuantity(value: string): string {
+  const trimmed = value.trim()
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return trimmed
+  return trimmed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+}
+
+function sumExact(values: readonly string[]): bigint | null {
+  let total = 0n
+  for (const value of values) {
+    const exact = parseExact(value)
+    if (exact == null) return null
+    total += exact
+  }
+  return total
+}
+
+/**
+ * Progress note "X/Y": pieces of the order delivered before this certificate
+ * plus the order lines of this certificate, over the order total. Free lines
+ * do not count. Null while a quantity is not a number yet.
+ */
+export function certificateProgressNote(input: {
+  ordered: string
+  deliveredBefore: string
+  lines: readonly { orderItemId: string | null; quantity: string }[]
+}): string | null {
+  const before = parseExact(input.deliveredBefore)
+  const ordered = parseExact(input.ordered)
+  const current = sumExact(input.lines.filter((line) => line.orderItemId).map((line) => line.quantity))
+  if (before == null || ordered == null || current == null) return null
+  const delivered = compactQuantity(formatScaled(before + current, EXACT_SCALE))
+  return `${delivered}/${compactQuantity(formatScaled(ordered, EXACT_SCALE))}`
+}
+
+/** Quantities of order lines in a stored certificate. */
+export function orderLineQuantity(lines: readonly { orderItemId: string | null; quantity: string }[]): string {
+  const total = sumExact(lines.filter((line) => line.orderItemId).map((line) => line.quantity)) ?? 0n
+  return formatScaled(total, EXACT_SCALE)
+}
+
+export function subtractQuantity(left: string, right: string): string {
+  const a = parseExact(left) ?? 0n
+  const b = parseExact(right) ?? 0n
+  const diff = a - b
+  return formatScaled(diff < 0n ? 0n : diff, EXACT_SCALE)
 }
 
 export function emptyManualOrder(clientId = ''): ManualOrderForm {
@@ -224,8 +280,8 @@ function draftLineToForm(line: CertificateDraftLine): CertificateLineForm {
     key: line.orderItemId ?? crypto.randomUUID(),
     orderItemId: line.orderItemId,
     description: line.description,
-    quantity: line.quantity,
-    unitPrice: line.unitPrice,
+    quantity: compactQuantity(line.quantity),
+    unitPrice: formatEntryDecimal(line.unitPrice),
   }
 }
 
@@ -246,8 +302,8 @@ export function certificateToForm(certificate: DeliveryCertificate): Certificate
         key: line.id,
         orderItemId: line.orderItemId,
         description: line.description,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
+        quantity: compactQuantity(line.quantity),
+        unitPrice: formatEntryDecimal(line.unitPrice),
       })),
   }
 }
@@ -284,8 +340,8 @@ export function validateCertificateForm(
     if (!description || description.length > 500) {
       issues.push({ path: `lines.${index}.description`, key: 'description' })
     }
-    if (!positiveDecimal(line.quantity, 4)) {
-      issues.push({ path: `lines.${index}.quantity`, key: 'quantity' })
+    if (!isWholeQuantity(line.quantity)) {
+      issues.push({ path: `lines.${index}.quantity`, key: 'wholeQuantity' })
     }
     if (!moneyDecimal(line.unitPrice, 4)) {
       issues.push({ path: `lines.${index}.unitPrice`, key: 'unitPrice' })
@@ -312,7 +368,7 @@ export function validateCertificateForm(
       relatedDeliveries: clearable(input.relatedDeliveries),
       lines: input.lines.map((line) => ({
         ...(line.orderItemId ? { orderItemId: line.orderItemId } : {}),
-        quantity: line.quantity.trim(),
+        quantity: line.quantity.trim().split('.')[0] ?? '',
         description: line.description.trim(),
         unitPrice: line.unitPrice.trim(),
       })),

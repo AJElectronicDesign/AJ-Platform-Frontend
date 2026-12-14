@@ -7,7 +7,6 @@ import { vatRateToPercent } from '@/features/quotes/domain/money'
 import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
 import type { QuoteDetail } from '@/features/quotes/domain/quote'
 import { quoteActionState } from '@/features/quotes/domain/status-actions'
-import { AcceptQuoteDialog } from '@/features/quotes/presentation/components/accept-quote-dialog'
 import { AssemblyDetail } from '@/features/quotes/presentation/components/assembly-detail'
 import { QuoteStatusBadge } from '@/features/quotes/presentation/components/quote-status-badge'
 import { QuoteTotals } from '@/features/quotes/presentation/components/quote-totals'
@@ -21,7 +20,7 @@ import {
   formatQuoteDateTime,
   quoteEventSentence,
 } from '@/features/quotes/presentation/format'
-import { mappedToFieldErrors, quoteBannerMessage } from '@/features/quotes/presentation/messages'
+import { quoteBannerMessage } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
 import { appClientPath, appDeliveryOrderPath, appQuoteEditPath, appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
@@ -84,9 +83,6 @@ export function QuoteDetailPage() {
   const [notice, setNotice] = useState<QuoteNotice | null>(() => readNotice(location.state))
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null)
   const [pending, setPending] = useState<PendingAction | null>(null)
-  const [acceptError, setAcceptError] = useState<string | null>(null)
-  const [acceptBanner, setAcceptBanner] = useState<string | null>(null)
-  const [acceptedHref, setAcceptedHref] = useState<string | null>(null)
 
   useEffect(() => {
     if (!quoteId) {
@@ -187,41 +183,28 @@ export function QuoteDetailPage() {
     }
   }
 
-  async function acceptQuote(clientPoNumber: string | null) {
+  async function acceptQuote() {
     if (!quote) {
       return
     }
 
     setPending('accept')
     setMessage(null)
-    setAcceptError(null)
-    setAcceptBanner(null)
 
     try {
-      const next = await repository.accept(quote.id, {
-        version: quote.version,
-        clientPoNumber,
-      })
+      const next = await repository.accept(quote.id, { version: quote.version })
       setQuote(next)
       setNotice('accepted')
-      setAcceptedHref(next.deliveryOrderId ? appDeliveryOrderPath(next.deliveryOrderId) : null)
       setVersionConflict(false)
     } catch (error) {
       const mapped = mapQuoteError(error)
-      const fields = mappedToFieldErrors(t.quotes, mapped)
-      const banner = quoteBannerMessage(t.quotes, mapped)
-      setAcceptError(fields.clientPoNumber ?? null)
-      setAcceptBanner(fields.clientPoNumber ? null : banner)
+      setMessage(quoteBannerMessage(t.quotes, mapped))
       setVersionConflict(mapped.versionConflict || mapped.retryable)
 
       if (mapped.retryable || mapped.bannerCode === 'has_delivery_order') {
         try {
           const fresh = await repository.get(quote.id)
           setQuote(fresh)
-
-          if (fresh.deliveryOrderId) {
-            setAcceptedHref(appDeliveryOrderPath(fresh.deliveryOrderId))
-          }
         } catch {
           // The banner already explains the failure.
         }
@@ -313,10 +296,7 @@ export function QuoteDetailPage() {
                   type="button"
                   disabled={pending !== null}
                   onClick={() => {
-                    setAcceptError(null)
-                    setAcceptBanner(null)
-                    setAcceptedHref(null)
-                    setConfirm('accept')
+                    void acceptQuote()
                   }}
                 >
                   {copy.createDeliveryOrder}
@@ -328,10 +308,7 @@ export function QuoteDetailPage() {
                   disabled={!actions.acceptEnabled || pending !== null}
                   aria-describedby={actions.acceptDisabledReason ? 'quote-accept-reason' : undefined}
                   onClick={() => {
-                    setAcceptError(null)
-                    setAcceptBanner(null)
-                    setAcceptedHref(null)
-                    setConfirm('accept')
+                    void acceptQuote()
                   }}
                 >
                   {copy.accept}
@@ -546,17 +523,6 @@ export function QuoteDetailPage() {
         </div>
       ) : null}
 
-      <AcceptQuoteDialog
-        open={confirm === 'accept'}
-        pending={pending === 'accept'}
-        clientPoError={acceptError}
-        banner={acceptBanner}
-        successHref={acceptedHref}
-        onConfirm={(clientPoNumber) => {
-          void acceptQuote(clientPoNumber)
-        }}
-        onClose={() => setConfirm(null)}
-      />
       <ConfirmDialog
         open={confirm === 'reject'}
         title={copy.rejectTitle}
