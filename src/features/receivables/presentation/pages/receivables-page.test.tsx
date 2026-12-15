@@ -144,4 +144,17 @@ describe('ReceivablesPage', () => {
     await waitFor(() => expect(repo.save).toHaveBeenCalledTimes(1))
     expect(repo.save.mock.calls[0]?.[1]).toMatchObject({ isPaid: false })
   })
+
+  it('keeps focus in the field while typing in the panel', async () => {
+    renderPage(repository())
+    fireEvent.click(await screen.findByText('OC-2026-118'))
+    const invoice = (await screen.findByLabelText('Factura')) as HTMLInputElement
+    invoice.focus()
+    fireEvent.change(invoice, { target: { value: '' } })
+    for (const char of 'aj-152') {
+      fireEvent.change(invoice, { target: { value: invoice.value + char } })
+      expect(document.activeElement).toBe(invoice)
+    }
+    expect(invoice.value).toBe('aj-152')
+  })
 })

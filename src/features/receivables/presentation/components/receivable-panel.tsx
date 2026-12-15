@@ -88,14 +88,21 @@ export function ReceivablePanel({
     return () => controller.abort()
   }, [orderId, repository])
 
+  // onClose is inline in the parent; a ref keeps this effect to the first render
+  // so focus does not jump back to the close button while typing.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
   useEffect(() => {
     closeRef.current?.focus()
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [])
 
   const validAmounts = payments.filter((payment) => isPaymentAmount(payment.amount)).map((payment) => payment.amount.trim())
   const paid = sumMoney(validAmounts)
