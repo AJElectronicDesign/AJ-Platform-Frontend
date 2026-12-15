@@ -519,6 +519,9 @@ export interface AssemblyCatalog {
   previewEmpty: string
   addComponents: string
   addPcb: string
+  addAssembly: string
+  addComponentsAll: string
+  addPcbAll: string
   factors: string
   ivaFactor: string
   isrFactor: string

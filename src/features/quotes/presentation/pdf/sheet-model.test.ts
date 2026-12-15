@@ -16,6 +16,9 @@ function card(): CardResource {
     id: 'card-1',
     position: 1,
     name: 'GlueGun',
+    includeComponents: true,
+    includePcb: true,
+    includeAssembly: true,
     components: {
       excelName: 'EMD.xlsx',
       mpnCount: 45,

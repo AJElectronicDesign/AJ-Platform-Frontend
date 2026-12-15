@@ -157,48 +157,47 @@ function readCard(
   card: CardFormValues,
   index: number,
   issues: AssemblyFieldIssue[],
-  includeComponents: boolean,
-  includePcb: boolean,
 ): AssemblyCardInput | null {
   const base = `assembly.cards.${index}`
   const before = issues.length
   const name = readText(card.name, 160, `${base}.name`, issues)
-  const components = readComponents(card, index, issues, includeComponents)
-  const pcb = readPcb(card, index, issues, includePcb)
-  const serviceName = readText(card.assemblyService.name, 160, `${base}.assemblyService.name`, issues)
-  const serviceLayers = readText(card.assemblyService.layers, 40, `${base}.assemblyService.layers`, issues)
-  const serviceLead = readText(card.assemblyService.leadTime, 120, `${base}.assemblyService.leadTime`, issues)
-  const serviceMpn = readCount(card.assemblyService.mpn, `${base}.assemblyService.mpn`, issues)
-  const serviceSmt = readCount(card.assemblyService.smt, `${base}.assemblyService.smt`, issues)
-  const serviceTh = readCount(card.assemblyService.th, `${base}.assemblyService.th`, issues)
-  const cost = readMoney(card.assemblyService.costUsd, `${base}.assemblyService.costUsd`, issues, true, 4)
-  if (
-    issues.length > before ||
-    name == null ||
-    !components ||
-    !pcb ||
-    serviceName === undefined ||
-    serviceLayers === undefined ||
-    serviceLead === undefined ||
-    serviceMpn === undefined ||
-    serviceSmt === undefined ||
-    serviceTh === undefined ||
-    !cost
-  ) {
+  const components = readComponents(card, index, issues, card.includeComponents)
+  const pcb = readPcb(card, index, issues, card.includePcb)
+  // An excluded part keeps what was typed but is not validated.
+  const bucket = card.includeAssembly ? issues : []
+  const serviceName = readText(card.assemblyService.name, 160, `${base}.assemblyService.name`, bucket)
+  const serviceLayers = readText(card.assemblyService.layers, 40, `${base}.assemblyService.layers`, bucket)
+  const serviceLead = readText(card.assemblyService.leadTime, 120, `${base}.assemblyService.leadTime`, bucket)
+  const serviceMpn = readCount(card.assemblyService.mpn, `${base}.assemblyService.mpn`, bucket)
+  const serviceSmt = readCount(card.assemblyService.smt, `${base}.assemblyService.smt`, bucket)
+  const serviceTh = readCount(card.assemblyService.th, `${base}.assemblyService.th`, bucket)
+  const cost = readMoney(card.assemblyService.costUsd, `${base}.assemblyService.costUsd`, bucket, true, 4)
+  const serviceOk =
+    serviceName !== undefined &&
+    serviceLayers !== undefined &&
+    serviceLead !== undefined &&
+    serviceMpn !== undefined &&
+    serviceSmt !== undefined &&
+    serviceTh !== undefined &&
+    Boolean(cost)
+  if (issues.length > before || name == null || !components || !pcb || (card.includeAssembly && !serviceOk)) {
     return null
   }
   return {
     name,
+    includeComponents: card.includeComponents,
+    includePcb: card.includePcb,
+    includeAssembly: card.includeAssembly,
     components,
     pcb,
     assemblyService: {
-      name: serviceName,
-      layers: serviceLayers,
-      mpn: serviceMpn,
-      smt: serviceSmt,
-      th: serviceTh,
-      leadTime: serviceLead,
-      costUsd: cost,
+      name: serviceName ?? null,
+      layers: serviceLayers ?? null,
+      mpn: serviceMpn ?? null,
+      smt: serviceSmt ?? null,
+      th: serviceTh ?? null,
+      leadTime: serviceLead ?? null,
+      costUsd: cost ?? '0.0000',
     },
   }
 }
@@ -297,19 +296,22 @@ export function readAssemblyInput(
   if (!isPaymentTerms(form.paymentTerms)) push(issues, 'assembly.paymentTerms', 'assemblyTerms')
   const issued = form.issuedOn.trim()
   if (issued && !/^\d{4}-\d{2}-\d{2}$/.test(issued)) push(issues, 'assembly.issuedOn', 'validUntil')
-  const isrComponents = readSectionFactor(form.isrComponents, 'assembly.isrComponents', issues, form.includeComponents)
-  const dhlComponents = readSectionMoney(form.dhlComponentsUsd, 'assembly.dhlComponentsUsd', issues, form.includeComponents, 4)
-  const isrPcb = readSectionFactor(form.isrPcb, 'assembly.isrPcb', issues, form.includePcb)
-  const dhlPcb = readSectionMoney(form.dhlPcbUsd, 'assembly.dhlPcbUsd', issues, form.includePcb, 4)
+  // Shared factors are required while at least one card charges that part.
+  const anyComponents = form.cards.some((card) => card.includeComponents)
+  const anyPcb = form.cards.some((card) => card.includePcb)
+  const isrComponents = readSectionFactor(form.isrComponents, 'assembly.isrComponents', issues, anyComponents)
+  const dhlComponents = readSectionMoney(form.dhlComponentsUsd, 'assembly.dhlComponentsUsd', issues, anyComponents, 4)
+  const isrPcb = readSectionFactor(form.isrPcb, 'assembly.isrPcb', issues, anyPcb)
+  const dhlPcb = readSectionMoney(form.dhlPcbUsd, 'assembly.dhlPcbUsd', issues, anyPcb, 4)
   const isrAssembly = readFactor(form.isrAssembly, 'assembly.isrAssembly', issues)
   const dhlAssembly = readMoney(form.dhlAssemblyUsd, 'assembly.dhlAssemblyUsd', issues, true, 4)
-  const ajComponents = readSectionFactor(form.ajComponents, 'assembly.ajComponents', issues, form.includeComponents)
-  const ajDigikey = readSectionFactor(form.ajDigikey, 'assembly.ajDigikey', issues, form.includeComponents)
-  const ajPcb = readSectionFactor(form.ajPcb, 'assembly.ajPcb', issues, form.includePcb)
+  const ajComponents = readSectionFactor(form.ajComponents, 'assembly.ajComponents', issues, anyComponents)
+  const ajDigikey = readSectionFactor(form.ajDigikey, 'assembly.ajDigikey', issues, anyComponents)
+  const ajPcb = readSectionFactor(form.ajPcb, 'assembly.ajPcb', issues, anyPcb)
   const ajAssembly = readFactor(form.ajAssembly, 'assembly.ajAssembly', issues)
-  const release = readSectionFactor(form.releaseFactor, 'assembly.releaseFactor', issues, form.includePcb)
+  const release = readSectionFactor(form.releaseFactor, 'assembly.releaseFactor', issues, anyPcb)
   if (form.cards.length < 1 || form.cards.length > 20) push(issues, 'assembly.cards', 'assemblyCards')
-  const cards = form.cards.map((card, index) => readCard(card, index, issues, form.includeComponents, form.includePcb))
+  const cards = form.cards.map((card, index) => readCard(card, index, issues))
   const source = locked ? 'manual' : form.exchangeRateSource
   let exchangeRateDate: string | null = null
   if (source === 'frankfurter') {
@@ -346,8 +348,8 @@ export function readAssemblyInput(
     exchangeRateDate,
     paymentTerms: form.paymentTerms,
     addVat: form.addVat,
-    includeComponents: form.includeComponents,
-    includePcb: form.includePcb,
+    includeComponents: anyComponents,
+    includePcb: anyPcb,
     issuedOn: issued || null,
     isrComponents,
     dhlComponentsUsd: dhlComponents,

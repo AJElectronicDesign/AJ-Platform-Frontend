@@ -256,4 +256,30 @@ describe('withDigikeyInPreview', () => {
     expect(next.rows[1]?.lineTotal).toBe('200.00')
     expect(next.total).toBe('4924.69')
   })
+
+  it('skips cards that do not charge components when matching components rows', () => {
+    const preview = {
+      persisted: false, locale: 'es', issuedOn: '2026-12-08', city: null, projectName: null, companyName: null,
+      attentionTo: null, requestedByName: null, requestedByEmail: null, paymentTerms: 'net_30', notes: null,
+      addVat: true, showVatBreakdown: false,
+      rows: [
+        { position: 1, kind: 'assembly', cardId: null, description: 'Ensamble T1', quantity: '1', unitPrice: '200.0000', lineTotal: '200.00' },
+        { position: 2, kind: 'components', cardId: null, description: 'Componentes T2', quantity: '10', unitPrice: '10.0000', lineTotal: '100.00' },
+      ],
+      subtotal: '300.00', vatAmount: '0.00', total: '300.00', signedByName: null, signedByEmail: null, signedAt: null,
+      issuer: { legalName: 'AJ', address: 'Zapopan', phone: '33', email: 'a@b.c' },
+    } satisfies QuotePreview
+
+    const next = withDigikeyInPreview(preview, {
+      addVat: false, isrComponents: '1', dhlComponentsUsd: '0.0875', ajComponents: '1.12', ajDigikey: '1.18',
+      usdSellRate: '20', quantity: 10,
+      cards: [
+        { includeComponents: false, components: { mouserUsd: '999', digikey: [] } },
+        { components: { mouserUsd: '175.01', digikey: [{ digikeyUsd: '34' }] } },
+      ],
+    }, 'MXN')
+
+    expect(next.rows[1]?.lineTotal).toBe('4724.69')
+    expect(next.rows[0]?.lineTotal).toBe('200.00')
+  })
 })

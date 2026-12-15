@@ -191,7 +191,10 @@ export interface ComponentQuoteSource {
   usdSellRate: string
   captureCurrency?: string
   quantity: number | string
-  cards: readonly { components: { mouserUsd: string; digikey: readonly { digikeyUsd: string }[] } }[]
+  cards: readonly {
+    includeComponents?: boolean
+    components: { mouserUsd: string; digikey: readonly { digikeyUsd: string }[] }
+  }[]
 }
 
 /** Component lines in the preview use Mouser AJ plus every Digikey row that was added. */
@@ -201,7 +204,8 @@ export function withDigikeyInCalculation(
   currency: string,
   vatRate = '0.1600',
 ): AssemblyCalculation {
-  const charges = source.cards.map((card) =>
+  // One components line per card that charges components, in card order.
+  const charges = source.cards.filter((card) => card.includeComponents !== false).map((card) =>
     componentAmounts({
       mouserUsd: card.components.mouserUsd,
       ivaFactor: source.addVat ? '1.16' : '1',
@@ -242,7 +246,7 @@ export function withDigikeyInPreview(
   currency: string,
   vatRate = '0.1600',
 ): QuotePreview {
-  const charges = source.cards.map((card) =>
+  const charges = source.cards.filter((card) => card.includeComponents !== false).map((card) =>
     componentAmounts({
       mouserUsd: card.components.mouserUsd,
       ivaFactor: source.addVat ? '1.16' : '1',

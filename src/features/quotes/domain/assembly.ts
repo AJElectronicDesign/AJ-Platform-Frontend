@@ -87,6 +87,10 @@ export interface CardFormValues {
   key: string
   serverId: string | null
   name: string
+  /** Parts charged for this card. A card needs at least one. */
+  includeComponents: boolean
+  includePcb: boolean
+  includeAssembly: boolean
   components: {
     excelName: string
     mpnCount: string
@@ -154,6 +158,9 @@ export function emptyCard(name: string): CardFormValues {
     key: crypto.randomUUID(),
     serverId: null,
     name,
+    includeComponents: true,
+    includePcb: true,
+    includeAssembly: true,
     components: {
       excelName: '',
       mpnCount: '',
@@ -265,6 +272,9 @@ export interface CardResource {
   id: string
   position: number
   name: string
+  includeComponents: boolean
+  includePcb: boolean
+  includeAssembly: boolean
   components: {
     excelName: string | null
     mpnCount: number | null
@@ -345,6 +355,9 @@ export interface AssemblyResource {
 
 export interface AssemblyCardInput {
   name: string
+  includeComponents: boolean
+  includePcb: boolean
+  includeAssembly: boolean
   components: {
     excelName: string | null
     mpnCount: number | null
@@ -454,6 +467,9 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
       key: card.id,
       serverId: card.id,
       name: card.name,
+      includeComponents: card.includeComponents,
+      includePcb: card.includePcb,
+      includeAssembly: card.includeAssembly,
       components: {
         excelName: card.components.excelName ?? '',
         mpnCount: card.components.mpnCount == null ? '' : String(card.components.mpnCount),
@@ -489,4 +505,49 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
       },
     })),
   }
+}
+
+/** True when the card still charges at least one part. */
+export function cardHasParts(card: Pick<CardFormValues, 'includeComponents' | 'includePcb' | 'includeAssembly'>): boolean {
+  return card.includeComponents || card.includePcb || card.includeAssembly
+}
+
+/**
+ * Quote flags follow the cards: true while at least one card charges that part.
+ * They decide which shared factors are required.
+ */
+export function withCardFlags(form: AssemblyFormValues, cards: CardFormValues[]): AssemblyFormValues {
+  return {
+    ...form,
+    cards,
+    includeComponents: cards.some((card) => card.includeComponents),
+    includePcb: cards.some((card) => card.includePcb),
+  }
+}
+
+/**
+ * "Agregar componentes" / "Agregar PCB" above the cards apply to every card.
+ * A card left with no part is removed; the change is ignored if no card would remain.
+ */
+export function applyPartToAllCards(
+  form: AssemblyFormValues,
+  part: 'includeComponents' | 'includePcb',
+  value: boolean,
+): AssemblyFormValues {
+  const cards = form.cards.map((card) => ({ ...card, [part]: value })).filter(cardHasParts)
+  if (cards.length === 0) return form
+  return withCardFlags(form, cards)
+}
+
+/** One card's part. Turning off its last part removes the card, unless it is the only card. */
+export function setCardPart(
+  form: AssemblyFormValues,
+  cardKey: string,
+  part: 'includeComponents' | 'includePcb' | 'includeAssembly',
+  value: boolean,
+): AssemblyFormValues {
+  const cards = form.cards.map((card) => (card.key === cardKey ? { ...card, [part]: value } : card))
+  const kept = cards.filter(cardHasParts)
+  if (kept.length === 0) return form
+  return withCardFlags(form, kept)
 }

@@ -337,6 +337,9 @@ function parseCard(value: unknown): CardResource {
     id: expectString(record, 'id'),
     position,
     name: expectString(record, 'name'),
+    includeComponents: optionalBoolean(record, 'includeComponents', true),
+    includePcb: optionalBoolean(record, 'includePcb', true),
+    includeAssembly: optionalBoolean(record, 'includeAssembly', true),
     components: {
       excelName: expectNullableString(components, 'excelName'),
       mpnCount: expectNullableNumber(components, 'mpnCount'),
