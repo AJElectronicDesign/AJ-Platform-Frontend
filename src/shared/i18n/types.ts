@@ -1008,7 +1008,6 @@ export interface DeliveryOrdersCatalog {
     pending: string
     unitPrice: string
     lineTotal: string
-    productAlias: string
     colonia: string
     quantity: string
     newCertificate: string
@@ -1210,7 +1209,6 @@ export interface DeliveryOrdersCatalog {
     description: string
     quantity: string
     unitPrice: string
-    productAlias: string
     startDate: string
     endDate: string
     requestedBy: string

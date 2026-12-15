@@ -113,11 +113,17 @@ export function MoneyLinesEditor({
                   </th>
                 ) : null}
                 {certificate ? null : <th scope="col" className="px-2 py-2 font-medium">{labels.description}</th>}
-                <th scope="col" className="w-32 px-2 py-2 font-medium">{labels.quantity}</th>
+                <th scope="col" className={cn(wholeQuantity ? 'w-24' : 'w-32', 'px-2 py-2 font-medium')}>{labels.quantity}</th>
                 {certificate ? <th scope="col" className="min-w-56 px-2 py-2 font-medium">{labels.description}</th> : null}
-                <th scope="col" className="w-36 px-2 py-2 font-medium">{`${labels.unitPrice} (${currency})`}</th>
-                <th scope="col" className="w-36 px-2 py-2 font-medium">{`${labels.lineTotal} (${currency})`}</th>
-                <th scope="col" className="w-40 px-2 py-2 font-medium">
+                <th scope="col" className={cn(iconActions ? 'w-32' : 'w-36', 'px-2 py-2 font-medium')}>{`${labels.unitPrice} (${currency})`}</th>
+                <th scope="col" className={cn(iconActions ? 'w-32' : 'w-36', 'px-2 py-2 font-medium')}>{`${labels.lineTotal} (${currency})`}</th>
+                <th
+                  scope="col"
+                  className={cn(
+                    'px-2 py-2 font-medium',
+                    iconActions ? 'sticky right-0 w-32 min-w-32 bg-white' : 'w-40',
+                  )}
+                >
                   <span className="sr-only">{title}</span>
                 </th>
               </tr>
@@ -179,9 +185,9 @@ export function MoneyLinesEditor({
                       {priceError ? <FieldError message={priceError} /> : null}
                     </td>
                     <td className="px-2 py-3 pt-5 font-medium text-ink">{lineTotals[index] ?? '—'}</td>
-                    <td className="px-2 py-3">
+                    <td className={cn('px-2 py-3', iconActions && 'sticky right-0 w-32 min-w-32 bg-white')}>
                       {iconActions ? (
-                        <div className="flex gap-1">
+                        <div className="flex items-center gap-1 whitespace-nowrap">
                           <IconButton label={labels.moveUp} disabled={disabled || index === 0} onClick={() => move(index, -1)}>
                             <path d="M12 19V5M5 12l7-7 7 7" />
                           </IconButton>
@@ -194,6 +200,7 @@ export function MoneyLinesEditor({
                           </IconButton>
                           <IconButton
                             label={labels.remove}
+                            tone="danger"
                             disabled={disabled}
                             onClick={() => onChange(items.filter((line) => line.key !== item.key))}
                           >
@@ -240,20 +247,34 @@ export function MoneyLinesEditor({
 function IconButton({
   label,
   disabled,
+  tone = 'default',
   onClick,
   children,
 }: {
   label: string
   disabled?: boolean
+  tone?: 'default' | 'danger'
   onClick: () => void
   children: ReactNode
 }) {
   return (
-    <Button type="button" size="sm" variant="ghost" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      className={cn(
+        'size-9 shrink-0 px-0',
+        tone === 'danger' ? 'text-red-600 hover:bg-red-50 hover:text-red-700' : 'text-ink hover:text-brand-700',
+      )}
+      onClick={onClick}
+    >
       <svg
         viewBox="0 0 24 24"
         aria-hidden="true"
-        className="size-4"
+        className="size-5"
         fill="none"
         stroke="currentColor"
         strokeWidth={2}

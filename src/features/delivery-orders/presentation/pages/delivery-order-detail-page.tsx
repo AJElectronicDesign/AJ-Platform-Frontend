@@ -12,7 +12,6 @@ import { DeliveryOrderStatusBadge } from '@/features/delivery-orders/presentatio
 import { DeliveryOrdersPage } from '@/features/delivery-orders/presentation/delivery-orders-page'
 import {
   clientLabel,
-  displayText,
   formatAddress,
   formatQuantity, formatUnitPrice,
   formatDeliveryDate,
@@ -310,7 +309,6 @@ export function DeliveryOrderDetailPage() {
                       <tr>
                         <th scope="col" className="w-14 px-2 py-2 text-center font-medium">{t.deliveryOrders.certificateForm.item}</th>
                         <th scope="col" className="px-2 py-2 font-medium">{copy.description}</th>
-                        <th scope="col" className="px-2 py-2 font-medium">{copy.productAlias}</th>
                         <th scope="col" className="px-2 py-2 font-medium">{copy.ordered}</th>
                         <th scope="col" className="px-2 py-2 font-medium">{copy.delivered}</th>
                         <th scope="col" className="px-2 py-2 font-medium">{copy.pending}</th>
@@ -323,7 +321,6 @@ export function DeliveryOrderDetailPage() {
                         <tr key={line.id} className="border-b border-border last:border-0">
                           <td className="px-2 py-3 text-center font-medium text-ink">{line.position}</td>
                           <th scope="row" className="px-2 py-3 font-medium text-ink">{line.description}</th>
-                          <td className="px-2 py-3 text-ink-muted">{displayText(line.productAlias, copy.none)}</td>
                           <td className="px-2 py-3 text-ink-muted">{formatQuantity(line.quantityOrdered)}</td>
                           <td className="px-2 py-3 text-ink-muted">{formatQuantity(line.quantityDelivered)}</td>
                           <td className="px-2 py-3 text-ink-muted">{formatQuantity(line.quantityPending)}</td>

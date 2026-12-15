@@ -118,15 +118,6 @@ export function OrderForm({
                 error={fieldErrors.unitPrice}
                 onChange={(event) => onChange({ unitPrice: event.target.value })}
               />
-              <TextField
-                id={deliveryFieldId('productAlias')}
-                label={copy.productAlias}
-                value={values.productAlias}
-                maxLength={120}
-                disabled={submitting}
-                error={fieldErrors.productAlias}
-                onChange={(event) => onChange({ productAlias: event.target.value })}
-              />
             </>
           ) : null}
           <TextField
@@ -260,7 +251,6 @@ export function OrderForm({
                   <th className="px-2 py-2 font-medium">{copy.description}</th>
                   <th className="w-32 px-2 py-2 font-medium">{copy.quantity}</th>
                   <th className="w-36 px-2 py-2 font-medium">{copy.unitPrice}</th>
-                  <th className="w-36 px-2 py-2 font-medium">{copy.productAlias}</th>
                 </tr>
               </thead>
               <tbody>
@@ -298,15 +288,6 @@ export function OrderForm({
                         disabled={submitting}
                         aria-invalid={Boolean(fieldErrors[`lines.${index}.unitPrice`])}
                         onChange={(event) => onLines(lines.map((item, itemIndex) => itemIndex === index ? { ...item, unitPrice: event.target.value } : item))}
-                      />
-                    </td>
-                    <td className="px-2 py-3">
-                      <Input
-                        value={line.productAlias}
-                        maxLength={120}
-                        disabled={submitting}
-                        aria-invalid={Boolean(fieldErrors[`lines.${index}.productAlias`])}
-                        onChange={(event) => onLines(lines.map((item, itemIndex) => itemIndex === index ? { ...item, productAlias: event.target.value } : item))}
                       />
                     </td>
                   </tr>
