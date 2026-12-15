@@ -145,7 +145,7 @@ describe('QuoteSheet rows', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Quitar' })[1]!)
     expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
     expect(screen.getAllByLabelText('Cantidad')).toHaveLength(1)
-    expect(screen.getByDisplayValue('Envío a Guadalajara')).toBeTruthy()
+    expect((screen.getByLabelText('Costo unitario') as HTMLInputElement).value).toContain('50')
   })
 
   it('shows Quitar on every row, shipping included, and removing shipping reprices the total', () => {
