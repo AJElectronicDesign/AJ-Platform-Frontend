@@ -34,6 +34,8 @@ export interface ManualOrderForm {
   postalCode: string
   colonia: string
   clientPoNumber: string
+  vatIncluded: boolean
+  paymentTermsDays: string
 }
 
 export interface CertificateLineForm {
@@ -71,6 +73,7 @@ export type FormIssueKey =
   | 'atLeastOneLine'
   | 'duplicateLine'
   | 'wholeQuantity'
+  | 'paymentTerms'
 
 export interface FormIssue {
   path: string
@@ -167,6 +170,15 @@ export function subtractQuantity(left: string, right: string): string {
   return formatScaled(diff < 0n ? 0n : diff, EXACT_SCALE)
 }
 
+/** "" → null, "60" → 60, anything outside 0–365 or not whole → undefined (invalid). */
+export function parsePaymentTerms(raw: string): number | null | undefined {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (!/^\d{1,3}$/.test(trimmed)) return undefined
+  const days = Number(trimmed)
+  return days <= 365 ? days : undefined
+}
+
 export function emptyManualOrder(clientId = ''): ManualOrderForm {
   return {
     clientId,
@@ -189,6 +201,8 @@ export function emptyManualOrder(clientId = ''): ManualOrderForm {
     postalCode: '',
     colonia: '',
     clientPoNumber: '',
+    vatIncluded: false,
+    paymentTermsDays: '',
   }
 }
 
@@ -207,7 +221,7 @@ export function validateManualOrder(
   const prefix = input.certificatePrefix.trim().toUpperCase()
 
   if (!clientId) issues.push({ path: 'clientId', key: 'required' })
-  if (!orderNumber || orderNumber.length > 32) issues.push({ path: 'orderNumber', key: 'orderNumber' })
+  if (!orderNumber || orderNumber.length > 50) issues.push({ path: 'orderNumber', key: 'orderNumber' })
   if (prefix && !isCertificatePrefix(prefix)) issues.push({ path: 'certificatePrefix', key: 'prefix' })
   if (!description || description.length > 500) issues.push({ path: 'description', key: 'description' })
   if (!isWholeQuantity(quantity)) issues.push({ path: 'quantity', key: 'wholeQuantity' })
@@ -228,6 +242,8 @@ export function validateManualOrder(
   if (input.requestedByEmail.trim().length > 200) issues.push({ path: 'requestedByEmail', key: 'tooLong' })
   if (input.productAlias.trim().length > 120) issues.push({ path: 'productAlias', key: 'tooLong' })
   if (input.clientPoNumber.trim().length > 80) issues.push({ path: 'clientPoNumber', key: 'tooLong' })
+  const terms = parsePaymentTerms(input.paymentTermsDays)
+  if (terms === undefined) issues.push({ path: 'paymentTermsDays', key: 'paymentTerms' })
 
   if (issues.length > 0 || !isDeliveryPriority(input.priority)) {
     return { ok: false, issues }
@@ -262,6 +278,8 @@ export function validateManualOrder(
   if (input.currency === 'MXN' || input.currency === 'USD') payload.currency = input.currency
   const po = clearable(input.clientPoNumber)
   if (po) payload.clientPoNumber = po
+  if (input.vatIncluded) payload.vatIncluded = true
+  if (terms != null) payload.paymentTermsDays = terms
 
   return { ok: true, payload }
 }

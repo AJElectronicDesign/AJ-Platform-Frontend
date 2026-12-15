@@ -11,6 +11,7 @@ export const paths = {
   appQuotations: '/app/cotizaciones',
   appQuoteNew: '/app/cotizaciones/nueva',
   appDeliveryOrders: '/app/ordenes-de-entrega',
+  appReceivables: '/app/cuentas-por-cobrar',
   myAj: '/app',
 } as const
 
@@ -75,6 +76,10 @@ export function appDeliveryCertificateEditPath(orderId: string, certificateId: s
 
 export function appDeliveryCertificatePreviewPath(orderId: string, certificateId: string): string {
   return `/app/ordenes-de-entrega/${encodeURIComponent(orderId)}/certificados/${encodeURIComponent(certificateId)}/vista-previa`
+}
+
+export function appReceivablesFiltered(status: 'all' | 'pending' | 'paid' | 'overdue'): string {
+  return status === 'all' ? '/app/cuentas-por-cobrar' : `/app/cuentas-por-cobrar?estado=${status}`
 }
 
 export const whoWeAreHash = {

@@ -80,6 +80,11 @@ function optionalBoolean(record: Record<string, unknown>, key: string): boolean 
   return expectBoolean(record, key)
 }
 
+function optionalTerms(value: unknown): number | null {
+  if (value === undefined || value === null) return null
+  return expectInteger(value)
+}
+
 function parseIssuer(value: unknown): CertificateIssuer | null {
   if (value == null) return null
   const record = asRecord(value)
@@ -348,6 +353,7 @@ export function parseDeliveryOrderDetail(value: unknown): DeliveryOrderDetail {
     includeVat: expectBoolean(record, 'includeVat'),
     vatRate: expectString(record, 'vatRate'),
     vatIncluded: optionalBoolean(record, 'vatIncluded'),
+    paymentTermsDays: optionalTerms(record.paymentTermsDays),
     notes: expectNullableString(record, 'notes'),
     subtotal: expectString(record, 'subtotal'),
     vatAmount: expectString(record, 'vatAmount'),
@@ -516,6 +522,3 @@ export function parseDeliveryOrderGroups(value: unknown): DeliveryOrderGroupList
   }
 }
 
-export function parseNextOrderNumber(value: unknown): string {
-  return expectString(asRecord(value), 'orderNumber')
-}

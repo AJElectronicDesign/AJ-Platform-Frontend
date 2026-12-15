@@ -234,6 +234,7 @@ export interface AppCatalog {
     clients: string
     quotations: string
     deliveryOrders: string
+    receivables: string
   }
   placeholder: {
     title: string
@@ -551,6 +552,7 @@ export interface AssemblyCatalog {
   digikeyAj: string
   addDigikey: string
   removeDigikey: string
+  captureCurrency: string
   digikeyEmpty: string
   pcbTitle: string
   pcbHint: string
@@ -864,6 +866,17 @@ export interface QuotesCatalog {
     deleteBody: string
     viewDeliveryOrder: string
     createDeliveryOrder: string
+    acceptDialog: {
+      title: string
+      orderNumber: string
+      placeholder: string
+      cancel: string
+      submit: string
+      working: string
+      required: string
+      tooLong: string
+      exists: string
+    }
     rejectTitle: string
     rejectBody: string
     expiredAccept: string
@@ -1126,6 +1139,7 @@ export interface DeliveryOrdersCatalog {
     requestedByEmail: string
     notes: string
     certificatePrefix: string
+    paymentTermsDays: string
     deliveryDate: string
     receivedBy: string
     quantity: string
@@ -1197,6 +1211,7 @@ export interface DeliveryOrdersCatalog {
     atLeastOneLine: string
     duplicateLine: string
     wholeQuantity: string
+    paymentTerms: string
   }
   manual: {
     title: string
@@ -1223,6 +1238,11 @@ export interface DeliveryOrdersCatalog {
     colonia: string
     purchaseOrder: string
     lines: string
+    vatIncluded: string
+    paymentTerms: string
+    orderNumberPlaceholder: string
+    yes: string
+    no: string
   }
   certificateForm: {
     title: string
@@ -1285,6 +1305,110 @@ export interface DeliveryOrdersCatalog {
   }
 }
 
+export interface DashboardCatalog {
+  title: string
+  kpis: Record<'drafts' | 'sent' | 'expiring' | 'openOrders', { label: string; caption: string }>
+  attention: string
+  overdueOne: string
+  overdueMany: string
+  overdueLink: string
+  expiringTitle: string
+  client: string
+  folio: string
+  amount: string
+  daysLeft: string
+  today: string
+  oneDay: string
+  days: string
+  expiringEmpty: string
+  openOrdersTitle: string
+  orderNumber: string
+  status: string
+  progress: string
+  openOrdersEmpty: string
+  amountsTitle: string
+  sentQuotes: string
+  pendingDelivery: string
+  closingTitle: string
+  closingCaption: string
+  closingEmpty: string
+  activityTitle: string
+  activity: Record<'quote_sent' | 'quote_accepted' | 'quote_rejected' | 'order_created' | 'certificate_issued', string>
+  activityEmpty: string
+  time: { now: string; minutes: string; hours: string; yesterday: string; days: string }
+  loading: string
+  loadError: string
+  retry: string
+}
+
+export interface ReceivablesCatalog {
+  eyebrow: string
+  title: string
+  total: string
+  owed: string
+  search: string
+  searchPlaceholder: string
+  status: string
+  filters: Record<'all' | 'pending' | 'paid' | 'overdue', string>
+  group: string
+  groupNone: string
+  groupClient: string
+  countOne: string
+  countMany: string
+  groupBalance: string
+  columns: {
+    client: string
+    orderNumber: string
+    cost: string
+    invoiceMonth: string
+    invoice: string
+    paid: string
+    balance: string
+    isPaid: string
+    complement: string
+    estimate: string
+  }
+  overdue: string
+  empty: string
+  emptyFiltered: string
+  months: readonly string[]
+  loading: string
+  loadError: string
+  retry: string
+  panel: {
+    orderNumber: string
+    close: string
+    invoice: string
+    complement: string
+    isPaid: string
+    invoiceMonth: string
+    terms: string
+    termsDays: string
+    estimate: string
+    payments: string
+    addPayment: string
+    date: string
+    amount: string
+    removePayment: string
+    noPayments: string
+    total: string
+    paidAmount: string
+    balance: string
+    cancel: string
+    save: string
+    saving: string
+    saved: string
+    errors: {
+      amount: string
+      date: string
+      exceeds: string
+      tooLong: string
+      versionConflict: string
+      generic: string
+    }
+  }
+}
+
 export interface Catalogs {
   common: CommonCatalog
   navigation: NavigationCatalog
@@ -1295,4 +1419,6 @@ export interface Catalogs {
   clients: ClientsCatalog
   quotes: QuotesCatalog
   deliveryOrders: DeliveryOrdersCatalog
+  dashboard: DashboardCatalog
+  receivables: ReceivablesCatalog
 }

@@ -70,7 +70,10 @@ export function OrderForm({
             id={deliveryFieldId('orderNumber')}
             label={copy.orderNumber}
             value={values.orderNumber}
-            maxLength={32}
+            placeholder={copy.orderNumberPlaceholder}
+            maxLength={50}
+            required
+            autoComplete="off"
             readOnly={locked}
             disabled={submitting}
             error={fieldErrors.orderNumber}
@@ -139,6 +142,19 @@ export function OrderForm({
             onChange={(event) => onChange({ dueDate: event.target.value })}
           />
           <TextField
+            id={deliveryFieldId('paymentTermsDays')}
+            label={copy.paymentTerms}
+            type="number"
+            inputMode="numeric"
+            step={1}
+            min={0}
+            max={365}
+            value={values.paymentTermsDays}
+            disabled={submitting}
+            error={fieldErrors.paymentTermsDays}
+            onChange={(event) => onChange({ paymentTermsDays: event.target.value })}
+          />
+          <TextField
             id={deliveryFieldId('requestedByName')}
             label={copy.requestedBy}
             value={values.requestedByName}
@@ -169,6 +185,17 @@ export function OrderForm({
             <option value="MXN">MXN</option>
             <option value="USD">USD</option>
           </SelectField>
+          <label className="flex h-11 items-center gap-2 self-end text-sm font-medium text-ink">
+            <input
+              id={deliveryFieldId('vatIncluded')}
+              type="checkbox"
+              className="size-4 accent-brand-700"
+              checked={values.vatIncluded}
+              disabled={submitting}
+              onChange={(event) => onChange({ vatIncluded: event.target.checked })}
+            />
+            {copy.vatIncluded}
+          </label>
           <SelectField
             id={deliveryFieldId('priority')}
             label={copy.priority}

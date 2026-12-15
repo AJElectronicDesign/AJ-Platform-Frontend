@@ -290,6 +290,11 @@ export function DeliveryOrderDetailPage() {
                     }
                   />
                   <Fact label={copy.currency} value={order.currency} />
+                  <Fact label={t.deliveryOrders.manual.vatIncluded} value={order.vatIncluded ? t.deliveryOrders.manual.yes : t.deliveryOrders.manual.no} />
+                  <Fact
+                    label={t.deliveryOrders.manual.paymentTerms}
+                    value={order.paymentTermsDays == null ? copy.none : String(order.paymentTermsDays)}
+                  />
                   <Fact label={copy.certificatePrefix} value={order.certificatePrefix} />
                 </dl>
                 {order.notes ? (

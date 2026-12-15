@@ -410,6 +410,7 @@ export function parseAssemblyResource(value: unknown): AssemblyResource {
 
   return {
     quantity,
+    captureCurrency: record.captureCurrency === 'MXN' ? 'MXN' : 'USD',
     usdSellRate: expectString(record, 'usdSellRate'),
     usdBuyRate: expectString(record, 'usdBuyRate'),
     exchangeRateSource: source,
@@ -478,6 +479,7 @@ export function parseLineQuoteResource(value: unknown): LineQuoteResource {
   if (typeof days !== 'number' || !isDeliveryDays(days)) throw new InvalidQuoteResponseError('lineQuote.deliveryDays')
   if (!Array.isArray(record.lines)) throw new InvalidQuoteResponseError('lineQuote.lines')
   return {
+    captureCurrency: record.captureCurrency === 'MXN' || record.captureCurrency === 'USD' ? record.captureCurrency : null,
     usdSellRate: expectString(record, 'usdSellRate'),
     usdBuyRate: expectString(record, 'usdBuyRate'),
     exchangeRateSource: source,

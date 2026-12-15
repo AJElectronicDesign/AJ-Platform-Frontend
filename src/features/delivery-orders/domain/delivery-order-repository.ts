@@ -30,7 +30,6 @@ export interface DeliveryOrderRepository {
     options?: DeliveryOrderRequestOptions,
   ): Promise<DeliveryCertificate>
   /** Suggested next order number for the client (0001). Not reserved. */
-  nextOrderNumber(clientId: string, options?: DeliveryOrderRequestOptions): Promise<string>
   getCertificateDraft(orderId: string, options?: DeliveryOrderRequestOptions): Promise<CertificateDraft>
   createCertificate(orderId: string, body: SaveCertificatePayload): Promise<DeliveryCertificate>
   getCertificate(

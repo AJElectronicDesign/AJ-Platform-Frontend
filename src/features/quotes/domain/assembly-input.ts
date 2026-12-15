@@ -1,3 +1,4 @@
+import { sellRateLocked } from '@/features/quotes/domain/capture-currency'
 import type { Currency } from '@/features/clients/domain/client'
 import {
   isPaymentTerms,
@@ -287,11 +288,11 @@ export function readAssemblyInput(
       push(issues, 'assembly.quantity', 'assemblyQuantity')
     } else quantity = parsed
   }
-  const sell =
-    currency === 'USD'
-      ? readRate(form.usdSellRate.trim() || '1', 'assembly.usdSellRate', issues)
-      : readRate(form.usdSellRate, 'assembly.usdSellRate', issues)
-  if (currency === 'USD' && sell && sell !== '1.000000') push(issues, 'assembly.usdSellRate', 'usdSellOne')
+  const locked = sellRateLocked(currency, form.captureCurrency)
+  const sell = locked
+    ? readRate(form.usdSellRate.trim() || '1', 'assembly.usdSellRate', issues)
+    : readRate(form.usdSellRate, 'assembly.usdSellRate', issues)
+  if (locked && sell && sell !== '1.000000') push(issues, 'assembly.usdSellRate', 'usdSellOne')
   const buy = form.usdBuyRate.trim() ? readRate(form.usdBuyRate, 'assembly.usdBuyRate', issues) : null
   if (!isPaymentTerms(form.paymentTerms)) push(issues, 'assembly.paymentTerms', 'assemblyTerms')
   const issued = form.issuedOn.trim()
@@ -309,7 +310,7 @@ export function readAssemblyInput(
   const release = readSectionFactor(form.releaseFactor, 'assembly.releaseFactor', issues, form.includePcb)
   if (form.cards.length < 1 || form.cards.length > 20) push(issues, 'assembly.cards', 'assemblyCards')
   const cards = form.cards.map((card, index) => readCard(card, index, issues, form.includeComponents, form.includePcb))
-  const source = currency === 'USD' ? 'manual' : form.exchangeRateSource
+  const source = locked ? 'manual' : form.exchangeRateSource
   let exchangeRateDate: string | null = null
   if (source === 'frankfurter') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.exchangeRateDate)) push(issues, 'assembly.exchangeRateDate', 'validUntil')
@@ -338,6 +339,7 @@ export function readAssemblyInput(
   }
   return {
     quantity,
+    captureCurrency: form.captureCurrency,
     usdSellRate: sell,
     usdBuyRate: buy,
     exchangeRateSource: source,

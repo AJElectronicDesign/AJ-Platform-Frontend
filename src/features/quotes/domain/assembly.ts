@@ -121,6 +121,8 @@ export interface CardFormValues {
 export interface AssemblyFormValues {
   issuedOn: string
   quantity: string
+  /** Currency the costs are captured in. */
+  captureCurrency: Currency
   usdSellRate: string
   usdBuyRate: string
   exchangeRateSource: ExchangeRateSource
@@ -189,6 +191,7 @@ export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
   return {
     issuedOn: mexicoCityToday(now),
     quantity: '1',
+    captureCurrency: 'USD',
     usdSellRate: '',
     usdBuyRate: '',
     exchangeRateSource: 'manual',
@@ -311,6 +314,7 @@ export interface CardResource {
 
 export interface AssemblyResource {
   quantity: number
+  captureCurrency: Currency
   usdSellRate: string
   usdBuyRate: string
   exchangeRateSource: ExchangeRateSource
@@ -371,6 +375,7 @@ export interface AssemblyCardInput {
 
 export interface AssemblyInput {
   quantity: number
+  captureCurrency: Currency
   usdSellRate: string
   usdBuyRate: string | null
   exchangeRateSource: ExchangeRateSource
@@ -425,6 +430,7 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
   return {
     issuedOn: resource.issuedOn,
     quantity: String(resource.quantity),
+    captureCurrency: resource.captureCurrency,
     usdSellRate: formatEntryDecimal(resource.usdSellRate),
     usdBuyRate: formatEntryDecimal(resource.usdBuyRate),
     exchangeRateSource: resource.exchangeRateSource,

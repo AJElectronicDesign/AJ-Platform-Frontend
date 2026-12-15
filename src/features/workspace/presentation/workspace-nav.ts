@@ -14,4 +14,5 @@ export const workspaceNav: readonly WorkspaceNavItem[] = [
   { id: 'clients', to: paths.appClients },
   { id: 'quotations', to: paths.appQuotations },
   { id: 'deliveryOrders', to: paths.appDeliveryOrders },
+  { id: 'receivables', to: paths.appReceivables },
 ]

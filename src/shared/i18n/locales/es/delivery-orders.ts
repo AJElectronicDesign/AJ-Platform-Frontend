@@ -195,6 +195,7 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     requestedByEmail: 'El correo admite como máximo 200 caracteres.',
     notes: 'Las notas admiten como máximo 2000 caracteres.',
     certificatePrefix: 'De 2 a 12 letras o dígitos.',
+    paymentTermsDays: 'Indica un plazo de 0 a 365 días.',
     deliveryDate: 'Indica una fecha de entrega válida.',
     receivedBy: 'Quien recibe admite como máximo 200 caracteres.',
     quantity: 'Indica una cantidad mayor que cero, con hasta 4 decimales.',
@@ -266,6 +267,7 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     atLeastOneLine: 'Agrega una partida.',
     duplicateLine: 'La partida está repetida.',
     wholeQuantity: 'Indica un número entero mayor que cero.',
+    paymentTerms: 'Indica un plazo de 0 a 365 días.',
   },
   manual: {
     title: 'Nueva orden',
@@ -292,6 +294,11 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     colonia: 'Colonia',
     purchaseOrder: 'Orden de compra',
     lines: 'Partidas',
+    vatIncluded: 'IVA incluido',
+    paymentTerms: 'Plazo (días)',
+    orderNumberPlaceholder: 'Número de OC del cliente',
+    yes: 'Sí',
+    no: 'No',
   },
   certificateForm: {
     title: 'Nuevo certificado',

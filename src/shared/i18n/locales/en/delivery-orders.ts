@@ -195,6 +195,7 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     requestedByEmail: 'Email allows at most 200 characters.',
     notes: 'Notes allow at most 2000 characters.',
     certificatePrefix: '2 to 12 letters or digits.',
+    paymentTermsDays: 'Enter payment terms from 0 to 365 days.',
     deliveryDate: 'Enter a valid delivery date.',
     receivedBy: 'Received by allows at most 200 characters.',
     quantity: 'Enter a quantity greater than zero, with up to 4 decimal places.',
@@ -266,6 +267,7 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     atLeastOneLine: 'Add a line.',
     duplicateLine: 'The line is repeated.',
     wholeQuantity: 'Enter a whole number greater than zero.',
+    paymentTerms: 'Enter payment terms from 0 to 365 days.',
   },
   manual: {
     title: 'New order',
@@ -292,6 +294,11 @@ export const deliveryOrders: DeliveryOrdersCatalog = {
     colonia: 'Neighborhood',
     purchaseOrder: 'Purchase order',
     lines: 'Lines',
+    vatIncluded: 'VAT included',
+    paymentTerms: 'Payment terms (days)',
+    orderNumberPlaceholder: 'Client\'s PO number',
+    yes: 'Yes',
+    no: 'No',
   },
   certificateForm: {
     title: 'New certificate',

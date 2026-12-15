@@ -1,3 +1,4 @@
+import { sellRateLocked } from '@/features/quotes/domain/capture-currency'
 import type { Currency } from '@/features/clients/domain/client'
 import {
   canonicalizeDecimal,
@@ -300,10 +301,12 @@ function readHeader(
     isDeliveryDays(days) &&
     isCurrency(input.currency)
   ) {
-    if (input.currency === 'USD' && exchangeRate !== '1.000000') {
+    const captureCurrency = input.captureCurrency || input.currency
+    const locked = sellRateLocked(input.currency, captureCurrency)
+    if (locked && exchangeRate !== '1.000000') {
       issues.push({ path: 'exchangeRate', key: 'usdSellOne' })
     } else {
-      const source = input.currency === 'USD' ? 'manual' : input.exchangeRateSource
+      const source = locked ? 'manual' : input.exchangeRateSource
       let exchangeRateDate: string | null = null
       if (source === 'frankfurter') {
         if (!isIsoDate(input.exchangeRateDate)) issues.push({ path: 'exchangeRate', key: 'validUntil' })
@@ -311,6 +314,7 @@ function readHeader(
       }
       if (source !== 'frankfurter' || exchangeRateDate) {
         lineQuote = {
+          captureCurrency,
           usdSellRate: exchangeRate,
           usdBuyRate,
           exchangeRateSource: source,

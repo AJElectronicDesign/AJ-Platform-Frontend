@@ -233,10 +233,11 @@ describe('HttpQuoteRepository', () => {
     expect(lastCall().url).toBe(`http://api.test/api/v1/quotes/${quoteId}/send`)
     expect(JSON.parse(String(lastCall().init.body))).toEqual({ version: 'AAAAAAAAAAE=' })
 
-    await repository.accept(quoteId, { version: 'AAAAAAAAAAI=', clientPoNumber: 'OC-100' })
+    await repository.accept(quoteId, { version: 'AAAAAAAAAAI=', orderNumber: '4500987', clientPoNumber: 'OC-100' })
     expect(lastCall().url).toBe(`http://api.test/api/v1/quotes/${quoteId}/accept`)
     expect(JSON.parse(String(lastCall().init.body))).toEqual({
       version: 'AAAAAAAAAAI=',
+      orderNumber: '4500987',
       clientPoNumber: 'OC-100',
     })
 

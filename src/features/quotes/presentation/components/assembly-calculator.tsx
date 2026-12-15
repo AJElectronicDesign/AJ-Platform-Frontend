@@ -1,3 +1,4 @@
+import { isCaptureCurrency, sellRateLocked } from '@/features/quotes/domain/capture-currency'
 import { useState, type ReactNode } from 'react'
 import type { Currency } from '@/features/clients/domain/client'
 import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
@@ -44,6 +45,7 @@ export function AssemblyCalculator({
   profileFailed,
   onChange,
   onCurrency,
+  onCaptureCurrency,
   onBuyEdited,
   onFactorsEdited,
   onTermsEdited,
@@ -66,6 +68,7 @@ export function AssemblyCalculator({
   buyFollowsSell: boolean
   onChange: (next: AssemblyFormValues) => void
   onCurrency: (currency: Currency | '') => void
+  onCaptureCurrency?: (currency: Currency) => void
   onBuyEdited: () => void
   onFactorsEdited: () => void
   onTermsEdited: () => void
@@ -76,12 +79,12 @@ export function AssemblyCalculator({
   onRemoveAssemblyImage?: () => void
 }) {
   const { t, locale } = useI18n()
-  const copy = t.quotes.assembly
+  const copy = captureCopy(t.quotes.assembly, assembly.captureCurrency)
   const [active, setActive] = useState(0)
   const index = Math.min(active, Math.max(assembly.cards.length - 1, 0))
   const card = assembly.cards[index]
   const money = currency || 'MXN'
-  const usdLocked = currency === 'USD'
+  const usdLocked = sellRateLocked(currency, assembly.captureCurrency)
   const iva = assembly.addVat ? '1.16' : '1'
   void preview
 
@@ -139,6 +142,10 @@ export function AssemblyCalculator({
             <TextField id={quoteFieldId('assembly.quantity')} label={copy.quantity} inputMode="numeric" value={assembly.quantity} disabled={disabled} error={fieldErrors['assembly.quantity']} onChange={(event) => patch({ quantity: event.target.value })} />
             <SelectField id={quoteFieldId('currency')} label={t.quotes.form.currency} hint={copy.currencyHint} value={currency} disabled={disabled} error={fieldErrors.currency} onChange={(event) => onCurrency(event.target.value === 'MXN' || event.target.value === 'USD' ? event.target.value : '')}>
               <option value="">—</option>
+              <option value="MXN">MXN</option>
+              <option value="USD">USD</option>
+            </SelectField>
+            <SelectField id={quoteFieldId('assembly.captureCurrency')} label={copy.captureCurrency} value={assembly.captureCurrency} disabled={disabled} onChange={(event) => { if (isCaptureCurrency(event.target.value)) onCaptureCurrency?.(event.target.value) }}>
               <option value="MXN">MXN</option>
               <option value="USD">USD</option>
             </SelectField>
@@ -240,6 +247,7 @@ function CardEditor({
     sellRate: assembly.usdSellRate,
     quantity: assembly.quantity,
     currency,
+    captureCurrency: assembly.captureCurrency,
   })
   const moneyCode = currency === 'USD' ? 'USD' : 'MXN'
   const shared = {
@@ -247,6 +255,7 @@ function CardEditor({
     sellRate: assembly.usdSellRate,
     quantity: assembly.quantity,
     currency,
+    captureCurrency: assembly.captureCurrency,
   }
   const pcbMoney = pcbAmounts({
     purchaseUsd: card.pcb.purchaseUsd,
@@ -305,10 +314,12 @@ function CardEditor({
               <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled || !pendingDigikey.trim()} onClick={() => onChange({ components: { ...card.components, pendingDigikeyUsd: '', digikey: [...card.components.digikey, { ...newDigikeyRow(), digikeyUsd: pendingDigikey.trim() }] } })}>{copy.addDigikey}</Button>
             </div>
             {card.components.digikey.map((row, rowIndex) => (
-              <div key={row.key} className="assembly-fields">
+              <div key={row.key} className="flex items-end gap-4">
+                <div className="assembly-fields min-w-0 flex-1">
                 <TextField id={quoteFieldId(`${base}.components.digikey.${rowIndex}.digikeyUsd`)} label={copy.digikeyCost} inputMode="decimal" value={row.digikeyUsd} disabled={disabled} error={fieldErrors[`${base}.components.digikey.${rowIndex}.digikeyUsd`]} onChange={(event) => onChange({ components: { ...card.components, digikey: card.components.digikey.map((item, itemIndex) => itemIndex === rowIndex ? { ...item, digikeyUsd: event.target.value } : item) } })} />
                 <TextField id={`dk-tax-${row.key}`} label={copy.digikeyTax} value={shown(amounts.digikeyTaxUsd[rowIndex])} readOnly inputClassName={calcClass} />
                 <TextField id={`dk-aj-${row.key}`} label={copy.digikeyAj} value={shown(amounts.digikeyAjUsd[rowIndex])} readOnly inputClassName={calcClass} />
+                </div>
                 <Button type="button" size="sm" variant="ghost" className="assembly-card-button" disabled={disabled} onClick={() => onChange({ components: { ...card.components, digikey: card.components.digikey.filter((item) => item.key !== row.key) } })}>{copy.removeDigikey}</Button>
               </div>
             ))}
@@ -398,6 +409,19 @@ function CardEditor({
       </div>
     </section>
   )
+}
+
+/** Cost labels name the capture currency instead of a fixed USD. */
+export function captureCopy(copy: AssemblyCatalog, captureCurrency: string): AssemblyCatalog {
+  if (captureCurrency === 'USD') return copy
+  const next: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(copy)) {
+    next[key] =
+      typeof value === 'string'
+        ? value.replaceAll('(USD)', `(${captureCurrency})`).replace(/^USD →/, `${captureCurrency} →`)
+        : value
+  }
+  return next as unknown as AssemblyCatalog
 }
 
 function CardBlock({ title, children }: { title: string; children: ReactNode }) {

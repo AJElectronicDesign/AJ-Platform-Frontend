@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/features/clients/presentation/components/confirm-dialog'
+import { TextField } from '@/features/clients/presentation/components/form-field'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
 import { sectionIncluded, totalsFromDisplayedLines } from '@/features/quotes/domain/included-sections'
 import { vatRateToPercent } from '@/features/quotes/domain/money'
@@ -26,7 +27,9 @@ import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-rep
 import { appClientPath, appDeliveryOrderPath, appQuoteEditPath, appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
+import { ApiError } from '@/shared/infrastructure/http/api-error'
 import { Button } from '@/shared/ui/button'
+import { Dialog } from '@/shared/ui/dialog'
 import { cn } from '@/shared/utils/cn'
 
 type QuoteNotice = 'saved' | 'copied' | 'accepted' | 'sent' | 'rejected' | 'reverted'
@@ -83,6 +86,9 @@ export function QuoteDetailPage() {
   const [notice, setNotice] = useState<QuoteNotice | null>(() => readNotice(location.state))
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null)
   const [pending, setPending] = useState<PendingAction | null>(null)
+  const [acceptOpen, setAcceptOpen] = useState(false)
+  const [orderNumber, setOrderNumber] = useState('')
+  const [orderNumberError, setOrderNumberError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!quoteId) {
@@ -183,8 +189,25 @@ export function QuoteDetailPage() {
     }
   }
 
+  function openAcceptDialog() {
+    setOrderNumber('')
+    setOrderNumberError(null)
+    setAcceptOpen(true)
+  }
+
   async function acceptQuote() {
     if (!quote) {
+      return
+    }
+
+    const dialogCopy = copy.acceptDialog
+    const value = orderNumber.trim()
+    if (!value) {
+      setOrderNumberError(dialogCopy.required)
+      return
+    }
+    if (value.length > 50) {
+      setOrderNumberError(dialogCopy.tooLong)
       return
     }
 
@@ -192,11 +215,24 @@ export function QuoteDetailPage() {
     setMessage(null)
 
     try {
-      const next = await repository.accept(quote.id, { version: quote.version })
+      const next = await repository.accept(quote.id, { version: quote.version, orderNumber: value })
       setQuote(next)
+      setAcceptOpen(false)
       setNotice('accepted')
       setVersionConflict(false)
     } catch (error) {
+      if (error instanceof ApiError) {
+        const detail = error.details.find((item) => item.path === 'orderNumber')
+        if (error.code === 'ORDER_NUMBER_EXISTS' || detail?.code === 'ORDER_NUMBER_EXISTS') {
+          setOrderNumberError(dialogCopy.exists)
+          return
+        }
+        if (detail) {
+          setOrderNumberError(value.length > 50 ? dialogCopy.tooLong : dialogCopy.required)
+          return
+        }
+      }
+      setAcceptOpen(false)
       const mapped = mapQuoteError(error)
       setMessage(quoteBannerMessage(t.quotes, mapped))
       setVersionConflict(mapped.versionConflict || mapped.retryable)
@@ -295,9 +331,7 @@ export function QuoteDetailPage() {
                 <Button
                   type="button"
                   disabled={pending !== null}
-                  onClick={() => {
-                    void acceptQuote()
-                  }}
+                  onClick={openAcceptDialog}
                 >
                   {copy.createDeliveryOrder}
                 </Button>
@@ -307,9 +341,7 @@ export function QuoteDetailPage() {
                   type="button"
                   disabled={!actions.acceptEnabled || pending !== null}
                   aria-describedby={actions.acceptDisabledReason ? 'quote-accept-reason' : undefined}
-                  onClick={() => {
-                    void acceptQuote()
-                  }}
+                  onClick={openAcceptDialog}
                 >
                   {copy.accept}
                 </Button>
@@ -523,6 +555,46 @@ export function QuoteDetailPage() {
         </div>
       ) : null}
 
+      <Dialog
+        open={acceptOpen}
+        title={copy.acceptDialog.title}
+        onClose={() => {
+          if (pending !== 'accept') setAcceptOpen(false)
+        }}
+        closeLabel={t.quotes.closeDialog}
+        className="sm:max-w-md"
+      >
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            void acceptQuote()
+          }}
+        >
+          <TextField
+            id="accept-order-number"
+            label={copy.acceptDialog.orderNumber}
+            placeholder={copy.acceptDialog.placeholder}
+            value={orderNumber}
+            maxLength={50}
+            error={orderNumberError ?? undefined}
+            required
+            autoComplete="off"
+            onChange={(event) => {
+              setOrderNumber(event.target.value)
+              setOrderNumberError(null)
+            }}
+          />
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <Button type="button" variant="secondary" disabled={pending === 'accept'} onClick={() => setAcceptOpen(false)}>
+              {copy.acceptDialog.cancel}
+            </Button>
+            <Button type="submit" disabled={pending === 'accept'}>
+              {pending === 'accept' ? copy.acceptDialog.working : copy.acceptDialog.submit}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
       <ConfirmDialog
         open={confirm === 'reject'}
         title={copy.rejectTitle}
