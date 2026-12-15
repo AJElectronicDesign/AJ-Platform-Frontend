@@ -23,7 +23,7 @@ export function EquivalentLine({
   return (
     <p className={cn('mt-2 text-xs text-ink-muted', className)}>
       {label}: <span className="font-medium tabular-nums text-ink">{formatMoney(value, 'MXN')}</span>
-      <span className="tabular-nums"> · {rateLabel.replace('{rate}', rate)}</span>
+      <span className="whitespace-nowrap tabular-nums"> · {rateLabel.replace('{rate}', rate)}</span>
     </p>
   )
 }
