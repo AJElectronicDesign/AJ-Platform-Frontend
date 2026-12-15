@@ -37,7 +37,7 @@ export interface DashboardSummary {
     ordered: string
     delivered: string
   }[]
-  amounts: { sentQuotes: CurrencyAmounts; pendingDelivery: CurrencyAmounts }
+  amounts: { sentQuotes: CurrencyAmounts; pendingDelivery: CurrencyAmounts; receivable: CurrencyAmounts }
   closingRate: { month: string; accepted: number; rejected: number; expired: number }
   recentActivity: {
     kind: DashboardActivityKind
@@ -47,7 +47,7 @@ export interface DashboardSummary {
     quoteId: string | null
     orderId: string | null
   }[]
-  overdueReceivables: { count: number }
+  overdueReceivables: { count: number; amounts: CurrencyAmounts }
 }
 
 export function dashboardClientName(client: DashboardClient): string {

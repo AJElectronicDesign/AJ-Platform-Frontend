@@ -7,6 +7,7 @@ import {
   progressPercent,
   relativeTime,
   wholeQuantity,
+  type CurrencyAmounts,
   type DashboardActivityKind,
   type DashboardSummary,
 } from '@/features/dashboard/domain/dashboard'
@@ -14,7 +15,7 @@ import { HttpDashboardRepository, type DashboardRepository } from '@/features/da
 import { formatMoney, formatQuoteDate } from '@/features/quotes/presentation/format'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
 import { Container } from '@/shared/components/container'
-import { appDeliveryOrderPath, appQuotePath, appReceivablesFiltered } from '@/shared/constants/paths'
+import { appDeliveryOrderPath, appQuotePath, appReceivablesFiltered, paths } from '@/shared/constants/paths'
 import { useI18n } from '@/shared/i18n'
 import type { DashboardCatalog } from '@/shared/i18n/types'
 import { AppTextStyles } from '@/shared/theme'
@@ -38,6 +39,33 @@ const ACTIVITY_DOTS: Record<DashboardActivityKind, string> = {
   quote_rejected: 'bg-red-400',
   order_created: 'bg-brand-500',
   certificate_issued: 'bg-brand-700',
+}
+
+function AmountColumn({ label, values }: { label: string; values: CurrencyAmounts }) {
+  return (
+    <div className="p-5">
+      <p className={AppTextStyles.bodySm}>{label}</p>
+      <dl className="mt-3 space-y-1">
+        {CURRENCIES.map((currency) => (
+          <div key={currency}>
+            <dt className="sr-only">{label + ' ' + currency}</dt>
+            <dd className="text-2xl font-bold tracking-tight tabular-nums text-ink">
+              {formatMoney(values[currency], currency).replace(' ' + currency, '')}{' '}
+              <span className="text-sm font-medium text-ink-muted">{currency}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+const CURRENCIES = ['MXN', 'USD'] as const
+
+/** Only currencies with an overdue balance, never summed together. */
+function overdueAmounts(values: CurrencyAmounts): string {
+  const shown = CURRENCIES.filter((currency) => Number(values[currency]) > 0)
+  return (shown.length > 0 ? shown : CURRENCIES).map((currency) => formatMoney(values[currency], currency)).join(' · ')
 }
 
 function fill(template: string, values: Record<string, string | number>): string {
@@ -272,33 +300,33 @@ export function DashboardPage({ repository: injected }: { repository?: Dashboard
               </section>
             </div>
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-3">
-              <section className={cn(sectionCard, 'lg:col-span-2')}>
+            <div className="mt-6 grid gap-6 xl:grid-cols-3">
+              <section className={cn(sectionCard, 'xl:col-span-2')}>
                 <div className={sectionHead}>
                   <h3 className={AppTextStyles.h3}>{copy.amountsTitle}</h3>
                 </div>
-                <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                  {(
-                    [
-                      [copy.sentQuotes, summary.amounts.sentQuotes],
-                      [copy.pendingDelivery, summary.amounts.pendingDelivery],
-                    ] as const
-                  ).map(([label, values]) => (
-                    <div key={label} className="p-5">
-                      <p className={AppTextStyles.bodySm}>{label}</p>
-                      <dl className="mt-3 space-y-1">
-                        {(['MXN', 'USD'] as const).map((currency) => (
-                          <div key={currency}>
-                            <dt className="sr-only">{label + ' ' + currency}</dt>
-                            <dd className="text-2xl font-bold tracking-tight tabular-nums text-ink">
-                              {formatMoney(values[currency], currency).replace(' ' + currency, '')}{' '}
-                              <span className="text-sm font-medium text-ink-muted">{currency}</span>
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  ))}
+                <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+                  <AmountColumn label={copy.sentQuotes} values={summary.amounts.sentQuotes} />
+                  <AmountColumn label={copy.pendingDelivery} values={summary.amounts.pendingDelivery} />
+                  <div className="flex flex-col">
+                    <Link
+                      to={paths.appReceivables}
+                      className="block flex-1 transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none"
+                    >
+                      <AmountColumn label={copy.receivable} values={summary.amounts.receivable} />
+                    </Link>
+                    {summary.overdueReceivables.count > 0 ? (
+                      <Link
+                        to={appReceivablesFiltered('overdue')}
+                        className="block px-5 pb-5 text-sm font-semibold text-red-700 hover:text-red-900 hover:underline"
+                      >
+                        {fill(summary.overdueReceivables.count === 1 ? copy.overdueAmountsOne : copy.overdueAmountsMany, {
+                          count: summary.overdueReceivables.count,
+                          amounts: overdueAmounts(summary.overdueReceivables.amounts),
+                        })}
+                      </Link>
+                    ) : null}
+                  </div>
                 </div>
               </section>
 

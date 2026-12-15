@@ -1,0 +1,50 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import type { DashboardSummary } from '@/features/dashboard/domain/dashboard'
+import { DashboardPage } from '@/features/dashboard/presentation/pages/dashboard-page'
+import { I18nProvider } from '@/shared/i18n'
+
+function summary(overdue: DashboardSummary['overdueReceivables']): DashboardSummary {
+  return {
+    kpis: { drafts: 1, sent: 0, expiring: 0, openOrders: 0 },
+    expiringQuotes: [],
+    openOrders: [],
+    amounts: {
+      sentQuotes: { MXN: '0.00', USD: '0.00' },
+      pendingDelivery: { MXN: '0.00', USD: '0.00' },
+      receivable: { MXN: '50128.36', USD: '120.50' },
+    },
+    closingRate: { month: '2026-12', accepted: 0, rejected: 0, expired: 0 },
+    recentActivity: [],
+    overdueReceivables: overdue,
+  }
+}
+
+function renderPage(value: DashboardSummary) {
+  window.localStorage.setItem('aj-locale', 'es')
+  return render(
+    <I18nProvider>
+      <MemoryRouter>
+        <DashboardPage repository={{ summary: vi.fn().mockResolvedValue(value) }} />
+      </MemoryRouter>
+    </I18nProvider>,
+  )
+}
+
+describe('DashboardPage receivable amounts', () => {
+  it('shows Por cobrar per currency and the overdue line', async () => {
+    renderPage(summary({ count: 2, amounts: { MXN: '17021.73', USD: '0.00' } }))
+    const label = await screen.findByText('Por cobrar')
+    expect(label.closest('a')?.getAttribute('href')).toBe('/app/cuentas-por-cobrar')
+    expect(screen.getByText('50,128.36')).toBeTruthy()
+    const overdue = screen.getByText('2 vencidas · 17,021.73 MXN')
+    expect(overdue.getAttribute('href')).toBe('/app/cuentas-por-cobrar?estado=overdue')
+  })
+
+  it('hides the overdue line when nothing is overdue', async () => {
+    renderPage(summary({ count: 0, amounts: { MXN: '0.00', USD: '0.00' } }))
+    await screen.findByText('Por cobrar')
+    expect(screen.queryByText(/vencida/)).toBeNull()
+  })
+})

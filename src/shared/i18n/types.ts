@@ -1329,6 +1329,9 @@ export interface DashboardCatalog {
   amountsTitle: string
   sentQuotes: string
   pendingDelivery: string
+  receivable: string
+  overdueAmountsOne: string
+  overdueAmountsMany: string
   closingTitle: string
   closingCaption: string
   closingEmpty: string

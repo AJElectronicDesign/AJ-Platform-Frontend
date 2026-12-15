@@ -71,6 +71,7 @@ export function parseDashboardSummary(value: unknown): DashboardSummary {
   const source = record(record(value).summary)
   const kpis = record(source.kpis)
   const amountsSource = record(source.amounts)
+  const overdueSource = record(source.overdueReceivables)
   const rate = record(source.closingRate)
   return {
     kpis: {
@@ -104,7 +105,11 @@ export function parseDashboardSummary(value: unknown): DashboardSummary {
         delivered: text(item, 'delivered'),
       }
     }),
-    amounts: { sentQuotes: amounts(amountsSource.sentQuotes), pendingDelivery: amounts(amountsSource.pendingDelivery) },
+    amounts: {
+      sentQuotes: amounts(amountsSource.sentQuotes),
+      pendingDelivery: amounts(amountsSource.pendingDelivery),
+      receivable: amounts(amountsSource.receivable),
+    },
     closingRate: {
       month: text(rate, 'month'),
       accepted: count(rate, 'accepted'),
@@ -122,6 +127,9 @@ export function parseDashboardSummary(value: unknown): DashboardSummary {
         orderId: nullableText(item, 'orderId'),
       }
     }),
-    overdueReceivables: { count: count(record(source.overdueReceivables), 'count') },
+    overdueReceivables: {
+      count: count(overdueSource, 'count'),
+      amounts: amounts(overdueSource.amounts),
+    },
   }
 }
