@@ -161,6 +161,8 @@ export interface DeliveryCertificate {
   issuer: CertificateIssuer | null
   currency: Currency
   includeVat: boolean
+  /** IVA incluido on the order: prices already carry VAT, show only Total. */
+  vatIncluded: boolean
   vatRate: string
   subtotal: string
   vatAmount: string
@@ -289,6 +291,7 @@ export interface CertificateDraft {
   issuer: CertificateIssuer | null
   currency: Currency
   includeVat: boolean
+  vatIncluded: boolean
   vatRate: string
   lines: CertificateDraftLine[]
   subtotal: string

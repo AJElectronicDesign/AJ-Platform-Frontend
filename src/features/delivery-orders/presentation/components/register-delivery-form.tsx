@@ -139,7 +139,7 @@ export function RegisterDeliveryForm({
   const lineFacts = useMemo(() => {
     return new Map(order.lines.map((line) => [line.id, line]))
   }, [order.lines])
-  const preview = previewDeliveryTotals(values.lines, order.includeVat, order.vatRate)
+  const preview = previewDeliveryTotals(values.lines, order.includeVat && !order.vatIncluded, order.vatRate)
   const vatLabel = order.includeVat ? `${copy.vat} (${vatRateToPercent(order.vatRate)}%)` : copy.noVat
 
   function setLineQuantity(orderItemId: string, quantity: string) {
@@ -319,9 +319,13 @@ export function RegisterDeliveryForm({
           <h2 className={AppTextStyles.h3}>{copy.preview}</h2>
           <p className={cn(AppTextStyles.caption, 'mt-2')}>{copy.previewHint}</p>
           <dl className="mt-4 space-y-3">
-            <PreviewRow label={copy.subtotal} value={formatMoney(preview.subtotal, order.currency, detail.none)} />
-            <PreviewRow label={vatLabel} value={formatMoney(preview.vatAmount, order.currency, detail.none)} />
-            <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+            {order.vatIncluded ? null : (
+              <>
+                <PreviewRow label={copy.subtotal} value={formatMoney(preview.subtotal, order.currency, detail.none)} />
+                <PreviewRow label={vatLabel} value={formatMoney(preview.vatAmount, order.currency, detail.none)} />
+              </>
+            )}
+            <div className={cn('flex items-baseline justify-between gap-3', order.vatIncluded ? null : 'border-t border-border pt-3')}>
               <dt className={AppTextStyles.bodyMd}>{copy.total}</dt>
               <dd className="text-lg font-bold tracking-tight text-ink">
                 {formatMoney(preview.total, order.currency, detail.none)}

@@ -35,6 +35,8 @@ export interface CertificateDocument {
   subtotal: string
   vatAmount: string
   total: string
+  /** IVA incluido: prices already carry VAT, so the closing shows only Total. */
+  onlyTotal: boolean
   currency: string
   notes: string
   signedByName: string
@@ -94,6 +96,7 @@ export function buildCertificateDocument(input: {
     subtotal: sheetMoney(input.subtotal ?? priced.subtotal ?? '0'),
     vatAmount: sheetMoney(input.vatAmount ?? priced.vatAmount ?? '0'),
     total: sheetMoney(input.total ?? priced.total ?? '0'),
+    onlyTotal: input.vatIncluded ?? false,
     currency: input.currency,
     notes: input.notes,
     signedByName: input.signedByName,
@@ -126,6 +129,7 @@ export function documentFromCertificate(
     currency: certificate.currency,
     includeVat: certificate.includeVat,
     vatRate: certificate.vatRate,
+    vatIncluded: certificate.vatIncluded,
     issuer: certificate.issuer,
     lines: certificate.lines,
     subtotal: certificate.subtotal,

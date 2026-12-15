@@ -68,14 +68,18 @@ export function CertificateSheet({ document }: { document: CertificateDocument }
       <div className="sheet-closing">
         <table className="sheet-totals">
           <tbody>
-            <tr>
-              <td>{copy.subtotal}</td>
-              <td className="sheet-totals-amount">{document.subtotal}</td>
-            </tr>
-            <tr>
-              <td>{copy.vat}</td>
-              <td className="sheet-totals-amount">{document.vatAmount}</td>
-            </tr>
+            {document.onlyTotal ? null : (
+              <>
+                <tr>
+                  <td>{copy.subtotal}</td>
+                  <td className="sheet-totals-amount">{document.subtotal}</td>
+                </tr>
+                <tr>
+                  <td>{copy.vat}</td>
+                  <td className="sheet-totals-amount">{document.vatAmount}</td>
+                </tr>
+              </>
+            )}
             <tr className="sheet-totals-grand">
               <td>{copy.total}</td>
               <td className="sheet-totals-amount">{document.total}</td>

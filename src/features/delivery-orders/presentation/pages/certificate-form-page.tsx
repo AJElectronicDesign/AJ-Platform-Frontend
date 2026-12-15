@@ -232,6 +232,7 @@ export function CertificateFormPage({ mode }: { mode: 'create' | 'edit' }) {
             total={priced.total}
             includeVat={order.includeVat || order.vatIncluded}
             vatPercent={vatRateToPercent(order.vatRate)}
+            onlyTotal={order.vatIncluded}
           />
         </form>
       )}
