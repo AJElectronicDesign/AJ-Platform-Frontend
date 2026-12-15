@@ -167,8 +167,8 @@ function drawLine(
   description.forEach((part, index) => {
     page.drawText(part, { x: cols.desc + mm(2), y: y - mm(index * 4), size: 8, font, color: BLACK })
   })
-  drawRight(page, line.unitPrice, cols.amount - mm(2), y, font, 8, BLACK)
-  drawRight(page, line.amount, right - mm(2), y, bold, 8, BLACK)
+  center(page, line.unitPrice, cols.price, cols.amount, y, font, 8)
+  center(page, line.amount, cols.amount, right, y, bold, 8)
   return cursor + heightMm
 }
 
@@ -239,9 +239,7 @@ function drawClosing(
     }
   }
 
-  y += 10
-  signLine(y)
-  y += 4.5
+  y += 12
   for (const line of [
     `${copy.signed}: ${document.signedByName}`,
     `${copy.email}: ${document.signedByEmail}`,

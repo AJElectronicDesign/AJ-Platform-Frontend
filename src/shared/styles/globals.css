@@ -853,3 +853,8 @@
   text-align: center;
   font-size: 9pt;
 }
+
+.quote-sheet .sheet-table .certificate-num {
+  text-align: center;
+  white-space: nowrap;
+}

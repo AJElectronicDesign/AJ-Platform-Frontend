@@ -57,10 +57,10 @@ export function CertificateSheet({ document }: { document: CertificateDocument }
           {document.lines.map((line) => (
             <tr key={line.position}>
               <td className="sheet-item">{line.position}</td>
-              <td className="sheet-num">{line.quantity}</td>
+              <td className="certificate-num">{line.quantity}</td>
               <td>{line.description}</td>
-              <td className="sheet-num">{line.unitPrice}</td>
-              <td className="sheet-num sheet-strong">{line.amount}</td>
+              <td className="certificate-num">{line.unitPrice}</td>
+              <td className="certificate-num sheet-strong">{line.amount}</td>
             </tr>
           ))}
         </tbody>
@@ -85,7 +85,6 @@ export function CertificateSheet({ document }: { document: CertificateDocument }
         <p className="sheet-notes-label certificate-note-label">{copy.note}:</p>
         <p className="certificate-note whitespace-pre-wrap">{document.notes}</p>
         <div className="certificate-sign">
-          <span className="certificate-sign-line" />
           <p>{`${copy.signed}: ${document.signedByName}`}</p>
           <p>{`${copy.email}: ${document.signedByEmail}`}</p>
           <p>{`${copy.signedDate}: ${document.signedAtLabel}`}</p>
