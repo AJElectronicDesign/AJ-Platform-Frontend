@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Currency } from '@/features/clients/domain/client'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
+import { EquivalentLine } from '@/features/quotes/presentation/components/equivalent-line'
 import { formatMoney } from '@/features/quotes/presentation/format'
+import { useUsdMxnRate, type UsdMxnLoader } from '@/features/quotes/presentation/use-usd-mxn-rate'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import {
   CURRENCIES,
@@ -37,7 +39,17 @@ function splitMoney(amount: string, currency: Currency): string {
   return formatMoney(amount, currency).replace(' ' + currency, '')
 }
 
-function TotalsCard({ title, values, emphasis }: { title: string; values: Record<Currency, string>; emphasis?: boolean }) {
+function TotalsCard({
+  title,
+  values,
+  emphasis,
+  footer,
+}: {
+  title: string
+  values: Record<Currency, string>
+  emphasis?: boolean
+  footer?: ReactNode
+}) {
   return (
     <div className="rounded-3xl border border-border bg-white p-5 shadow-sm">
       <p className={cn(AppTextStyles.microLabel, 'text-ink-muted')}>{title}</p>
@@ -51,6 +63,7 @@ function TotalsCard({ title, values, emphasis }: { title: string; values: Record
           </div>
         ))}
       </dl>
+      {footer}
     </div>
   )
 }
@@ -143,9 +156,13 @@ function ReceivablesTable({
   )
 }
 
-export function ReceivablesPage({ repository: injected }: { repository?: ReceivableRepository } = {}) {
+export function ReceivablesPage({
+  repository: injected,
+  rateLoader,
+}: { repository?: ReceivableRepository; rateLoader?: UsdMxnLoader } = {}) {
   const { t } = useI18n()
   const copy = t.receivables
+  const rate = useUsdMxnRate(rateLoader)
   const defaultRepository = useReceivableRepository()
   const repository = injected ?? defaultRepository
   const [searchParams, setSearchParams] = useSearchParams()
@@ -216,8 +233,17 @@ export function ReceivablesPage({ repository: injected }: { repository?: Receiva
 
       {list ? (
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:max-w-3xl">
-          <TotalsCard title={copy.total} values={list.totals.total} />
-          <TotalsCard title={copy.owed} values={list.totals.owed} emphasis />
+          <TotalsCard
+            title={copy.total}
+            values={list.totals.total}
+            footer={<EquivalentLine amounts={list.totals.total} rate={rate} label={copy.equivalent} rateLabel={copy.rate} />}
+          />
+          <TotalsCard
+            title={copy.owed}
+            values={list.totals.owed}
+            emphasis
+            footer={<EquivalentLine amounts={list.totals.owed} rate={rate} label={copy.equivalent} rateLabel={copy.rate} />}
+          />
         </div>
       ) : null}
 

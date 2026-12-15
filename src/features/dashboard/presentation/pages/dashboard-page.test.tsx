@@ -21,12 +21,15 @@ function summary(overdue: DashboardSummary['overdueReceivables']): DashboardSumm
   }
 }
 
-function renderPage(value: DashboardSummary) {
+function renderPage(value: DashboardSummary, rate: string | null = '17.95') {
   window.localStorage.setItem('aj-locale', 'es')
   return render(
     <I18nProvider>
       <MemoryRouter>
-        <DashboardPage repository={{ summary: vi.fn().mockResolvedValue(value) }} />
+        <DashboardPage
+          repository={{ summary: vi.fn().mockResolvedValue(value) }}
+          rateLoader={() => (rate ? Promise.resolve({ rate }) : Promise.reject(new Error('down')))}
+        />
       </MemoryRouter>
     </I18nProvider>,
   )
@@ -46,5 +49,16 @@ describe('DashboardPage receivable amounts', () => {
     renderPage(summary({ count: 0, amounts: { MXN: '0.00', USD: '0.00' } }))
     await screen.findByText('Por cobrar')
     expect(screen.queryByText(/vencida/)).toBeNull()
+  })
+
+  it('shows the MXN equivalent with the rate and hides it without a rate', async () => {
+    const first = renderPage(summary({ count: 0, amounts: { MXN: '0.00', USD: '0.00' } }))
+    expect(await screen.findByText('52,291.34 MXN')).toBeTruthy()
+    expect(screen.getAllByText('· TC 17.95')).toHaveLength(3)
+    first.unmount()
+    renderPage(summary({ count: 0, amounts: { MXN: '0.00', USD: '0.00' } }), null)
+    await screen.findByText('Por cobrar')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByText(/Equivalente/)).toBeNull()
   })
 })

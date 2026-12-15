@@ -1332,6 +1332,8 @@ export interface DashboardCatalog {
   receivable: string
   overdueAmountsOne: string
   overdueAmountsMany: string
+  equivalent: string
+  rate: string
   closingTitle: string
   closingCaption: string
   closingEmpty: string
@@ -1349,6 +1351,8 @@ export interface ReceivablesCatalog {
   title: string
   total: string
   owed: string
+  equivalent: string
+  rate: string
   search: string
   searchPlaceholder: string
   status: string

@@ -55,7 +55,7 @@ function renderPage(repo: ReceivableRepository, url = '/app/cuentas-por-cobrar')
   return render(
     <I18nProvider>
       <MemoryRouter initialEntries={[url]}>
-        <ReceivablesPage repository={repo} />
+        <ReceivablesPage repository={repo} rateLoader={() => Promise.resolve({ rate: '17.954' })} />
       </MemoryRouter>
     </I18nProvider>,
   )
@@ -69,6 +69,8 @@ describe('ReceivablesPage', () => {
     expect(rows[2]?.textContent).toContain('OC-2026-118')
     expect(within(rows[2] as HTMLElement).getByText('Vencida')).toBeTruthy()
     expect(screen.getByText('Total que se debe')).toBeTruthy()
+    expect(await screen.findByText('196,877.50 MXN')).toBeTruthy()
+    expect(screen.getAllByText('· TC 17.95')).toHaveLength(2)
   })
 
   it('filters overdue from the URL', async () => {

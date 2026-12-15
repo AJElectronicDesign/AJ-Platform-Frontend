@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { DeliveryOrderStatusBadge } from '@/features/delivery-orders/presentation/components/delivery-order-status-badge'
 import {
@@ -12,7 +12,9 @@ import {
   type DashboardSummary,
 } from '@/features/dashboard/domain/dashboard'
 import { HttpDashboardRepository, type DashboardRepository } from '@/features/dashboard/infrastructure/http-dashboard-repository'
+import { EquivalentLine } from '@/features/quotes/presentation/components/equivalent-line'
 import { formatMoney, formatQuoteDate } from '@/features/quotes/presentation/format'
+import { useUsdMxnRate, type UsdMxnLoader } from '@/features/quotes/presentation/use-usd-mxn-rate'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
 import { Container } from '@/shared/components/container'
 import { appDeliveryOrderPath, appQuotePath, appReceivablesFiltered, paths } from '@/shared/constants/paths'
@@ -41,7 +43,7 @@ const ACTIVITY_DOTS: Record<DashboardActivityKind, string> = {
   certificate_issued: 'bg-brand-700',
 }
 
-function AmountColumn({ label, values }: { label: string; values: CurrencyAmounts }) {
+function AmountColumn({ label, values, footer }: { label: string; values: CurrencyAmounts; footer?: ReactNode }) {
   return (
     <div className="p-5">
       <p className={AppTextStyles.bodySm}>{label}</p>
@@ -56,6 +58,7 @@ function AmountColumn({ label, values }: { label: string; values: CurrencyAmount
           </div>
         ))}
       </dl>
+      {footer}
     </div>
   )
 }
@@ -96,9 +99,16 @@ function whenLabel(copy: DashboardCatalog, at: string, locale: string, now: Date
   }
 }
 
-export function DashboardPage({ repository: injected }: { repository?: DashboardRepository } = {}) {
+export function DashboardPage({
+  repository: injected,
+  rateLoader,
+}: { repository?: DashboardRepository; rateLoader?: UsdMxnLoader } = {}) {
   const { t, locale } = useI18n()
   const copy = t.dashboard
+  const usdMxnRate = useUsdMxnRate(rateLoader)
+  const equivalent = (values: CurrencyAmounts) => (
+    <EquivalentLine amounts={values} rate={usdMxnRate} label={copy.equivalent} rateLabel={copy.rate} />
+  )
   const navigate = useNavigate()
   const [repository] = useState<DashboardRepository>(() => injected ?? new HttpDashboardRepository())
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
@@ -306,14 +316,18 @@ export function DashboardPage({ repository: injected }: { repository?: Dashboard
                   <h3 className={AppTextStyles.h3}>{copy.amountsTitle}</h3>
                 </div>
                 <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
-                  <AmountColumn label={copy.sentQuotes} values={summary.amounts.sentQuotes} />
-                  <AmountColumn label={copy.pendingDelivery} values={summary.amounts.pendingDelivery} />
+                  <AmountColumn label={copy.sentQuotes} values={summary.amounts.sentQuotes} footer={equivalent(summary.amounts.sentQuotes)} />
+                  <AmountColumn
+                    label={copy.pendingDelivery}
+                    values={summary.amounts.pendingDelivery}
+                    footer={equivalent(summary.amounts.pendingDelivery)}
+                  />
                   <div className="flex flex-col">
                     <Link
                       to={paths.appReceivables}
                       className="block flex-1 transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none"
                     >
-                      <AmountColumn label={copy.receivable} values={summary.amounts.receivable} />
+                      <AmountColumn label={copy.receivable} values={summary.amounts.receivable} footer={equivalent(summary.amounts.receivable)} />
                     </Link>
                     {summary.overdueReceivables.count > 0 ? (
                       <Link

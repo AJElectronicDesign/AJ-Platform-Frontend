@@ -32,6 +32,8 @@ export const dashboard: DashboardCatalog = {
   receivable: 'Receivable',
   overdueAmountsOne: '1 overdue · {amounts}',
   overdueAmountsMany: '{count} overdue · {amounts}',
+  equivalent: 'Equivalent',
+  rate: 'Rate {rate}',
   closingTitle: 'Closing rate this month',
   closingCaption: '{accepted} accepted out of {closed}',
   closingEmpty: 'No closed quotes this month.',
