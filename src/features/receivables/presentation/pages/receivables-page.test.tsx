@@ -20,6 +20,7 @@ const late: Receivable = {
   invoiceNumber: 'aj-140',
   paymentComplement: null,
   isPaid: false,
+  paidSource: null,
   overdue: true,
   createdAt: '2026-09-10T10:00:00.000Z',
   version: 'AAAAAAAAAAE=',
@@ -34,12 +35,14 @@ const paid: Receivable = {
   paidAmount: '8450.00',
   balance: '0.00',
   isPaid: true,
+  paidSource: 'auto',
   overdue: false,
   createdAt: '2026-09-01T10:00:00.000Z',
 }
 
-function repository(): ReceivableRepository & { save: ReturnType<typeof vi.fn> } {
-  const detail: ReceivableDetail = { ...late, payments: [{ id: 'p1', paidAt: '2026-11-12', amount: '15000.00' }] }
+function repository(
+  detail: ReceivableDetail = { ...late, payments: [{ id: 'p1', paidAt: '2026-11-12', amount: '15000.00' }] },
+): ReceivableRepository & { save: ReturnType<typeof vi.fn> } {
   return {
     list: vi.fn().mockResolvedValue({
       items: [late, paid],
@@ -84,6 +87,7 @@ describe('ReceivablesPage', () => {
     renderPage(repo)
     fireEvent.click(await screen.findByText('OC-2026-118'))
     const add = await screen.findByRole('button', { name: 'Agregar abono' })
+    expect((screen.getByLabelText('¿Pagado?') as HTMLInputElement).checked).toBe(false)
     fireEvent.click(add)
     const amounts = screen.getAllByLabelText('Monto')
     fireEvent.change(amounts[amounts.length - 1] as HTMLElement, { target: { value: '40000' } })
@@ -91,13 +95,48 @@ describe('ReceivablesPage', () => {
     expect(await screen.findByText('El abono no puede ser mayor al saldo')).toBeTruthy()
     expect(repo.save).not.toHaveBeenCalled()
     fireEvent.change(screen.getAllByLabelText('Monto')[1] as HTMLElement, { target: { value: '30200' } })
+    expect((screen.getByLabelText('¿Pagado?') as HTMLInputElement).checked).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(repo.save).toHaveBeenCalledTimes(1))
+    expect(repo.save.mock.calls[0]?.[1]).not.toHaveProperty('isPaid')
     expect(repo.save.mock.calls[0]?.[1]).toMatchObject({
       payments: [
         { id: 'p1', paidAt: '2026-11-12', amount: '15000.00' },
         { amount: '30200' },
       ],
     })
+  })
+  it('clears an automatic mark when an abono is removed and keeps a manual one', async () => {
+    const auto: ReceivableDetail = {
+      ...late,
+      paidAmount: '45200.00',
+      balance: '0.00',
+      isPaid: true,
+      paidSource: 'auto',
+      payments: [
+        { id: 'p1', paidAt: '2026-11-12', amount: '15000.00' },
+        { id: 'p2', paidAt: '2026-11-20', amount: '30200.00' },
+      ],
+    }
+    renderPage(repository(auto))
+    fireEvent.click(await screen.findByText('OC-2026-118'))
+    const box = (await screen.findByLabelText('¿Pagado?')) as HTMLInputElement
+    expect(box.checked).toBe(true)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar abono' })[1] as HTMLElement)
+    expect((screen.getByLabelText('¿Pagado?') as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('sends a manual mark only when the checkbox is used', async () => {
+    const manual: ReceivableDetail = { ...late, isPaid: true, paidSource: 'manual', balance: '0.00', payments: [] }
+    const repo = repository(manual)
+    renderPage(repo)
+    fireEvent.click(await screen.findByText('OC-2026-118'))
+    const box = (await screen.findByLabelText('¿Pagado?')) as HTMLInputElement
+    expect(box.checked).toBe(true)
+    fireEvent.click(box)
+    expect((screen.getByLabelText('¿Pagado?') as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(repo.save).toHaveBeenCalledTimes(1))
+    expect(repo.save.mock.calls[0]?.[1]).toMatchObject({ isPaid: false })
   })
 })

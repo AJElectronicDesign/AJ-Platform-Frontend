@@ -26,6 +26,7 @@ function receivable(overrides: Partial<Receivable>): Receivable {
     invoiceNumber: null,
     paymentComplement: null,
     isPaid: false,
+    paidSource: null,
     overdue: false,
     createdAt: '2026-10-01T10:00:00.000Z',
     version: 'AAAAAAAAAAE=',

@@ -29,10 +29,14 @@ export interface Receivable {
   invoiceNumber: string | null
   paymentComplement: string | null
   isPaid: boolean
+  /** auto: payments cover the total. manual: the user marked it. Null when not paid. */
+  paidSource: PaidSource | null
   overdue: boolean
   createdAt: string
   version: string
 }
+
+export type PaidSource = 'auto' | 'manual'
 
 export interface ReceivableDetail extends Receivable {
   payments: ReceivablePayment[]
@@ -48,7 +52,8 @@ export interface ReceivableList {
 export interface SaveReceivablePayload {
   invoiceNumber: string | null
   paymentComplement: string | null
-  isPaid: boolean
+  /** Only when the user changed the checkbox. */
+  isPaid?: boolean
   payments: { id?: string; paidAt: string; amount: string }[]
   version: string
 }

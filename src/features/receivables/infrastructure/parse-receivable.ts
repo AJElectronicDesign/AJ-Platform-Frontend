@@ -79,6 +79,7 @@ export function parseReceivable(value: unknown): Receivable {
     invoiceNumber: nullableText(source, 'invoiceNumber'),
     paymentComplement: nullableText(source, 'paymentComplement'),
     isPaid: flag(source, 'isPaid'),
+    paidSource: source.paidSource === 'auto' || source.paidSource === 'manual' ? source.paidSource : null,
     overdue: flag(source, 'overdue'),
     createdAt: text(source, 'createdAt'),
     version: text(source, 'version'),

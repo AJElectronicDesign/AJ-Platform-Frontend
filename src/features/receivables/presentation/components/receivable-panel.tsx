@@ -63,7 +63,7 @@ export function ReceivablePanel({
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [paymentComplement, setPaymentComplement] = useState('')
-  const [isPaid, setIsPaid] = useState(false)
+  const [manualPaid, setManualPaid] = useState<boolean | null>(null)
   const [payments, setPayments] = useState<DraftPayment[]>([])
   const [errors, setErrors] = useState<Record<string, PaymentErrors>>({})
   const [banner, setBanner] = useState<string | null>(null)
@@ -78,7 +78,7 @@ export function ReceivablePanel({
         setDetail(next)
         setInvoiceNumber(next.invoiceNumber ?? '')
         setPaymentComplement(next.paymentComplement ?? '')
-        setIsPaid(next.isPaid)
+        setManualPaid(null)
         setPayments(next.payments.map((payment) => ({ key: nextKey(), id: payment.id, paidAt: payment.paidAt, amount: payment.amount })))
         setLoadState('ready')
       })
@@ -99,7 +99,10 @@ export function ReceivablePanel({
 
   const validAmounts = payments.filter((payment) => isPaymentAmount(payment.amount)).map((payment) => payment.amount.trim())
   const paid = sumMoney(validAmounts)
-  const balance = detail ? (isPaid ? '0.00' : maxZero(subtractMoney(detail.total, paid))) : '0.00'
+  const remaining = detail ? maxZero(subtractMoney(detail.total, paid)) : '0.00'
+  const covered = detail !== null && !isZeroMoney(detail.total) && isZeroMoney(remaining)
+  const isPaid = covered || (manualPaid ?? (detail !== null && detail.isPaid && detail.paidSource !== 'auto'))
+  const balance = isPaid ? '0.00' : remaining
 
   function patchPayment(key: string, patch: Partial<DraftPayment>) {
     setPayments((current) => current.map((payment) => (payment.key === key ? { ...payment, ...patch } : payment)))
@@ -138,7 +141,7 @@ export function ReceivablePanel({
       const saved = await repository.save(orderId, {
         invoiceNumber: invoiceNumber.trim() || null,
         paymentComplement: paymentComplement.trim() || null,
-        isPaid,
+        ...(manualPaid !== null ? { isPaid: manualPaid } : {}),
         payments: payments.map((payment) => ({
           ...(payment.id ? { id: payment.id } : {}),
           paidAt: payment.paidAt,
@@ -234,7 +237,7 @@ export function ReceivablePanel({
                   />
                 </div>
                 <label className="flex items-center gap-2 text-sm font-medium text-ink">
-                  <input type="checkbox" className={checkboxClass} checked={isPaid} onChange={(event) => setIsPaid(event.target.checked)} />
+                  <input type="checkbox" className={checkboxClass} checked={isPaid} onChange={(event) => setManualPaid(event.target.checked)} />
                   {panel.isPaid}
                 </label>
                 <dl className="grid gap-4 rounded-2xl border border-border bg-surface-muted p-4 sm:grid-cols-3">
@@ -365,6 +368,10 @@ export function ReceivablePanel({
       </aside>
     </div>
   )
+}
+
+function isZeroMoney(value: string): boolean {
+  return /^-?0*(\.0*)?$/.test(value.trim())
 }
 
 function maxZero(value: string): string {
