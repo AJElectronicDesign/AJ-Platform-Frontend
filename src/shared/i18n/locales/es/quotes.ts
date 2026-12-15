@@ -89,8 +89,6 @@ export const quotes: QuotesCatalog = {
     addComponents: 'Agregar componentes',
     addPcb: 'Agregar PCB',
     addAssembly: 'Agregar ensamble',
-    addComponentsAll: 'Agregar componentes a todas',
-    addPcbAll: 'Agregar PCB a todas',
     factors: 'Factores',
     ivaFactor: 'Factor de IVA',
     isrFactor: 'Factor de ISR',

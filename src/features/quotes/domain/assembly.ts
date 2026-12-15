@@ -525,29 +525,24 @@ export function withCardFlags(form: AssemblyFormValues, cards: CardFormValues[])
   }
 }
 
+export type CardPart = 'includeComponents' | 'includePcb' | 'includeAssembly'
+
+/** "Agregar componentes", "Agregar PCB" and "Agregar ensamble" are checked while every card has that part. */
+export function allCards(form: AssemblyFormValues, part: CardPart): boolean {
+  return form.cards.length > 0 && form.cards.every((card) => card[part])
+}
+
+/** True when turning the part off would leave no card. */
+export function emptiesCards(form: AssemblyFormValues, part: CardPart): boolean {
+  return allCards(form, part) && form.cards.every((card) => !cardHasParts({ ...card, [part]: false }))
+}
+
 /**
- * "Agregar componentes" / "Agregar PCB" above the cards apply to every card.
- * A card left with no part is removed; the change is ignored if no card would remain.
+ * The switches in "Datos de la cotización" apply to every card. A card left with
+ * no part is removed; the change is ignored if no card would remain.
  */
-export function applyPartToAllCards(
-  form: AssemblyFormValues,
-  part: 'includeComponents' | 'includePcb',
-  value: boolean,
-): AssemblyFormValues {
+export function applyPartToAllCards(form: AssemblyFormValues, part: CardPart, value: boolean): AssemblyFormValues {
   const cards = form.cards.map((card) => ({ ...card, [part]: value })).filter(cardHasParts)
   if (cards.length === 0) return form
   return withCardFlags(form, cards)
-}
-
-/** One card's part. Turning off its last part removes the card, unless it is the only card. */
-export function setCardPart(
-  form: AssemblyFormValues,
-  cardKey: string,
-  part: 'includeComponents' | 'includePcb' | 'includeAssembly',
-  value: boolean,
-): AssemblyFormValues {
-  const cards = form.cards.map((card) => (card.key === cardKey ? { ...card, [part]: value } : card))
-  const kept = cards.filter(cardHasParts)
-  if (kept.length === 0) return form
-  return withCardFlags(form, kept)
 }

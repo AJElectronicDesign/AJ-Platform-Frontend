@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyPartToAllCards, emptyAssemblyForm, emptyCard, setCardPart } from '@/features/quotes/domain/assembly'
+import { allCards, applyPartToAllCards, emptiesCards, emptyAssemblyForm, emptyCard } from '@/features/quotes/domain/assembly'
 
 function twoCards() {
   const form = emptyAssemblyForm()
@@ -8,43 +8,33 @@ function twoCards() {
 }
 
 describe('card parts', () => {
-  it('turns off only the assembly of one card and keeps the rest', () => {
-    const form = twoCards()
-    const next = setCardPart(form, form.cards[0]!.key, 'includeAssembly', false)
-    expect(next.cards).toHaveLength(2)
-    expect(next.cards[0]).toMatchObject({ includeComponents: true, includePcb: true, includeAssembly: false })
-    expect(next.cards[1]).toMatchObject({ includeComponents: true, includePcb: true, includeAssembly: true })
+  it('turns a part off and on again on every card', () => {
+    const off = applyPartToAllCards(twoCards(), 'includeAssembly', false)
+    expect(off.cards.every((card) => !card.includeAssembly && card.includeComponents && card.includePcb)).toBe(true)
+    expect(allCards(off, 'includeAssembly')).toBe(false)
+    const on = applyPartToAllCards(off, 'includeAssembly', true)
+    expect(on.cards.every((card) => card.includeAssembly)).toBe(true)
   })
 
-  it('removes a card left without parts, but never the only card', () => {
-    let form = twoCards()
-    const key = form.cards[1]!.key
-    form = setCardPart(form, key, 'includeComponents', false)
-    form = setCardPart(form, key, 'includePcb', false)
-    form = setCardPart(form, key, 'includeAssembly', false)
-    expect(form.cards.map((card) => card.name)).toEqual(['Tarjeta 1'])
-
-    const only = form.cards[0]!.key
-    form = setCardPart(form, only, 'includeComponents', false)
-    form = setCardPart(form, only, 'includePcb', false)
-    const same = setCardPart(form, only, 'includeAssembly', false)
-    expect(same).toBe(form)
-    expect(same.cards[0]?.includeAssembly).toBe(true)
+  it('shows a part checked only while every card has it, and checking it adds it back to all', () => {
+    const form = twoCards()
+    form.cards[1]!.includePcb = false
+    expect(allCards(form, 'includePcb')).toBe(false)
+    const on = applyPartToAllCards(form, 'includePcb', true)
+    expect(on.cards.every((card) => card.includePcb)).toBe(true)
+    expect(on.includePcb).toBe(true)
   })
 
-  it('applies a part to every card and follows the cards in the quote flags', () => {
+  it('removes a card left without parts and never removes the last one', () => {
     const form = twoCards()
-    form.cards[1]!.includeAssembly = false
-    const off = applyPartToAllCards(form, 'includePcb', false)
-    expect(off.cards.every((card) => !card.includePcb)).toBe(true)
-    expect(off.includePcb).toBe(false)
-    expect(off.includeComponents).toBe(true)
+    form.cards[1]!.includeComponents = false
+    form.cards[1]!.includePcb = false
+    const next = applyPartToAllCards(form, 'includeAssembly', false)
+    expect(next.cards.map((card) => card.name)).toEqual(['Tarjeta 1'])
 
-    const noComponents = applyPartToAllCards(off, 'includeComponents', false)
-    expect(noComponents.cards.map((card) => card.name)).toEqual(['Tarjeta 1'])
-
-    const back = applyPartToAllCards(noComponents, 'includePcb', true)
-    expect(back.includePcb).toBe(true)
-    expect(back.cards[0]?.includePcb).toBe(true)
+    const only = applyPartToAllCards(next, 'includeComponents', false)
+    expect(only.cards[0]).toMatchObject({ includeComponents: false, includePcb: true, includeAssembly: false })
+    expect(emptiesCards(only, 'includePcb')).toBe(true)
+    expect(applyPartToAllCards(only, 'includePcb', false)).toBe(only)
   })
 })

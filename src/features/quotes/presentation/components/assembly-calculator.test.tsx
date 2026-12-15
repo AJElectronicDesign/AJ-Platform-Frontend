@@ -56,7 +56,7 @@ describe('AssemblyCalculator', () => {
     expect(screen.getByRole('checkbox', { name: es.assembly.addComponents })).toHaveProperty('checked', true)
     expect(screen.getByRole('checkbox', { name: es.assembly.addPcb })).toHaveProperty('checked', true)
     expect(screen.getByRole('checkbox', { name: es.assembly.addAssembly })).toHaveProperty('checked', true)
-    expect(screen.queryByRole('checkbox', { name: es.assembly.addComponentsAll })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: es.assembly.addAssembly }).id).toBe('quote-add-assembly')
     expect(screen.getAllByDisplayValue('1.16').every((field) => field.hasAttribute('readonly'))).toBe(true)
     expect(screen.queryByText(es.assembly.calcLines)).toBeNull()
     expect(screen.queryByText(es.assembly.manualItems)).toBeNull()

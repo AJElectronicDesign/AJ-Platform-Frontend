@@ -5,7 +5,9 @@ import type { Currency } from '@/features/clients/domain/client'
 import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
 import {
   ajComponentsFor,
+  allCards,
   applyPartToAllCards,
+  emptiesCards,
   applySellRate,
   ASSEMBLY_LAYER_VALUES,
   defaultPricingProfile,
@@ -14,7 +16,6 @@ import {
   newDigikeyRow,
   PCB_COLOR_VALUES,
   PCB_LAYER_VALUES,
-  setCardPart,
   type AssemblyCalculation,
   type AssemblyFormValues,
   type CardFormValues,
@@ -172,14 +173,18 @@ export function AssemblyCalculator({
                 <span className={cn(AppTextStyles.caption, 'mt-1 block')}>{copy.addVatHint}</span>
               </span>
             </label>
-            {assembly.cards.length > 1 ? <label className="flex items-start gap-3">
-              <input id="quote-add-components" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={assembly.cards.length > 0 && assembly.cards.every((item) => item.includeComponents)} disabled={disabled} onChange={(event) => onChange(applyPartToAllCards(assembly, 'includeComponents', event.target.checked))} />
-              <span className={AppTextStyles.label}>{copy.addComponentsAll}</span>
-            </label> : null}
-            {assembly.cards.length > 1 ? <label className="flex items-start gap-3">
-              <input id="quote-add-pcb" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={assembly.cards.length > 0 && assembly.cards.every((item) => item.includePcb)} disabled={disabled} onChange={(event) => onChange(applyPartToAllCards(assembly, 'includePcb', event.target.checked))} />
-              <span className={AppTextStyles.label}>{copy.addPcbAll}</span>
-            </label> : null}
+            <label className="flex items-start gap-3">
+              <input id="quote-add-components" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={allCards(assembly, 'includeComponents')} disabled={disabled || emptiesCards(assembly, 'includeComponents')} onChange={(event) => onChange(applyPartToAllCards(assembly, 'includeComponents', event.target.checked))} />
+              <span className={AppTextStyles.label}>{copy.addComponents}</span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input id="quote-add-pcb" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={allCards(assembly, 'includePcb')} disabled={disabled || emptiesCards(assembly, 'includePcb')} onChange={(event) => onChange(applyPartToAllCards(assembly, 'includePcb', event.target.checked))} />
+              <span className={AppTextStyles.label}>{copy.addPcb}</span>
+            </label>
+            <label className="flex items-start gap-3">
+              <input id="quote-add-assembly" type="checkbox" className="mt-1 size-4 accent-brand-700" checked={allCards(assembly, 'includeAssembly')} disabled={disabled || emptiesCards(assembly, 'includeAssembly')} onChange={(event) => onChange(applyPartToAllCards(assembly, 'includeAssembly', event.target.checked))} />
+              <span className={AppTextStyles.label}>{copy.addAssembly}</span>
+            </label>
           </div>
           <div className="assembly-fields mt-4">
             <TextField id="assembly-iva-factor" label={copy.ivaFactor} value={iva} readOnly hint={copy.ivaLocked} inputClassName={calcClass} />
@@ -203,7 +208,7 @@ export function AssemblyCalculator({
           </div>
         </section>
 
-        {card ? <CardEditor card={card} index={index} currency={currency} disabled={disabled} fieldErrors={fieldErrors} copy={copy} money={money} onChange={patchCard} onFactorsEdited={onFactorsEdited} assembly={assembly} onAssembly={patch} onPcbFile={onPcbFile} onlyCard={assembly.cards.length === 1} onPart={(part, value) => { const next = setCardPart(assembly, card.key, part, value); onChange(next); if (next.cards.length < assembly.cards.length) setActive(0) }} /> : null}
+        {card ? <CardEditor card={card} index={index} currency={currency} disabled={disabled} fieldErrors={fieldErrors} copy={copy} money={money} onChange={patchCard} onFactorsEdited={onFactorsEdited} assembly={assembly} onAssembly={patch} onPcbFile={onPcbFile} /> : null}
       </div>
     </div>
   )
@@ -221,8 +226,6 @@ function CardEditor({
   assembly,
   onAssembly,
   onPcbFile,
-  onlyCard = false,
-  onPart,
 }: {
   card: CardFormValues
   index: number
@@ -236,12 +239,7 @@ function CardEditor({
   assembly: AssemblyFormValues
   onAssembly: (partial: Partial<AssemblyFormValues>) => void
   onPcbFile?: (cardKey: string, file: File) => void
-  onlyCard?: boolean
-  onPart: (part: 'includeComponents' | 'includePcb' | 'includeAssembly', value: boolean) => void
 }) {
-  const parts = [card.includeComponents, card.includePcb, card.includeAssembly].filter(Boolean).length
-  /** The only card keeps at least one part. Turning off the last part of another card removes it. */
-  const keepsLast = (included: boolean) => onlyCard && included && parts === 1
   const base = `assembly.cards.${index}`
   const pendingDigikey = card.components.pendingDigikeyUsd
   const ivaFactor = assembly.addVat ? '1.16' : '1'
@@ -290,20 +288,6 @@ function CardEditor({
     <section className="space-y-6 rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
       <div className="assembly-fields">
         <TextField id={quoteFieldId(`${base}.name`)} label={copy.cardName} className="field-span-2" value={card.name} disabled={disabled} error={fieldErrors[`${base}.name`]} onChange={(event) => onChange({ name: event.target.value })} />
-      </div>
-      <div className="flex flex-wrap gap-x-8 gap-y-3">
-        <label className="flex items-start gap-3">
-          <input id={`card-components-${card.key}`} type="checkbox" className="mt-1 size-4 accent-brand-700" checked={card.includeComponents} disabled={disabled || keepsLast(card.includeComponents)} onChange={(event) => onPart('includeComponents', event.target.checked)} />
-          <span className={AppTextStyles.label}>{copy.addComponents}</span>
-        </label>
-        <label className="flex items-start gap-3">
-          <input id={`card-pcb-${card.key}`} type="checkbox" className="mt-1 size-4 accent-brand-700" checked={card.includePcb} disabled={disabled || keepsLast(card.includePcb)} onChange={(event) => onPart('includePcb', event.target.checked)} />
-          <span className={AppTextStyles.label}>{copy.addPcb}</span>
-        </label>
-        <label className="flex items-start gap-3">
-          <input id={`card-assembly-${card.key}`} type="checkbox" className="mt-1 size-4 accent-brand-700" checked={card.includeAssembly} disabled={disabled || keepsLast(card.includeAssembly)} onChange={(event) => onPart('includeAssembly', event.target.checked)} />
-          <span className={AppTextStyles.label}>{copy.addAssembly}</span>
-        </label>
       </div>
       {card.includeComponents ? <div className="space-y-4">
         <h3 className={AppTextStyles.h3}>{copy.componentsTitle}</h3>
