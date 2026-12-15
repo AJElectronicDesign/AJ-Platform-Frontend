@@ -752,9 +752,21 @@
   cursor: pointer;
 }
 
+.quote-sheet .sheet-row-end {
+  position: relative;
+}
+
+/* Outside the table, in the right margin of the sheet. */
 .quote-sheet .sheet-remove-row {
-  display: inline-block;
-  margin-top: 1mm;
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 1mm);
+  margin: 0;
+  padding: 0.6mm 1.2mm;
+  font-size: 7pt;
+  font-weight: 400;
+  white-space: nowrap;
+  transform: translateY(-50%);
 }
 
 .quote-sheet .sheet-field-error {

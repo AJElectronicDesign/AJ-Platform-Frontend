@@ -157,11 +157,6 @@ export function QuoteSheet({
                       />
                     ))}
                     {descriptionError ? <p className="sheet-field-error">{descriptionError}</p> : null}
-                    {row.kind === 'custom' ? (
-                      <button type="button" className="sheet-remove-row" onClick={() => removeRow(row.sourceIndex)}>
-                        {sheet.locale === 'en' ? 'Remove' : 'Quitar'}
-                      </button>
-                    ) : null}
                   </td>
                   {showItemColumn ? (
                     <td className="sheet-num">
@@ -202,7 +197,14 @@ export function QuoteSheet({
                       {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
                     </td>
                   )}
-                  <td className="sheet-num sheet-strong">{sheetMoney(row.lineTotal)}</td>
+                  <td className="sheet-num sheet-strong sheet-row-end">
+                    {sheetMoney(row.lineTotal)}
+                    {row.kind === 'custom' ? (
+                      <button type="button" className="sheet-remove-row" onClick={() => removeRow(row.sourceIndex)}>
+                        {sheet.locale === 'en' ? 'Remove' : 'Quitar'}
+                      </button>
+                    ) : null}
+                  </td>
                 </tr>
                 )
               })}
