@@ -100,9 +100,14 @@ export function QuoteSheet({
     onChange(repricePreview(next, vatRate) ?? next)
   }
 
+  /** Every row except shipping (still to be decided) can be removed while another row remains. */
+  function canRemove(kind: string): boolean {
+    return kind !== 'shipping' && preview.rows.length > 1
+  }
+
   function removeRow(sourceIndex: number) {
     const row = preview.rows[sourceIndex]
-    if (!row || row.kind !== 'custom' || preview.rows.length < 2) return
+    if (!row || !canRemove(row.kind)) return
     const next = { ...preview, rows: preview.rows.filter((_, index) => index !== sourceIndex) }
     onChange(repricePreview(next, vatRate) ?? next)
   }
@@ -199,7 +204,7 @@ export function QuoteSheet({
                   )}
                   <td className="sheet-num sheet-strong sheet-row-end">
                     {sheetMoney(row.lineTotal)}
-                    {row.kind === 'custom' ? (
+                    {canRemove(row.kind) ? (
                       <button type="button" className="sheet-remove-row" onClick={() => removeRow(row.sourceIndex)}>
                         {sheet.locale === 'en' ? 'Remove' : 'Quitar'}
                       </button>
