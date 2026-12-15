@@ -16,7 +16,7 @@ export const app: AppCatalog = {
     dashboard: 'Dashboard',
     clients: 'Clients',
     quotations: 'Quotations',
-    deliveryOrders: 'Delivery orders',
+    deliveryOrders: 'Purchase orders',
   },
   placeholder: {
     title: 'Coming soon',

@@ -54,7 +54,6 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
     vatRate: '0.1600',
     vatIncluded: false,
   sourceQuoteFolio: null,
-  certificateFolios: [],
     notes: null,
     subtotal: '20.00',
     vatAmount: '3.20',

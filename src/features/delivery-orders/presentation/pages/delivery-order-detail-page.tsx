@@ -270,10 +270,6 @@ export function DeliveryOrderDetailPage() {
                 </p>
                 <dl className="mt-5 grid gap-4 sm:grid-cols-2">
                   <Fact label={copy.purchaseOrder} value={order.orderNumber} />
-                  <Fact
-                    label={copy.certificateFolio}
-                    value={order.certificateFolios.length > 0 ? order.certificateFolios.join(', ') : copy.none}
-                  />
                   <Fact label={copy.sourceQuote} value={order.sourceQuoteId ? (order.sourceQuoteFolio ?? copy.none) : copy.none}>
                     {order.sourceQuoteId ? (
                       <Link to={appQuotePath(order.sourceQuoteId)} className={cn(AppTextStyles.link, 'mt-1 inline-flex')}>

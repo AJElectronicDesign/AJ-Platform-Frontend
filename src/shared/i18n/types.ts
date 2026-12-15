@@ -862,10 +862,6 @@ export interface QuotesCatalog {
     working: string
     deleteTitle: string
     deleteBody: string
-    acceptTitle: string
-    acceptBody: string
-    clientPoNumber: string
-    clientPoNumberHint: string
     viewDeliveryOrder: string
     createDeliveryOrder: string
     rejectTitle: string

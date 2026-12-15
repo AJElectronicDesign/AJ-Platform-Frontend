@@ -16,7 +16,7 @@ export const app: AppCatalog = {
     dashboard: 'Tablero',
     clients: 'Clientes',
     quotations: 'Cotizaciones',
-    deliveryOrders: 'Órdenes de entrega',
+    deliveryOrders: 'Órdenes de compra',
   },
   placeholder: {
     title: 'Próximamente',
