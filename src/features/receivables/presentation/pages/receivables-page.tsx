@@ -255,7 +255,7 @@ export function ReceivablesPage({ repository: injected }: { repository?: Receiva
           </div>
         </div>
         <label className="block space-y-2">
-          <span className={AppTextStyles.label}>{copy.group}</span>
+          <span className={cn(AppTextStyles.label, 'block')}>{copy.group}</span>
           <Select
             value={grouped ? 'client' : 'none'}
             onChange={(event) => updateParam('agrupar', event.target.value === 'client' ? 'cliente' : null)}

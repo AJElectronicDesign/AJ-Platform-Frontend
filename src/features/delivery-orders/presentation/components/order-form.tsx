@@ -142,19 +142,6 @@ export function OrderForm({
             onChange={(event) => onChange({ dueDate: event.target.value })}
           />
           <TextField
-            id={deliveryFieldId('paymentTermsDays')}
-            label={copy.paymentTerms}
-            type="number"
-            inputMode="numeric"
-            step={1}
-            min={0}
-            max={365}
-            value={values.paymentTermsDays}
-            disabled={submitting}
-            error={fieldErrors.paymentTermsDays}
-            onChange={(event) => onChange({ paymentTermsDays: event.target.value })}
-          />
-          <TextField
             id={deliveryFieldId('requestedByName')}
             label={copy.requestedBy}
             value={values.requestedByName}
@@ -210,6 +197,19 @@ export function OrderForm({
             <option value="medium">{t.deliveryOrders.priority.medium}</option>
             <option value="low">{t.deliveryOrders.priority.low}</option>
           </SelectField>
+          <TextField
+            id={deliveryFieldId('paymentTermsDays')}
+            label={copy.paymentTerms}
+            type="number"
+            inputMode="numeric"
+            step={1}
+            min={0}
+            max={365}
+            value={values.paymentTermsDays}
+            disabled={submitting}
+            error={fieldErrors.paymentTermsDays}
+            onChange={(event) => onChange({ paymentTermsDays: event.target.value })}
+          />
           <TextField
             id={deliveryFieldId('address.country')}
             label={copy.country}
