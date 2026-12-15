@@ -22,7 +22,7 @@ let channel: BroadcastChannel | null = null
  * other tabs through BroadcastChannel and a localStorage key, because a
  * sessionStorage write does not fire a `storage` event across tabs.
  *
- * The API issues an access token only (default lifetime 3600 seconds) and has
+ * The API issues an access token only (lifetime = expiresIn, default 43200 seconds) and has
  * no refresh endpoint. When this token expires or is revoked, drop it and
  * return to /login from the authenticated shell. A future refresh call belongs
  * in this module, using raw fetch so it cannot recurse through the shared

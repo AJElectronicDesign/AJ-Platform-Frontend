@@ -75,7 +75,7 @@ export class MockAuthRepository implements AuthRepository {
     }
 
     const token = `${MOCK_TOKEN_PREFIX}${user.id}`
-    const expiresIn = 60 * 60
+    const expiresIn = 12 * 60 * 60
 
     accessToken.save(token, expiresIn)
 
