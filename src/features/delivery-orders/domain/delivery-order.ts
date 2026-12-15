@@ -55,6 +55,10 @@ export interface DeliveryOrder {
   certificatePrefix: string
   progress: DeliveryProgress
   deliveryCount: number
+  /** Folio of the source quote; null for manual orders. */
+  sourceQuoteFolio: string | null
+  /** Folios of the order's certificates (PREFIX_00001), oldest first. */
+  certificateFolios: string[]
   cancelledAt: string | null
   cancelledByUserId: string | null
   cancelledBy: DeliveryActor | null

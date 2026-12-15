@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { compactQuantity } from '@/features/delivery-orders/domain/forms'
+import { formatEntryDecimal } from '@/features/quotes/domain/money'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
@@ -83,8 +85,8 @@ export function DeliveryOrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
           orderNumber: next.orderNumber,
           certificatePrefix: header.certificatePrefix,
           description: next.lines[0]?.description ?? '',
-          quantity: next.lines[0]?.quantityOrdered ?? '',
-          unitPrice: next.lines[0]?.unitPrice ?? '',
+          quantity: compactQuantity(next.lines[0]?.quantityOrdered ?? ''),
+          unitPrice: next.lines[0] ? formatEntryDecimal(next.lines[0].unitPrice) : '',
           productAlias: next.lines[0]?.productAlias ?? '',
           startDate: header.startDate,
           dueDate: header.dueDate,

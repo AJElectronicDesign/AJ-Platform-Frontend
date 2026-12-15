@@ -93,11 +93,16 @@ function clearable(value: string): string | null {
   return trimmed.length === 0 ? null : trimmed
 }
 
-function positiveDecimal(raw: string, scale: number): boolean {
-  const exact = parseExact(raw.trim())
-  if (exact == null || exact <= 0n) return false
-  const fraction = raw.trim().split('.')[1] ?? ''
-  return fraction.length <= scale
+/** "5.0" → "5". Call after isWholeQuantity. */
+function wholePart(raw: string): string {
+  return raw.trim().split('.')[0] ?? ''
+}
+
+/** Same number regardless of trailing zeros ("10.00" vs "10.0000"). */
+function sameDecimal(left: string, right: string): boolean {
+  const a = parseExact(left.trim())
+  const b = parseExact(right.trim())
+  return a != null && b != null ? a === b : left.trim() === right.trim()
 }
 
 function moneyDecimal(raw: string, scale: number): boolean {
@@ -205,7 +210,7 @@ export function validateManualOrder(
   if (!orderNumber || orderNumber.length > 32) issues.push({ path: 'orderNumber', key: 'orderNumber' })
   if (prefix && !isCertificatePrefix(prefix)) issues.push({ path: 'certificatePrefix', key: 'prefix' })
   if (!description || description.length > 500) issues.push({ path: 'description', key: 'description' })
-  if (!positiveDecimal(quantity, 4)) issues.push({ path: 'quantity', key: 'quantity' })
+  if (!isWholeQuantity(quantity)) issues.push({ path: 'quantity', key: 'wholeQuantity' })
   if (!moneyDecimal(unitPrice, 4)) issues.push({ path: 'unitPrice', key: 'unitPrice' })
   if (!isIsoDate(startDate)) issues.push({ path: 'startDate', key: 'date' })
   if (dueDate && !isIsoDate(dueDate)) issues.push({ path: 'dueDate', key: 'date' })
@@ -232,7 +237,7 @@ export function validateManualOrder(
     clientId,
     orderNumber,
     description,
-    quantity,
+    quantity: wholePart(quantity),
     unitPrice,
     startDate,
     priority: input.priority,
@@ -368,7 +373,7 @@ export function validateCertificateForm(
       relatedDeliveries: clearable(input.relatedDeliveries),
       lines: input.lines.map((line) => ({
         ...(line.orderItemId ? { orderItemId: line.orderItemId } : {}),
-        quantity: line.quantity.trim().split('.')[0] ?? '',
+        quantity: wholePart(line.quantity),
         description: line.description.trim(),
         unitPrice: line.unitPrice.trim(),
       })),
@@ -392,8 +397,8 @@ export function orderLinesToEdit(order: DeliveryOrderDetail): OrderLineEdit[] {
     .map((line) => ({
       id: line.id,
       description: line.description,
-      quantity: line.quantityOrdered,
-      unitPrice: line.unitPrice,
+      quantity: compactQuantity(line.quantityOrdered),
+      unitPrice: formatEntryDecimal(line.unitPrice),
       productAlias: line.productAlias ?? '',
     }))
 }
@@ -411,7 +416,7 @@ export function validateEditedLines(
     if (!current) return
     const description = line.description.trim()
     if (!description || description.length > 500) issues.push({ path: `lines.${index}.description`, key: 'description' })
-    if (!positiveDecimal(line.quantity, 4)) issues.push({ path: `lines.${index}.quantity`, key: 'quantity' })
+    if (!isWholeQuantity(line.quantity)) issues.push({ path: `lines.${index}.quantity`, key: 'wholeQuantity' })
     if (!moneyDecimal(line.unitPrice, 4)) issues.push({ path: `lines.${index}.unitPrice`, key: 'unitPrice' })
     if (line.productAlias.trim().length > 120) issues.push({ path: `lines.${index}.productAlias`, key: 'tooLong' })
     if (issues.some((issue) => issue.path.startsWith(`lines.${index}.`))) return
@@ -422,11 +427,11 @@ export function validateEditedLines(
       patch.description = description
       changed = true
     }
-    if (line.quantity.trim() !== current.quantityOrdered) {
-      patch.quantity = line.quantity.trim()
+    if (!sameDecimal(line.quantity, current.quantityOrdered)) {
+      patch.quantity = wholePart(line.quantity)
       changed = true
     }
-    if (line.unitPrice.trim() !== current.unitPrice) {
+    if (!sameDecimal(line.unitPrice, current.unitPrice)) {
       patch.unitPrice = line.unitPrice.trim()
       changed = true
     }

@@ -288,6 +288,7 @@ export function DeliveryOrderListPage() {
                 <thead className="border-b border-border text-ink-muted">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-medium">{copy.orderNumber}</th>
+                    <th scope="col" className="px-4 py-3 font-medium">{copy.folio}</th>
                     <th scope="col" className="px-4 py-3 font-medium">{copy.progress}</th>
                     <th scope="col" className="px-4 py-3 font-medium">{copy.status}</th>
                     <th scope="col" className="px-4 py-3 font-medium">{copy.priority}</th>
@@ -305,6 +306,9 @@ export function DeliveryOrderListPage() {
                           {item.orderNumber}
                         </Link>
                       </th>
+                      <td className="px-4 py-3 font-mono text-xs text-ink">
+                        {item.certificateFolios.length > 0 ? item.certificateFolios.join(', ') : '—'}
+                      </td>
                       <td className="px-4 py-3">
                         <DeliveryProgress ordered={item.progress.ordered} delivered={item.progress.delivered} label={copy.progress} />
                       </td>

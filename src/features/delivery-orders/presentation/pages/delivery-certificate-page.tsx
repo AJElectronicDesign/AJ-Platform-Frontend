@@ -7,7 +7,7 @@ import { DeliveryOrdersPage } from '@/features/delivery-orders/presentation/deli
 import {
   displayText,
   formatAddress,
-  formatDecimal,
+  formatQuantity, formatUnitPrice,
   formatDeliveryDate,
   formatMoney,
   senderLabel,
@@ -142,8 +142,8 @@ export function DeliveryCertificatePage() {
                       {lines.map((line) => (
                         <tr key={line.id} className="border-b border-border last:border-0">
                           <th scope="row" className="px-2 py-3 font-medium text-ink">{line.description}</th>
-                          <td className="px-2 py-3 text-ink-muted">{formatDecimal(line.quantity)}</td>
-                          <td className="px-2 py-3 text-ink-muted">{formatDecimal(line.unitPrice)}</td>
+                          <td className="px-2 py-3 text-ink-muted">{formatQuantity(line.quantity)}</td>
+                          <td className="px-2 py-3 text-ink-muted">{formatUnitPrice(line.unitPrice)}</td>
                           <td className="px-2 py-3 font-medium text-ink">{formatMoney(line.lineTotal, delivery.currency)}</td>
                         </tr>
                       ))}

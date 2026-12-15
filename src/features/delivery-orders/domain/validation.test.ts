@@ -59,6 +59,8 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
     includeVat: true,
     vatRate: '0.1600',
     vatIncluded: false,
+  sourceQuoteFolio: null,
+  certificateFolios: [],
     notes: null,
     subtotal: '20.00',
     vatAmount: '3.20',
@@ -172,7 +174,7 @@ describe('validateDeliveryForm', () => {
       ...base,
       lines: [
         { orderItemId: lineId, quantity: '', pending: '2.0000', unitPrice: '10.0000' },
-        { orderItemId: otherLineId, quantity: '1.5', pending: '2.0000', unitPrice: '10.0000' },
+        { orderItemId: otherLineId, quantity: '1', pending: '2.0000', unitPrice: '10.0000' },
         { orderItemId: '3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f', quantity: '0', pending: '1.0000', unitPrice: '10.0000' },
       ],
     })
@@ -183,9 +185,17 @@ describe('validateDeliveryForm', () => {
         deliveryDate: '2026-10-08',
         receivedBy: 'María López',
         notes: null,
-        lines: [{ orderItemId: otherLineId, quantity: '1.5000' }],
+        lines: [{ orderItemId: otherLineId, quantity: '1.0000' }],
       },
     })
+  })
+
+  it('refuses a fractional quantity', () => {
+    const result = validateDeliveryForm({
+      ...base,
+      lines: [{ orderItemId: lineId, quantity: '1.5', pending: '2.0000', unitPrice: '10.0000' }],
+    })
+    expect(result.ok).toBe(false)
   })
 
   it('maps a quantity above pending to lines.{i}.quantity', () => {

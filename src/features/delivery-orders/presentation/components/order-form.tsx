@@ -85,15 +85,6 @@ export function OrderForm({
             error={fieldErrors.certificatePrefix}
             onChange={(event) => onChange({ certificatePrefix: event.target.value.toUpperCase() })}
           />
-          <TextField
-            id={deliveryFieldId('clientPoNumber')}
-            label={copy.purchaseOrder}
-            value={values.clientPoNumber}
-            maxLength={80}
-            disabled={submitting}
-            error={fieldErrors.clientPoNumber}
-            onChange={(event) => onChange({ clientPoNumber: event.target.value })}
-          />
           {mode === 'create' ? (
             <>
               <TextField
@@ -109,7 +100,10 @@ export function OrderForm({
               <TextField
                 id={deliveryFieldId('quantity')}
                 label={copy.quantity}
-                inputMode="decimal"
+                type="number"
+                inputMode="numeric"
+                step={1}
+                min={1}
                 value={values.quantity}
                 disabled={submitting}
                 error={fieldErrors.quantity}
@@ -286,7 +280,10 @@ export function OrderForm({
                     <td className="px-2 py-3">
                       <Input
                         id={deliveryFieldId(`lines.${index}.quantity`)}
-                        inputMode="decimal"
+                        type="number"
+                        inputMode="numeric"
+                        step={1}
+                        min={1}
                         value={line.quantity}
                         disabled={submitting}
                         aria-invalid={Boolean(fieldErrors[`lines.${index}.quantity`])}

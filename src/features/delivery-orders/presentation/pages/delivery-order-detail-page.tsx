@@ -14,7 +14,7 @@ import {
   clientLabel,
   displayText,
   formatAddress,
-  formatDecimal,
+  formatQuantity, formatUnitPrice,
   formatDeliveryDate,
   formatMoney,
 } from '@/features/delivery-orders/presentation/format'
@@ -205,7 +205,9 @@ export function DeliveryOrderDetailPage() {
         <div className="mt-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className={cn(AppTextStyles.eyebrow, 'font-mono normal-case tracking-normal')}>{order.orderNumber}</p>
+              <p className={cn(AppTextStyles.eyebrow, 'normal-case tracking-normal')}>
+                {copy.purchaseOrder}: <span className="font-mono">{order.orderNumber}</span>
+              </p>
               <h1 className={cn(AppTextStyles.h2, 'mt-2')}>{clientLabel(order.client.legalName, order.client.tradeName)}</h1>
               <div className="mt-3">
                 <DeliveryOrderStatusBadge status={order.status} />
@@ -267,14 +269,19 @@ export function DeliveryOrderDetailPage() {
                   </Link>
                 </p>
                 <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <Fact label={copy.sourceQuote} value={order.sourceQuoteId ? order.folio : copy.none}>
+                  <Fact label={copy.purchaseOrder} value={order.orderNumber} />
+                  <Fact
+                    label={copy.certificateFolio}
+                    value={order.certificateFolios.length > 0 ? order.certificateFolios.join(', ') : copy.none}
+                  />
+                  <Fact label={copy.sourceQuote} value={order.sourceQuoteId ? (order.sourceQuoteFolio ?? copy.none) : copy.none}>
                     {order.sourceQuoteId ? (
                       <Link to={appQuotePath(order.sourceQuoteId)} className={cn(AppTextStyles.link, 'mt-1 inline-flex')}>
                         {copy.viewQuote}
                       </Link>
                     ) : null}
                   </Fact>
-                  <Fact label={copy.clientPo} value={displayText(order.clientPoNumber, copy.none)} />
+                  {order.clientPoNumber ? <Fact label={copy.clientPo} value={order.clientPoNumber} /> : null}
                   <Fact label={copy.startDate} value={formatDeliveryDate(order.startDate, locale, copy.none)} />
                   <Fact label={copy.dueDate} value={formatDeliveryDate(order.dueDate, locale, copy.none)} />
                   <Fact label={copy.priority} value={t.deliveryOrders.priority[order.priority]} />
@@ -321,10 +328,10 @@ export function DeliveryOrderDetailPage() {
                           <td className="px-2 py-3 text-center font-medium text-ink">{line.position}</td>
                           <th scope="row" className="px-2 py-3 font-medium text-ink">{line.description}</th>
                           <td className="px-2 py-3 text-ink-muted">{displayText(line.productAlias, copy.none)}</td>
-                          <td className="px-2 py-3 text-ink-muted">{formatDecimal(line.quantityOrdered)}</td>
-                          <td className="px-2 py-3 text-ink-muted">{formatDecimal(line.quantityDelivered)}</td>
-                          <td className="px-2 py-3 text-ink-muted">{formatDecimal(line.quantityPending)}</td>
-                          <td className="px-2 py-3 text-ink-muted">{formatDecimal(line.unitPrice)}</td>
+                          <td className="px-2 py-3 text-ink-muted">{formatQuantity(line.quantityOrdered)}</td>
+                          <td className="px-2 py-3 text-ink-muted">{formatQuantity(line.quantityDelivered)}</td>
+                          <td className="px-2 py-3 text-ink-muted">{formatQuantity(line.quantityPending)}</td>
+                          <td className="px-2 py-3 text-ink-muted">{formatUnitPrice(line.unitPrice)}</td>
                           <td className="px-2 py-3 font-medium text-ink">{formatMoney(line.lineTotal, order.currency)}</td>
                         </tr>
                       ))}
@@ -365,7 +372,7 @@ export function DeliveryOrderDetailPage() {
                               {formatDeliveryDate(certificate.deliveryDate, locale)}
                             </td>
                             <td className="px-2 py-3 text-ink-muted">
-                              {formatDecimal(certificate.quantity ?? quantities[certificate.id], copy.none)}
+                              {formatQuantity(certificate.quantity ?? quantities[certificate.id], copy.none)}
                             </td>
                             <td className="px-2 py-3 font-medium text-ink">{formatMoney(certificate.total, order.currency)}</td>
                             <td className="px-2 py-3">

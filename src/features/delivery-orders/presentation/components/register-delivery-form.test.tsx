@@ -53,6 +53,8 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
     includeVat: true,
     vatRate: '0.1600',
     vatIncluded: false,
+  sourceQuoteFolio: null,
+  certificateFolios: [],
     notes: null,
     subtotal: '20.00',
     vatAmount: '3.20',
@@ -97,7 +99,7 @@ describe('RegisterDeliveryForm', () => {
   it('refreshes pending quantities without clearing typed values', () => {
     const current = order()
     const view = renderForm(current)
-    const quantity = screen.getByRole('textbox', { name: /Cantidad a entregar/ })
+    const quantity = screen.getByRole('spinbutton', { name: /Cantidad a entregar/ })
     const receivedBy = screen.getByRole('textbox', { name: /Recibió/ })
 
     fireEvent.change(quantity, { target: { value: '3' } })
@@ -121,8 +123,8 @@ describe('RegisterDeliveryForm', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByRole('textbox', { name: /Cantidad a entregar/ })).toHaveProperty('value', '3')
+    expect(screen.getByRole('spinbutton', { name: /Cantidad a entregar/ })).toHaveProperty('value', '3')
     expect(screen.getByRole('textbox', { name: /Recibió/ })).toHaveProperty('value', 'Ana Ruiz')
-    expect(screen.getByText('Máximo 1.50').textContent).toBe('Máximo 1.50')
+    expect(screen.getByText('Máximo 1.5').textContent).toBe('Máximo 1.5')
   })
 })

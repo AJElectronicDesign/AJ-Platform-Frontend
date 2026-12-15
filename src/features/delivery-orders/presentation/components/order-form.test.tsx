@@ -14,7 +14,7 @@ describe('OrderForm', () => {
           values={{ ...emptyManualOrder(), orderNumber: 'OC-100' }}
           lines={null}
           client={null}
-          fieldErrors={{ orderNumber: 'Este número de orden ya existe' }}
+          fieldErrors={{ orderNumber: 'Esta orden de compra ya existe' }}
           banner={null}
           submitting={false}
           onChange={() => undefined}
@@ -27,20 +27,20 @@ describe('OrderForm', () => {
       </I18nProvider>,
     )
 
-    const input = screen.getByRole('textbox', { name: /Número de orden/ })
+    const input = screen.getByRole('textbox', { name: /Orden de compra/ })
     expect(input.getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByText('Este número de orden ya existe')).toBeTruthy()
+    expect(screen.getByText('Esta orden de compra ya existe')).toBeTruthy()
     expect(input.className).toContain('aria-invalid:border-red-600')
   })
 
-  it('keeps a typed quantity instead of padding zeros', () => {
+  it('takes the quantity as a whole number', () => {
     window.localStorage.setItem('aj-locale', 'en')
     const onChange = vi.fn()
     render(
       <I18nProvider>
         <OrderForm
           mode="create"
-          values={{ ...emptyManualOrder(), quantity: '10.5' }}
+          values={{ ...emptyManualOrder(), quantity: '10' }}
           lines={null}
           client={null}
           fieldErrors={{}}
@@ -56,9 +56,10 @@ describe('OrderForm', () => {
       </I18nProvider>,
     )
 
-    const input = screen.getByRole('textbox', { name: /Quantity/ })
-    expect(input).toHaveProperty('value', '10.5')
-    fireEvent.change(input, { target: { value: '10.50' } })
-    expect(onChange).toHaveBeenCalledWith({ quantity: '10.50' })
+    const input = screen.getByRole('spinbutton', { name: /Quantity/ })
+    expect(input).toHaveProperty('value', '10')
+    expect(input.getAttribute('step')).toBe('1')
+    fireEvent.change(input, { target: { value: '12' } })
+    expect(onChange).toHaveBeenCalledWith({ quantity: '12' })
   })
 })

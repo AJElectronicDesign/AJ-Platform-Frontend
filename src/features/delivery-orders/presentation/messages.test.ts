@@ -80,12 +80,12 @@ describe('deliverySubmitBanner', () => {
 
   it('translates a duplicate order number for the field', () => {
     const mapped = mapDeliveryOrderError(
-      new ApiError(409, 'Este número de orden ya existe', 'ORDER_NUMBER_EXISTS', [
-        { path: 'orderNumber', message: 'Este número de orden ya existe', code: 'ORDER_NUMBER_EXISTS' },
+      new ApiError(409, 'Esta orden de compra ya existe', 'ORDER_NUMBER_EXISTS', [
+        { path: 'orderNumber', message: 'Esta orden de compra ya existe', code: 'ORDER_NUMBER_EXISTS' },
       ]),
     )
 
-    expect(mappedToFieldErrors(deliveryOrders, mapped).orderNumber).toBe('Este número de orden ya existe')
-    expect(mappedToFieldErrors(enDeliveryOrders, mapped).orderNumber).toBe('This order number already exists')
+    expect(mappedToFieldErrors(deliveryOrders, mapped).orderNumber).toBe('Esta orden de compra ya existe')
+    expect(mappedToFieldErrors(enDeliveryOrders, mapped).orderNumber).toBe('This purchase order already exists')
   })
 })

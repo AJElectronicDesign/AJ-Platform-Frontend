@@ -1024,6 +1024,7 @@ export interface DeliveryOrdersCatalog {
     certificates: string
     certificatesEmpty: string
     certificateFolio: string
+    purchaseOrder: string
     certificateDate: string
     receivedBy: string
     sender: string

@@ -1,5 +1,7 @@
 import type { DeliveryActor, DeliveryAddress } from '@/features/delivery-orders/domain/delivery-order'
-import { actorName, formatDecimal as formatQuoteDecimal, formatMoney as formatQuoteMoney } from '@/features/quotes/presentation/format'
+import { actorName, formatMoney as formatQuoteMoney, formatResult } from '@/features/quotes/presentation/format'
+import { groupDecimal } from '@/features/quotes/domain/money'
+import { compactQuantity } from '@/features/delivery-orders/domain/forms'
 
 export {
   clientLabel,
@@ -8,9 +10,15 @@ export {
   formatQuoteDateTime as formatDeliveryDateTime,
 } from '@/features/quotes/presentation/format'
 
-/** Shown with at least 2 decimals. Extra significant digits stay. Inputs keep the typed text. */
-export function formatDecimal(value: string | null | undefined, empty = '—'): string {
-  return formatQuoteDecimal(value, empty)
+/** Pieces: whole numbers, no decimals (5.0000 → 5). */
+export function formatQuantity(value: string | null | undefined, empty = '—'): string {
+  if (!value?.trim()) return empty
+  return groupDecimal(compactQuantity(value))
+}
+
+/** Unit price for display: exactly 2 decimals. The stored value is not changed. */
+export function formatUnitPrice(value: string | null | undefined, empty = '—'): string {
+  return formatResult(value, empty)
 }
 
 /** Totals always use 2 decimals. */

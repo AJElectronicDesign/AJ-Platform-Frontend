@@ -347,7 +347,7 @@ export function validateDeliveryForm(
     const parsed = parseQuantity(line.quantity)
     slot += 1
 
-    if (!parsed.ok) {
+    if (!parsed.ok || !/^\d+(\.0+)?$/.test(parsed.value)) {
       issues.push({ path, key: 'quantity', orderItemId: line.orderItemId })
       continue
     }

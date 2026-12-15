@@ -362,7 +362,7 @@ export const quotes: QuotesCatalog = {
     hasDeliveryOrder: 'This quote already has a delivery order.',
     certificatePrefixInvalid: 'The client certificate prefix must end with a letter.',
     certificatePrefixTaken: 'Another client already uses that certificate prefix.',
-    orderFolioExists: 'A delivery order with this folio already exists.',
+    orderFolioExists: 'This purchase order already exists.',
   },
   detail: {
     backToList: 'Back to the list',

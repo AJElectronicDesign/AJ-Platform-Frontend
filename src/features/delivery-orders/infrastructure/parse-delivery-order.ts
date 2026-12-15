@@ -75,6 +75,14 @@ function optionalString(record: Record<string, unknown>, key: string): string | 
   return record[key]
 }
 
+function parseFolios(value: unknown): string[] {
+  if (value == null) return []
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new InvalidDeliveryOrderResponseError()
+  }
+  return value as string[]
+}
+
 function optionalBoolean(record: Record<string, unknown>, key: string): boolean {
   if (!(key in record) || record[key] == null) return false
   return expectBoolean(record, key)
@@ -316,6 +324,8 @@ export function parseDeliveryOrder(value: unknown): DeliveryOrder {
     certificatePrefix: expectString(record, 'certificatePrefix'),
     progress: parseProgress(record.progress),
     deliveryCount,
+    sourceQuoteFolio: optionalString(record, 'sourceQuoteFolio'),
+    certificateFolios: parseFolios(record.certificateFolios),
     cancelledAt: expectNullableString(record, 'cancelledAt'),
     cancelledByUserId: expectNullableString(record, 'cancelledByUserId'),
     cancelledBy: expectActor(record, 'cancelledBy'),

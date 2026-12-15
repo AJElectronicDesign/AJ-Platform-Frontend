@@ -362,7 +362,7 @@ export const quotes: QuotesCatalog = {
     hasDeliveryOrder: 'Esta cotización ya tiene una orden de entrega.',
     certificatePrefixInvalid: 'El prefijo de certificados del cliente debe terminar con una letra.',
     certificatePrefixTaken: 'El prefijo de certificados ya lo usa otro cliente.',
-    orderFolioExists: 'Ya existe una orden de entrega con este folio.',
+    orderFolioExists: 'Esta orden de compra ya existe.',
   },
   detail: {
     backToList: 'Volver al listado',
