@@ -8,7 +8,7 @@ import {
   type DeliveryFormLine,
   type DeliveryFormValues,
 } from '@/features/delivery-orders/domain/validation'
-import { formatDecimal, formatMoney } from '@/features/delivery-orders/presentation/format'
+import { formatMoney, formatQuantity } from '@/features/delivery-orders/presentation/format'
 import { deliveryFormFieldErrors } from '@/features/delivery-orders/presentation/messages'
 import { AreaField, TextField } from '@/features/clients/presentation/components/form-field'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
@@ -362,7 +362,7 @@ function DeliveryLineRow({
   onChange: (orderItemId: string, quantity: string) => void
 }) {
   const inputId = `delivery-line-${line.orderItemId}`
-  const hint = maxHint.replace('{pending}', formatDecimal(line.pending))
+  const hint = maxHint.replace('{pending}', formatQuantity(line.pending))
 
   return (
     <div className="grid gap-3 border-b border-border pb-4 last:border-0 sm:grid-cols-[minmax(0,1.4fr)_8rem_8rem_10rem]">
@@ -371,17 +371,20 @@ function DeliveryLineRow({
       </div>
       <p className={AppTextStyles.bodySm}>
         <span className={AppTextStyles.caption}>{orderedLabel}</span>
-        <span className="mt-1 block">{formatDecimal(ordered)}</span>
+        <span className="mt-1 block">{formatQuantity(ordered)}</span>
       </p>
       <p className={AppTextStyles.bodySm}>
         <span className={AppTextStyles.caption}>{pendingLabel}</span>
-        <span className="mt-1 block">{formatDecimal(line.pending)}</span>
+        <span className="mt-1 block">{formatQuantity(line.pending)}</span>
       </p>
       <label className="block space-y-2" htmlFor={inputId}>
         <span className={AppTextStyles.label}>{quantityLabel}</span>
         <Input
           id={inputId}
-          inputMode="decimal"
+          type="number"
+          inputMode="numeric"
+          step={1}
+          min={1}
           value={line.quantity}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : `${inputId}-hint`}

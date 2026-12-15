@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mapDeliveryOrderError } from '@/features/delivery-orders/domain/map-delivery-order-error'
 import { deliverySubmitBanner, mappedToFieldErrors } from '@/features/delivery-orders/presentation/messages'
+import { deliveryOrders as enDeliveryOrders } from '@/shared/i18n/locales/en/delivery-orders'
 import { deliveryOrders } from '@/shared/i18n/locales/es/delivery-orders'
 import { ApiError } from '@/shared/infrastructure/http/api-error'
 
@@ -62,7 +63,7 @@ describe('deliverySubmitBanner', () => {
 
   it('keeps the status banner and appends an undisplayed detail', () => {
     const mapped = mapDeliveryOrderError(
-      new ApiError(409, 'No se puede modificar una orden de entrega cancelada.', 'DELIVERY_ORDER_CANCELLED', [
+      new ApiError(409, 'No se puede modificar una orden de compra cancelada.', 'DELIVERY_ORDER_CANCELLED', [
         {
           path: 'lines.0.orderItemId',
           message: 'La partida no pertenece a esta orden.',
@@ -73,7 +74,18 @@ describe('deliverySubmitBanner', () => {
     const fields = mappedToFieldErrors(deliveryOrders, mapped)
 
     expect(deliverySubmitBanner(deliveryOrders, mapped, fields, ['line-1'])).toBe(
-      'No se puede modificar una orden de entrega cancelada. La partida no pertenece a esta orden.',
+      'No se puede modificar una orden de compra cancelada. La partida no pertenece a esta orden.',
     )
+  })
+
+  it('translates a duplicate order number for the field', () => {
+    const mapped = mapDeliveryOrderError(
+      new ApiError(409, 'Esta orden de compra ya existe', 'ORDER_NUMBER_EXISTS', [
+        { path: 'orderNumber', message: 'Esta orden de compra ya existe', code: 'ORDER_NUMBER_EXISTS' },
+      ]),
+    )
+
+    expect(mappedToFieldErrors(deliveryOrders, mapped).orderNumber).toBe('Esta orden de compra ya existe')
+    expect(mappedToFieldErrors(enDeliveryOrders, mapped).orderNumber).toBe('This purchase order already exists')
   })
 })

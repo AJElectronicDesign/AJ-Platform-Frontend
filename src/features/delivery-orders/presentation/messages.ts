@@ -4,6 +4,35 @@ import type { DeliveryOrdersCatalog } from '@/shared/i18n/types'
 
 type ValidationKey = keyof DeliveryOrdersCatalog['validation']
 
+export function deliveryFieldId(path: string): string {
+  return `delivery-${path.replaceAll('.', '-')}`
+}
+
+export function formIssuesToFieldErrors(
+  copy: DeliveryOrdersCatalog['formErrors'],
+  issues: readonly { path: string; key: keyof DeliveryOrdersCatalog['formErrors'] }[],
+): Record<string, string> {
+  const errors: Record<string, string> = {}
+
+  for (const issue of issues) {
+    if (!errors[issue.path]) {
+      errors[issue.path] = copy[issue.key]
+    }
+  }
+
+  return errors
+}
+
+export function focusFirstDeliveryField(errors: Record<string, string>): void {
+  const path = Object.keys(errors)[0]
+
+  if (!path || typeof document === 'undefined') {
+    return
+  }
+
+  document.getElementById(deliveryFieldId(path))?.focus()
+}
+
 export function issuesToFieldErrors(
   copy: DeliveryOrdersCatalog['validation'],
   issues: readonly { path: string; key: ValidationKey }[],
@@ -43,6 +72,12 @@ function codeMessage(copy: DeliveryOrdersCatalog, code: string): string | null {
       return copy.errors.prefixInvalid
     case 'DELIVERY_QUANTITY_EXCEEDS_PENDING':
       return copy.errors.quantityExceeds
+    case 'ORDER_NUMBER_EXISTS':
+      return copy.errors.orderNumberExists
+    case 'CLIENT_INACTIVE':
+      return copy.errors.clientInactive
+    case 'DUE_BEFORE_START':
+      return copy.errors.dueBeforeStart
     default:
       return null
   }
@@ -184,6 +219,8 @@ export function deliveryOrderBannerMessage(
       return copy.errors.certificateFolioExists
     case 'quantity_exceeds':
       return mapped.bannerMessage || copy.errors.quantityExceeds
+    case 'client_not_found':
+      return copy.errors.clientNotFound
     case 'validation':
       return mapped.bannerMessage || copy.errors.validation
     case 'unknown':

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { mapQuoteError } from '@/features/quotes/domain/map-quote-error'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { mapQuoteError, type MappedQuoteError } from '@/features/quotes/domain/map-quote-error'
+import { LINE_IMAGE_MAX_BYTES } from '@/features/quotes/domain/line-quote'
+import type { QuoteRepository } from '@/features/quotes/domain/quote-repository'
 import {
   emptyQuoteForm,
   quoteToForm,
@@ -19,7 +21,129 @@ import {
 } from '@/features/quotes/presentation/messages'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
 import { useQuoteRepository } from '@/features/quotes/presentation/use-quote-repository'
-import { appQuotePath, paths } from '@/shared/constants/paths'
+import { appQuoteEditPath, appQuotePath, appQuotePreviewPath, paths } from '@/shared/constants/paths'
+import { ApiError } from '@/shared/infrastructure/http/api-error'
+import type { QuotesCatalog } from '@/shared/i18n/types'
+
+function opensQuotePreview(type: string): boolean {
+  return type === 'assemblies' || type === 'projects' || type === 'services_material'
+}
+
+function imageCodeMessage(copy: QuotesCatalog, error: unknown): string {
+  if (error instanceof ApiError) {
+    const code = error.details.find((detail) => detail.code)?.code ?? error.code
+    if (code && Object.prototype.hasOwnProperty.call(copy.detailCodes, code)) {
+      return copy.detailCodes[code as keyof QuotesCatalog['detailCodes']]
+    }
+  }
+  return copy.detailCodes.UNKNOWN_DETAIL
+}
+
+const ASSEMBLY_IMAGE_KEY = 'assembly-image'
+
+function imageFileIssue(file: File, copy: QuotesCatalog): string | null {
+  const allowed = file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/jpg'
+  if (!allowed) return copy.detailCodes.LINE_IMAGE_TYPE
+  if (file.size > LINE_IMAGE_MAX_BYTES) return copy.detailCodes.LINE_IMAGE_TOO_LARGE
+  return null
+}
+
+function localImageErrors(
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+  copy: QuotesCatalog,
+): Record<string, string> {
+  const errors: Record<string, string> = {}
+  input.items.forEach((item, index) => {
+    const file = files.get(item.key)
+    if (!file) return
+    if (input.type !== 'services_material') {
+      errors[`items.${index}.image`] = copy.detailCodes.LINE_IMAGE_NOT_ALLOWED
+      return
+    }
+    const issue = imageFileIssue(file, copy)
+    if (issue) errors[`items.${index}.image`] = issue
+  })
+  const assemblyFile = files.get(ASSEMBLY_IMAGE_KEY)
+  if (assemblyFile) {
+    if (input.type !== 'assemblies') errors['assembly.image'] = copy.detailCodes.LINE_IMAGE_NOT_ALLOWED
+    else {
+      const issue = imageFileIssue(assemblyFile, copy)
+      if (issue) errors['assembly.image'] = issue
+    }
+  }
+  return errors
+}
+
+function imageIsMissing(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.code.endsWith('_NOT_FOUND') || error.code === 'NOT_FOUND')
+}
+
+async function uploadLineFiles(
+  repository: QuoteRepository,
+  quote: { id: string; lineQuote: { lines: { id: string | null }[] } | null },
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+  copy: QuotesCatalog,
+): Promise<Record<string, string>> {
+  const errors: Record<string, string> = {}
+  if (input.type !== 'services_material') return errors
+  const sent = input.items
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => line.description.trim() || line.quantity.trim() || line.unitPrice.trim())
+  const saved = quote.lineQuote?.lines ?? []
+  await Promise.all(
+    sent.map(async ({ line, index }, position) => {
+      const file = files.get(line.key)
+      const lineId = saved[position]?.id
+      if (!lineId) return
+      try {
+        if (file) await repository.uploadLineImage(quote.id, lineId, file)
+        else if (line.imageCleared) await repository.deleteLineImage(quote.id, lineId)
+      } catch (error) {
+        if (imageIsMissing(error)) return
+        errors[`items.${index}.image`] = imageCodeMessage(copy, error)
+      }
+    }),
+  )
+  return errors
+}
+
+async function syncAssemblyImage(
+  repository: QuoteRepository,
+  quoteId: string,
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+  copy: QuotesCatalog,
+): Promise<Record<string, string>> {
+  if (input.type !== 'assemblies') return {}
+  const file = files.get(ASSEMBLY_IMAGE_KEY)
+  try {
+    if (file) await repository.uploadAssemblyImage(quoteId, file)
+    else if (input.assemblyImageCleared) await repository.deleteAssemblyImage(quoteId)
+  } catch (error) {
+    if (imageIsMissing(error)) return {}
+    return { 'assembly.image': imageCodeMessage(copy, error) }
+  }
+  return {}
+}
+
+async function uploadPcbFiles(
+  repository: QuoteRepository,
+  quote: { id: string; assembly: { cards: { id: string }[] } | null },
+  input: QuoteFormValues,
+  files: ReadonlyMap<string, File>,
+): Promise<void> {
+  const saved = quote.assembly?.cards ?? []
+  await Promise.all(
+    input.assembly.cards.map(async (card, index) => {
+      const file = files.get(card.key)
+      const cardId = saved[index]?.id
+      if (!file || !cardId) return
+      await repository.uploadPcbImage(quote.id, cardId, file)
+    }),
+  )
+}
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
@@ -29,6 +153,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const { t } = useI18n()
   const copy = t.quotes.form
   const navigate = useNavigate()
+  const location = useLocation()
+  const seeded = (location.state ?? null) as { fieldErrors?: Record<string, string>; banner?: string } | null
   const params = useParams()
   const [searchParams] = useSearchParams()
   const quoteId = params.quoteId ?? ''
@@ -40,8 +166,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [attempt, setAttempt] = useState(0)
   const [formKey, setFormKey] = useState(0)
   const [submitting, setSubmitting] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [banner, setBanner] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>(seeded?.fieldErrors ?? {})
+  const [banner, setBanner] = useState<string | null>(seeded?.banner ?? null)
   const [versionConflict, setVersionConflict] = useState(false)
 
   useEffect(() => {
@@ -95,14 +221,24 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     }
   }
 
+  function failureNotice(mapped: MappedQuoteError): string {
+    const specific = quoteBannerMessage(t.quotes, mapped)
+    if (specific) return specific
+    if (Object.keys(mappedToFieldErrors(t.quotes, mapped)).length > 0) return t.quotes.validation.review
+    return mapped.bannerMessage || t.quotes.errors.unknown
+  }
+
   function fail(errors: Record<string, string>, message: string | null, conflict = false) {
     setFieldErrors(errors)
     setBanner(message)
     setVersionConflict(conflict)
-    focusFirstQuoteField(errors)
+    const focused = focusFirstQuoteField(errors)
+    if (!focused && !message && Object.keys(errors).length > 0) {
+      setBanner(t.quotes.validation.review)
+    }
   }
 
-  async function handleSubmit(input: QuoteFormValues) {
+  async function handleSubmit(input: QuoteFormValues, pcbFiles: ReadonlyMap<string, File>) {
     setFieldErrors({})
     setBanner(null)
     setVersionConflict(false)
@@ -110,8 +246,12 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
     if (mode === 'create') {
       const parsed = parseCreateQuote(input)
 
-      if (!parsed.ok) {
-        fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), null)
+      const images = localImageErrors(input, pcbFiles, t.quotes)
+      if (!parsed.ok || Object.keys(images).length > 0) {
+        fail(
+          { ...(parsed.ok ? {} : issuesToFieldErrors(t.quotes.validation, parsed.issues)), ...images },
+          t.quotes.validation.review,
+        )
         return
       }
 
@@ -119,10 +259,24 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
       try {
         const created = await repository.create(parsed.payload)
-        navigate(appQuotePath(created.id), { state: { notice: 'saved' } })
+        await uploadPcbFiles(repository, created, input, pcbFiles)
+        const imageErrors = {
+          ...(await uploadLineFiles(repository, created, input, pcbFiles, t.quotes)),
+          ...(await syncAssemblyImage(repository, created.id, input, pcbFiles, t.quotes)),
+        }
+        if (Object.keys(imageErrors).length > 0) {
+          navigate(appQuoteEditPath(created.id), {
+            replace: true,
+            state: { fieldErrors: imageErrors, banner: t.quotes.validation.review },
+          })
+          return
+        }
+        navigate(opensQuotePreview(created.type) ? appQuotePreviewPath(created.id) : appQuotePath(created.id), {
+          state: { notice: 'saved' },
+        })
       } catch (error) {
         const mapped = mapQuoteError(error)
-        fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)
+        fail(mappedToFieldErrors(t.quotes, mapped), failureNotice(mapped), mapped.versionConflict)
       } finally {
         setSubmitting(false)
       }
@@ -136,8 +290,12 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
     const parsed = parsePatchQuote(input, quote.version)
 
-    if (!parsed.ok) {
-      fail(issuesToFieldErrors(t.quotes.validation, parsed.issues), null)
+    const images = localImageErrors(input, pcbFiles, t.quotes)
+    if (!parsed.ok || Object.keys(images).length > 0) {
+      fail(
+        { ...(parsed.ok ? {} : issuesToFieldErrors(t.quotes.validation, parsed.issues)), ...images },
+        t.quotes.validation.review,
+      )
       return
     }
 
@@ -145,10 +303,23 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
     try {
       const updated = await repository.update(quote.id, parsed.payload)
-      navigate(appQuotePath(updated.id), { state: { notice: 'saved' } })
+      await uploadPcbFiles(repository, updated, input, pcbFiles)
+      const imageErrors = {
+        ...(await uploadLineFiles(repository, updated, input, pcbFiles, t.quotes)),
+        ...(await syncAssemblyImage(repository, updated.id, input, pcbFiles, t.quotes)),
+      }
+      if (Object.keys(imageErrors).length > 0) {
+        setQuote(updated)
+        setFormKey((value) => value + 1)
+        fail(imageErrors, t.quotes.validation.review)
+        return
+      }
+      navigate(opensQuotePreview(updated.type) ? appQuotePreviewPath(updated.id) : appQuotePath(updated.id), {
+        state: { notice: 'saved' },
+      })
     } catch (error) {
       const mapped = mapQuoteError(error)
-      fail(mappedToFieldErrors(t.quotes, mapped), quoteBannerMessage(t.quotes, mapped), mapped.versionConflict)
+      fail(mappedToFieldErrors(t.quotes, mapped), failureNotice(mapped), mapped.versionConflict)
     } finally {
       setSubmitting(false)
     }
@@ -200,6 +371,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
         <QuoteForm
           key={`${mode}-${quote?.id ?? presetClientId}-${quote?.version ?? 'new'}-${formKey}`}
           mode={mode}
+          quoteId={quote?.id}
           initial={initial}
           lockedClient={lockedClient}
           submitting={submitting}
@@ -212,8 +384,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
               </Button>
             ) : undefined
           }
-          onSubmit={(input) => {
-            void handleSubmit(input)
+          onSubmit={(input, pcbFiles) => {
+            void handleSubmit(input, pcbFiles)
           }}
           onCancel={() => navigate(backTo)}
         />
@@ -222,8 +394,8 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
   }
 
   return (
-    <QuotesPage>
-      <div className="mx-auto max-w-6xl">
+    <QuotesPage wide>
+      <div className="mx-auto w-full">
         <Link to={paths.appQuotations} className={cn(AppTextStyles.link, 'inline-flex')}>
           {copy.back}
         </Link>

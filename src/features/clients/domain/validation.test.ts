@@ -24,6 +24,7 @@ function form(overrides: Partial<ClientFormInput> = {}): ClientFormInput {
     fiscalPostalCode: '45050',
     cfdiUse: 'G03',
     quotePrefix: 'ACME',
+    paymentTermsDays: '30',
     ...overrides,
   }
 }
@@ -162,18 +163,20 @@ describe('parseClientForm', () => {
     expect(issueKeys(form({ taxRegime: '999' }))).toContain('taxRegime:taxRegime')
   })
 
-  it('rejects payment terms outside 0 to 365 and empty required commercial fields', () => {
+  it('accepts only 30, 60, 90 or 120 payment days', () => {
     expect(issueKeys(form({ paymentTermsDays: '366' }))).toContain('paymentTermsDays:paymentTerms')
-    expect(issueKeys(form({ paymentTermsDays: '-1' }))).toContain('paymentTermsDays:paymentTerms')
+    expect(issueKeys(form({ paymentTermsDays: '0' }))).toContain('paymentTermsDays:paymentTerms')
+    expect(issueKeys(form({ paymentTermsDays: '15' }))).toContain('paymentTermsDays:paymentTerms')
+    expect(issueKeys(form({ paymentTermsDays: '' }))).toContain('paymentTermsDays:paymentTerms')
     expect(issueKeys(form({ legalName: '   ' }))).toContain('legalName:legalName')
     expect(issueKeys(form({ email: 'not-an-email' }))).toContain('email:email')
 
-    const parsed = parseClientForm(form({ paymentTermsDays: '0' }), catalog)
+    const parsed = parseClientForm(form({ paymentTermsDays: '120' }), catalog)
 
     expect(parsed.ok).toBe(true)
 
     if (parsed.ok) {
-      expect(parsed.payload.paymentTermsDays).toBe(0)
+      expect(parsed.payload.paymentTermsDays).toBe(120)
     }
   })
 })

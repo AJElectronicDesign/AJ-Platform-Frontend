@@ -17,6 +17,7 @@ export const QuoteErrorCode = {
   certificatePrefixTaken: 'CERTIFICATE_PREFIX_TAKEN',
   orderFolioExists: 'DELIVERY_ORDER_FOLIO_EXISTS',
   validation: 'VALIDATION_ERROR',
+  exchangeUnavailable: 'EXCHANGE_RATE_UNAVAILABLE',
   forbidden: 'FORBIDDEN',
   network: 'network',
 } as const
@@ -148,7 +149,10 @@ export function mapQuoteError(error: unknown): MappedQuoteError {
       bannerCode = 'forbidden'
       break
     case QuoteErrorCode.validation:
-      bannerCode = Object.keys(fieldMessages).length === 0 ? 'validation' : null
+      bannerCode = Object.keys(fieldDetailCodes).length === 0 && Object.keys(fieldMessages).length === 0 ? 'validation' : null
+      break
+    case QuoteErrorCode.exchangeUnavailable:
+      bannerCode = 'exchange_unavailable'
       break
     default:
       if (error.status === 404) {

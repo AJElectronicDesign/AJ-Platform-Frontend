@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '@/features/auth/presentation/use-auth'
 import { LanguageSelector } from '@/shared/components/site-header/language-selector'
+import { ThemeToggle } from '@/shared/components/theme-toggle'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
@@ -45,6 +46,7 @@ export function InternalTopbar({ onOpenNavigation }: { onOpenNavigation: () => v
         </button>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <ThemeToggle />
           <LanguageSelector />
 
           {user ? (

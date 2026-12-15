@@ -1,5 +1,5 @@
 import { deliveryProgressFraction } from '@/features/delivery-orders/domain/progress'
-import { formatDecimal } from '@/features/delivery-orders/presentation/format'
+import { formatQuantity } from '@/features/delivery-orders/presentation/format'
 import { cn } from '@/shared/utils/cn'
 
 export function DeliveryProgress({
@@ -18,7 +18,7 @@ export function DeliveryProgress({
     <div className="min-w-36">
       <div className="flex items-baseline justify-between gap-3 text-xs text-ink-muted">
         <span>
-          {formatDecimal(delivered)} / {formatDecimal(ordered)}
+          {formatQuantity(delivered)} / {formatQuantity(ordered)}
         </span>
         <span>{percent}%</span>
       </div>

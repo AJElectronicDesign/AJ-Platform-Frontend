@@ -1,3 +1,5 @@
+import type { AssemblyCalculation, CalculateAssemblyBody, UsdMxnRate } from '@/features/quotes/domain/assembly'
+import type { CalculateLineQuoteBody, LineQuoteCalculation } from '@/features/quotes/domain/line-quote'
 import type {
   CreateQuotePayload,
   ListQuotesQuery,
@@ -8,7 +10,15 @@ import type {
   QuoteTransitionPayload,
 } from '@/features/quotes/domain/quote'
 import type { QuoteRepository, QuoteRequestOptions } from '@/features/quotes/domain/quote-repository'
-import { parseQuoteEnvelope, parseQuoteList } from '@/features/quotes/infrastructure/parse-quote'
+import type { PreviewLocale, QuotePreview, SavePreviewBody } from '@/features/quotes/domain/preview'
+import {
+  parseAssemblyCalculation,
+  parseLineQuoteCalculation,
+  parseQuoteEnvelope,
+  parseQuoteList,
+  parseQuotePreview,
+  parseUsdMxnRate,
+} from '@/features/quotes/infrastructure/parse-quote'
 import { httpRequest } from '@/shared/infrastructure/http/http-client'
 
 function quotePath(id: string, suffix = ''): string {
@@ -82,5 +92,90 @@ export class HttpQuoteRepository implements QuoteRepository {
     return httpRequest<unknown>(quotePath(id, '/revert-to-draft'), { method: 'POST', body }).then(
       parseQuoteEnvelope,
     )
+  }
+
+  calculateAssembly(body: CalculateAssemblyBody, options?: QuoteRequestOptions): Promise<AssemblyCalculation> {
+    return httpRequest<unknown>('/quotes/assembly/calculate', {
+      method: 'POST',
+      body,
+      signal: options?.signal,
+    }).then(parseAssemblyCalculation)
+  }
+
+  calculateLineQuote(body: CalculateLineQuoteBody, options?: QuoteRequestOptions): Promise<LineQuoteCalculation> {
+    return httpRequest<unknown>('/quotes/line-quote/calculate', {
+      method: 'POST',
+      body,
+      signal: options?.signal,
+    }).then(parseLineQuoteCalculation)
+  }
+
+  usdMxn(options?: QuoteRequestOptions): Promise<UsdMxnRate> {
+    return httpRequest<unknown>('/exchange-rates/usd-mxn', { signal: options?.signal }).then(parseUsdMxnRate)
+  }
+
+  getPreview(id: string, locale: PreviewLocale, options?: QuoteRequestOptions): Promise<QuotePreview> {
+    return httpRequest<unknown>(`${quotePath(id, '/preview')}?locale=${locale}`, { signal: options?.signal }).then(
+      (body) => parseQuotePreview((body as { preview: unknown }).preview),
+    )
+  }
+
+  savePreview(id: string, body: SavePreviewBody): Promise<QuotePreview> {
+    return httpRequest<unknown>(quotePath(id, '/preview'), { method: 'PUT', body }).then((payload) =>
+      parseQuotePreview((payload as { preview: unknown }).preview),
+    )
+  }
+
+  async uploadPcbImage(quoteId: string, cardId: string, file: File): Promise<void> {
+    const body = new FormData()
+    body.append('file', file)
+    await httpRequest(quotePath(quoteId, `/cards/${encodeURIComponent(cardId)}/pcb-image`), {
+      method: 'PUT',
+      body,
+    })
+  }
+
+  getPcbImage(quoteId: string, cardId: string, options?: QuoteRequestOptions): Promise<Blob> {
+    return httpRequest<Blob>(quotePath(quoteId, `/cards/${encodeURIComponent(cardId)}/pcb-image`), {
+      responseType: 'blob',
+      signal: options?.signal,
+    })
+  }
+
+  async uploadLineImage(quoteId: string, lineId: string, file: File): Promise<void> {
+    const body = new FormData()
+    body.append('file', file)
+    await httpRequest(quotePath(quoteId, `/lines/${encodeURIComponent(lineId)}/image`), {
+      method: 'PUT',
+      body,
+    })
+  }
+
+  getLineImage(quoteId: string, lineId: string, options?: QuoteRequestOptions): Promise<Blob> {
+    return httpRequest<Blob>(quotePath(quoteId, `/lines/${encodeURIComponent(lineId)}/image`), {
+      responseType: 'blob',
+      signal: options?.signal,
+    })
+  }
+
+  async deleteLineImage(quoteId: string, lineId: string): Promise<void> {
+    await httpRequest(quotePath(quoteId, `/lines/${encodeURIComponent(lineId)}/image`), { method: 'DELETE' })
+  }
+
+  async uploadAssemblyImage(quoteId: string, file: File): Promise<void> {
+    const body = new FormData()
+    body.append('file', file)
+    await httpRequest(quotePath(quoteId, '/assembly/image'), { method: 'PUT', body })
+  }
+
+  getAssemblyImage(quoteId: string, options?: QuoteRequestOptions): Promise<Blob> {
+    return httpRequest<Blob>(quotePath(quoteId, '/assembly/image'), {
+      responseType: 'blob',
+      signal: options?.signal,
+    })
+  }
+
+  async deleteAssemblyImage(quoteId: string): Promise<void> {
+    await httpRequest(quotePath(quoteId, '/assembly/image'), { method: 'DELETE' })
   }
 }

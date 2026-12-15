@@ -98,7 +98,7 @@ export function ClientFormPage({ mode }: { mode: 'create' | 'edit' }) {
     setVersionConflict(false)
   }
 
-  async function handleSubmit(input: ClientFormInput) {
+  async function handleSubmit(input: ClientFormInput, logo: File | null) {
     if (!repository || !catalog) {
       return
     }
@@ -119,6 +119,9 @@ export function ClientFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
       try {
         const created = await repository.create(parsed.payload)
+        if (logo) {
+          await repository.uploadLogo(created.id, logo)
+        }
         navigate(appClientPath(created.id))
       } catch (error) {
         const mapped = mapClientError(error)
@@ -198,6 +201,7 @@ export function ClientFormPage({ mode }: { mode: 'create' | 'edit' }) {
           <div className="mt-8">
             <ClientForm
               key={`${mode}-${client?.id ?? 'new'}-${client?.version ?? '0'}-${formKey}`}
+              mode={mode}
               initial={initial}
               catalog={catalog}
               submitting={submitting}
@@ -210,8 +214,8 @@ export function ClientFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   </Button>
                 ) : undefined
               }
-              onSubmit={(input) => {
-                void handleSubmit(input)
+              onSubmit={(input, logo) => {
+                void handleSubmit(input, logo)
               }}
               onCancel={() => navigate(mode === 'edit' && client ? appClientPath(client.id) : paths.appClients)}
             />

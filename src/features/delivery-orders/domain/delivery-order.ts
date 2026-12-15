@@ -6,6 +6,9 @@ export type DeliveryOrderStatus = (typeof DELIVERY_ORDER_STATUSES)[number]
 export const DELIVERY_PRIORITIES = ['high', 'medium', 'low'] as const
 export type DeliveryPriority = (typeof DELIVERY_PRIORITIES)[number]
 
+export const DELIVERY_ORIGINS = ['quote', 'manual'] as const
+export type DeliveryOrigin = (typeof DELIVERY_ORIGINS)[number]
+
 export const DELIVERY_ORDER_PAGE_SIZE = 20
 
 export interface DeliveryActor {
@@ -27,6 +30,7 @@ export interface DeliveryAddress {
   city: string | null
   street: string | null
   postalCode: string | null
+  colonia: string | null
 }
 
 export interface DeliveryProgress {
@@ -37,7 +41,10 @@ export interface DeliveryProgress {
 export interface DeliveryOrder {
   id: string
   clientId: string
-  sourceQuoteId: string
+  origin: DeliveryOrigin
+  /** Visible order number. Same value as `folio`. */
+  orderNumber: string
+  sourceQuoteId: string | null
   folio: string
   clientPoNumber: string | null
   status: DeliveryOrderStatus
@@ -48,6 +55,8 @@ export interface DeliveryOrder {
   certificatePrefix: string
   progress: DeliveryProgress
   deliveryCount: number
+  /** Folio of the source quote; null for manual orders. */
+  sourceQuoteFolio: string | null
   cancelledAt: string | null
   cancelledByUserId: string | null
   cancelledBy: DeliveryActor | null
@@ -70,7 +79,8 @@ export interface DeliveryOrderLine {
   quantityPending: string
   unitPrice: string
   lineTotal: string
-  sourceQuoteItemId: string
+  productAlias: string | null
+  sourceQuoteItemId: string | null
 }
 
 export interface DeliveryCertificateSummary {
@@ -83,6 +93,8 @@ export interface DeliveryCertificateSummary {
   subtotal: string
   vatAmount: string
   total: string
+  /** Sum of certificate line quantities when the detail includes them. */
+  quantity: string | null
   createdAt: string
 }
 
@@ -92,6 +104,8 @@ export interface DeliveryOrderDetail extends DeliveryOrder {
   requestedByEmail: string | null
   includeVat: boolean
   vatRate: string
+  /** Unit prices already carry VAT (quote with "Agregar IVA"). */
+  vatIncluded: boolean
   notes: string | null
   subtotal: string
   vatAmount: string
@@ -100,11 +114,25 @@ export interface DeliveryOrderDetail extends DeliveryOrder {
   certificates: DeliveryCertificateSummary[]
 }
 
+/** Company data printed on the certificate. */
+export interface CertificateIssuer {
+  address: string
+  phone: string
+  email: string
+}
+
+export interface ValidatedBy {
+  name: string
+  email: string
+  signedAt: string
+}
+
 export interface DeliveryCertificateLine {
   id: string
-  orderItemId: string
+  orderItemId: string | null
   position: number
   description: string
+  productAlias: string | null
   quantity: string
   unitPrice: string
   lineTotal: string
@@ -122,6 +150,13 @@ export interface DeliveryCertificate {
   senderUserId: string
   sender: DeliveryActor | null
   notes: string | null
+  deliveryAddressText: string | null
+  companyName: string | null
+  orderedBy: string | null
+  purchaseOrder: string | null
+  relatedDeliveries: string | null
+  validatedBy: ValidatedBy | null
+  issuer: CertificateIssuer | null
   currency: Currency
   includeVat: boolean
   vatRate: string
@@ -145,12 +180,26 @@ export interface DeliveryOrderList {
   total: number
 }
 
+export interface DeliveryOrderGroup {
+  client: DeliveryClientSummary
+  orderCount: number
+  orders: DeliveryOrder[]
+}
+
+export interface DeliveryOrderGroupList {
+  groups: DeliveryOrderGroup[]
+  page: number
+  pageSize: number
+  total: number
+}
+
 export interface ListDeliveryOrdersQuery {
   q?: string
   status?: DeliveryOrderStatus
   clientId?: string
   page: number
   pageSize: number
+  groupBy?: 'client'
 }
 
 export interface DeliveryAddressPatch {
@@ -159,6 +208,15 @@ export interface DeliveryAddressPatch {
   city?: string | null
   street?: string | null
   postalCode?: string | null
+  colonia?: string | null
+}
+
+export interface PatchDeliveryLinePayload {
+  id: string
+  description?: string
+  quantity?: string
+  unitPrice?: string
+  productAlias?: string | null
 }
 
 export interface PatchDeliveryOrderPayload {
@@ -166,9 +224,88 @@ export interface PatchDeliveryOrderPayload {
   startDate?: string
   dueDate?: string | null
   priority?: DeliveryPriority
+  requestedByName?: string | null
+  requestedByEmail?: string | null
   address?: DeliveryAddressPatch
   notes?: string | null
   certificatePrefix?: string
+  lines?: PatchDeliveryLinePayload[]
+  version?: string
+}
+
+export interface CreateDeliveryOrderPayload {
+  clientId: string
+  orderNumber: string
+  certificatePrefix?: string
+  description: string
+  quantity: string
+  unitPrice: string
+  productAlias?: string | null
+  startDate: string
+  dueDate?: string | null
+  requestedByName?: string | null
+  requestedByEmail?: string | null
+  currency?: Currency
+  priority?: DeliveryPriority
+  clientPoNumber?: string | null
+  includeVat?: boolean
+  vatRate?: string
+  notes?: string | null
+  address: {
+    country: string
+    state?: string | null
+    city?: string | null
+    street?: string | null
+    postalCode?: string | null
+    colonia?: string | null
+  }
+}
+
+export interface CertificateDraftLine {
+  orderItemId: string | null
+  position: number
+  description: string
+  productAlias: string | null
+  quantity: string
+  unitPrice: string
+  lineTotal: string
+}
+
+export interface CertificateDraft {
+  deliveryDate: string
+  folio: string
+  purchaseOrder: string | null
+  deliveryAddressText: string | null
+  companyName: string | null
+  orderedBy: string | null
+  notes: string | null
+  relatedDeliveries: string | null
+  issuer: CertificateIssuer | null
+  currency: Currency
+  includeVat: boolean
+  vatRate: string
+  lines: CertificateDraftLine[]
+  subtotal: string
+  vatAmount: string
+  total: string
+}
+
+export interface SaveCertificateLinePayload {
+  orderItemId?: string | null
+  quantity: string
+  description?: string
+  unitPrice?: string
+}
+
+export interface SaveCertificatePayload {
+  deliveryDate?: string | null
+  purchaseOrder?: string | null
+  deliveryAddressText?: string | null
+  companyName?: string | null
+  orderedBy?: string | null
+  notes?: string | null
+  relatedDeliveries?: string | null
+  lines: SaveCertificateLinePayload[]
   version?: string
 }
 

@@ -16,6 +16,7 @@ describe('quoteActionState', () => {
       showDelete: true,
       acceptDisabledReason: null,
       sendDisabledReason: null,
+      showCreateDeliveryOrder: false,
     })
   })
 
@@ -64,6 +65,11 @@ describe('quoteActionState', () => {
       acceptEnabled: false,
     })
     expect(quoteActionState('draft', 1, true).showDelete).toBe(false)
+  })
+
+  it('offers to create the missing delivery order on an accepted quote', () => {
+    expect(quoteActionState('accepted', 2, false).showCreateDeliveryOrder).toBe(true)
+    expect(quoteActionState('accepted', 2, true).showCreateDeliveryOrder).toBe(false)
   })
 
   it.each<QuoteStatus>(['accepted', 'rejected'])(

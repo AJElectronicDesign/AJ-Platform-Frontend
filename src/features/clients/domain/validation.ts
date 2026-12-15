@@ -202,16 +202,10 @@ function validateClientFields(
   const paymentTermsRaw = input.paymentTermsDays.trim()
   let paymentTermsDays: number | null = null
 
-  if (paymentTermsRaw.length > 0) {
-    if (!/^\d+$/.test(paymentTermsRaw)) {
-      issues.push(issue('paymentTermsDays', 'paymentTerms'))
-    } else {
-      paymentTermsDays = Number(paymentTermsRaw)
-
-      if (paymentTermsDays > 365) {
-        issues.push(issue('paymentTermsDays', 'paymentTerms'))
-      }
-    }
+  if (!/^(30|60|90|120)$/.test(paymentTermsRaw)) {
+    issues.push(issue('paymentTermsDays', 'paymentTerms'))
+  } else {
+    paymentTermsDays = Number(paymentTermsRaw)
   }
 
   const quotePrefix = input.quotePrefix.trim().toUpperCase()

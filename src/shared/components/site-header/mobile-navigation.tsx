@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import type { NavGroupItem } from '@/shared/constants/navigation'
 import { contactNavItem } from '@/shared/constants/navigation'
 import { LanguageSelector } from '@/shared/components/site-header/language-selector'
+import { ThemeToggle } from '@/shared/components/theme-toggle'
 import { MyAjAccess } from '@/shared/components/site-header/my-aj-access'
 import { useI18n } from '@/shared/i18n'
 import { AppIcons } from '@/shared/theme'
@@ -97,6 +98,7 @@ export function MobileNavigation({
         </Link>
 
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
+          <ThemeToggle />
           <LanguageSelector />
           <MyAjAccess onNavigate={onNavigate} />
         </div>

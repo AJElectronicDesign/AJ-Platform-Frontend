@@ -4,6 +4,11 @@ import { PublicLayout } from '@/app/layouts/public-layout'
 import {
   DeliveryCertificateRoute,
   DeliveryOrderDetailRoute,
+  CertificateCreateRoute,
+  CertificateEditRoute,
+  CertificatePreviewRoute,
+  DeliveryOrderCreateRoute,
+  DeliveryOrderEditRoute,
   DeliveryOrderListRoute,
   RegisterDeliveryRoute,
 } from '@/app/router/delivery-order-routes'
@@ -18,6 +23,7 @@ import { ClientFormPage } from '@/features/clients/presentation/pages/client-for
 import { ClientListPage } from '@/features/clients/presentation/pages/client-list-page'
 import { QuoteDetailPage } from '@/features/quotes/presentation/pages/quote-detail-page'
 import { QuoteFormPage } from '@/features/quotes/presentation/pages/quote-form-page'
+import { QuotePreviewPage } from '@/features/quotes/presentation/pages/quote-preview-page'
 import { QuoteListPage } from '@/features/quotes/presentation/pages/quote-list-page'
 import { InternalLayout } from '@/features/workspace/presentation/internal-layout'
 import { ModulePlaceholderPage } from '@/features/workspace/presentation/pages/module-placeholder-page'
@@ -91,6 +97,10 @@ export const routes: RouteObject[] = [
             element: <QuoteFormPage mode="create" />,
           },
           {
+            path: 'cotizaciones/:quoteId/vista-previa',
+            element: <QuotePreviewPage />,
+          },
+          {
             path: 'cotizaciones/:quoteId',
             element: <QuoteDetailPage />,
           },
@@ -101,6 +111,26 @@ export const routes: RouteObject[] = [
           {
             path: 'ordenes-de-entrega',
             element: <DeliveryOrderListRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/nueva',
+            element: <DeliveryOrderCreateRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/editar',
+            element: <DeliveryOrderEditRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/certificados/nuevo',
+            element: <CertificateCreateRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/certificados/:certificateId/editar',
+            element: <CertificateEditRoute />,
+          },
+          {
+            path: 'ordenes-de-entrega/:orderId/certificados/:certificateId/vista-previa',
+            element: <CertificatePreviewRoute />,
           },
           {
             path: 'ordenes-de-entrega/:orderId/registrar-entrega',

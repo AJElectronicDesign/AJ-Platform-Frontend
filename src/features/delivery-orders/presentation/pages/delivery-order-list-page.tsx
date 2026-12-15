@@ -8,20 +8,20 @@ import { useDebouncedValue } from '@/features/clients/presentation/use-debounced
 import {
   DELIVERY_ORDER_PAGE_SIZE,
   isDeliveryOrderStatus,
-  type DeliveryOrderList,
+  type DeliveryOrderGroupList,
   type DeliveryOrderStatus,
 } from '@/features/delivery-orders/domain/delivery-order'
 import { mapDeliveryOrderError } from '@/features/delivery-orders/domain/map-delivery-order-error'
 import { DeliveryProgress } from '@/features/delivery-orders/presentation/components/delivery-progress'
 import { DeliveryOrderStatusBadge } from '@/features/delivery-orders/presentation/components/delivery-order-status-badge'
 import { DeliveryOrdersPage } from '@/features/delivery-orders/presentation/delivery-orders-page'
-import { clientLabel, displayText, formatDeliveryDate } from '@/features/delivery-orders/presentation/format'
+import { clientLabel, formatDeliveryDate } from '@/features/delivery-orders/presentation/format'
 import { deliveryOrderBannerMessage } from '@/features/delivery-orders/presentation/messages'
 import { useDeliveryOrderRepository } from '@/features/delivery-orders/presentation/use-delivery-order-repository'
 import { ClientPicker, type PickedClient } from '@/features/quotes/presentation/components/client-picker'
-import { appClientPath, appDeliveryOrderPath } from '@/shared/constants/paths'
+import { appClientPath, appDeliveryOrderNewPath, appDeliveryOrderPath } from '@/shared/constants/paths'
 import { useI18n } from '@/shared/i18n'
-import { AppTextStyles } from '@/shared/theme'
+import { AppColorClasses, AppTextStyles } from '@/shared/theme'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select } from '@/shared/ui/select'
@@ -46,7 +46,7 @@ export function DeliveryOrderListPage() {
   const [searchInput, setSearchInput] = useState(paramQ)
   const debouncedSearch = useDebouncedValue(searchInput, 300)
   const [filterClient, setFilterClient] = useState<PickedClient | null>(null)
-  const [result, setResult] = useState<DeliveryOrderList | null>(null)
+  const [result, setResult] = useState<DeliveryOrderGroupList | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -119,7 +119,7 @@ export function DeliveryOrderListPage() {
     const controller = new AbortController()
 
     void repository
-      .list(
+      .listGrouped(
         {
           q: paramQ.trim() || undefined,
           status: statusFilter || undefined,
@@ -189,10 +189,23 @@ export function DeliveryOrderListPage() {
 
   return (
     <DeliveryOrdersPage>
-      <div>
-        <p className={AppTextStyles.eyebrow}>{copy.eyebrow}</p>
-        <h1 className={cn(AppTextStyles.h2, 'mt-2')}>{copy.title}</h1>
-        <p className={cn(AppTextStyles.bodySm, 'mt-2 max-w-xl')}>{copy.description}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className={AppTextStyles.eyebrow}>{copy.eyebrow}</p>
+          <h1 className={cn(AppTextStyles.h2, 'mt-2')}>{copy.title}</h1>
+          <p className={cn(AppTextStyles.bodySm, 'mt-2 max-w-xl')}>{copy.description}</p>
+        </div>
+        <Link
+          to={clientId ? appDeliveryOrderNewPath(clientId) : appDeliveryOrderNewPath()}
+          className={cn(
+            'inline-flex h-10 items-center justify-center rounded-full px-4 text-sm font-semibold tracking-tight',
+            AppColorClasses.bg.brand700,
+            AppColorClasses.text.white,
+            'transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+          )}
+        >
+          {copy.newOrder}
+        </Link>
       </div>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_12rem_minmax(16rem,1fr)]">
@@ -258,57 +271,57 @@ export function DeliveryOrderListPage() {
         </div>
       ) : null}
 
-      {result && result.items.length > 0 ? (
-        <div className="mt-4 overflow-x-auto rounded-3xl border border-border bg-white shadow-sm">
-          <table className="w-full min-w-[980px] text-left text-sm">
-            <caption className="sr-only">{copy.title}</caption>
-            <thead className="border-b border-border bg-surface-muted text-ink-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">{copy.folio}</th>
-                <th scope="col" className="px-4 py-3 font-medium">{copy.client}</th>
-                <th scope="col" className="px-4 py-3 font-medium">{copy.clientPo}</th>
-                <th scope="col" className="px-4 py-3 font-medium">{copy.priority}</th>
-                <th scope="col" className="px-4 py-3 font-medium">{copy.dates}</th>
-                <th scope="col" className="px-4 py-3 font-medium">{copy.progress}</th>
-                <th scope="col" className="px-4 py-3 font-medium">{copy.status}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((item) => (
-                <tr key={item.id} className="border-b border-border last:border-0">
-                  <th scope="row" className="px-4 py-3 font-mono text-xs font-semibold tracking-wide text-ink">
-                    <Link
-                      to={appDeliveryOrderPath(item.id)}
-                      className="rounded-md hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                    >
-                      {item.folio}
-                    </Link>
-                  </th>
-                  <td className="px-4 py-3 text-ink">
-                    <Link to={appClientPath(item.client.id)} className="rounded-md hover:text-brand-700">
-                      {clientLabel(item.client.legalName, item.client.tradeName)}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted">{displayText(item.clientPoNumber)}</td>
-                  <td className="px-4 py-3 text-ink">{t.deliveryOrders.priority[item.priority]}</td>
-                  <td className="px-4 py-3 text-ink-muted">
-                    <span className="block">
-                      {copy.startDate}: {formatDeliveryDate(item.startDate, locale)}
-                    </span>
-                    <span className="mt-1 block">
-                      {copy.dueDate}: {formatDeliveryDate(item.dueDate, locale)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <DeliveryProgress ordered={item.progress.ordered} delivered={item.progress.delivered} label={copy.progress} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <DeliveryOrderStatusBadge status={item.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {result && result.groups.length > 0 ? (
+        <div className="mt-4 space-y-6">
+          {result.groups.map((group) => (
+            <section key={group.client.id} className="overflow-x-auto rounded-3xl border border-border bg-white shadow-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border bg-surface-muted px-4 py-3">
+                <h2 className={AppTextStyles.h3}>
+                  <Link to={appClientPath(group.client.id)} className="rounded-md hover:text-brand-700">
+                    {clientLabel(group.client.legalName, group.client.tradeName)}
+                  </Link>
+                </h2>
+                <p className={AppTextStyles.caption}>{group.client.quotePrefix}</p>
+              </div>
+              <table className="w-full min-w-[860px] text-left text-sm">
+                <caption className="sr-only">{clientLabel(group.client.legalName, group.client.tradeName)}</caption>
+                <thead className="border-b border-border text-ink-muted">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-medium">{copy.orderNumber}</th>
+                    <th scope="col" className="px-4 py-3 font-medium">{copy.progress}</th>
+                    <th scope="col" className="px-4 py-3 font-medium">{copy.status}</th>
+                    <th scope="col" className="px-4 py-3 font-medium">{copy.priority}</th>
+                    <th scope="col" className="px-4 py-3 font-medium">{copy.dates}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.orders.map((item) => (
+                    <tr key={item.id} className="border-b border-border last:border-0">
+                      <th scope="row" className="px-4 py-3 font-mono text-xs font-semibold tracking-wide text-ink">
+                        <Link
+                          to={appDeliveryOrderPath(item.id)}
+                          className="rounded-md hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        >
+                          {item.orderNumber}
+                        </Link>
+                      </th>
+                      <td className="px-4 py-3">
+                        <DeliveryProgress ordered={item.progress.ordered} delivered={item.progress.delivered} label={copy.progress} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <DeliveryOrderStatusBadge status={item.status} />
+                      </td>
+                      <td className="px-4 py-3 text-ink">{t.deliveryOrders.priority[item.priority]}</td>
+                      <td className="px-4 py-3 text-ink-muted">
+                        <span className="block">{formatDeliveryDate(item.startDate, locale)}</span>
+                        <span className="mt-1 block">{formatDeliveryDate(item.dueDate, locale)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
         </div>
       ) : null}
 

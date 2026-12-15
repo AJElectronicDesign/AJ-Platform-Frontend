@@ -14,6 +14,8 @@ export interface QuoteActionState {
   acceptDisabledReason: 'expired' | null
   /** Why Enviar is visible but disabled. */
   sendDisabledReason: 'empty' | null
+  /** Accepted quote that never received its delivery order. */
+  showCreateDeliveryOrder: boolean
 }
 
 export function quoteActionState(
@@ -38,5 +40,6 @@ export function quoteActionState(
     showDelete: draft && !hasDeliveryOrder,
     acceptDisabledReason: expired ? 'expired' : null,
     sendDisabledReason: draft && itemCount <= 0 ? 'empty' : null,
+    showCreateDeliveryOrder: status === 'accepted' && !hasDeliveryOrder,
   }
 }

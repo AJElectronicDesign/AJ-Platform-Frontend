@@ -16,6 +16,8 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
   return {
     id: 'a1b2c3d4-e5f6-4789-8012-3456789abcde',
     clientId: '3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11',
+    origin: 'quote',
+    orderNumber: 'ACME_00001',
     sourceQuoteId: '9c0b1a2e-3d4f-5a6b-7c8d-9e0f1a2b3c4d',
     folio: 'ACME_00001',
     clientPoNumber: null,
@@ -44,11 +46,20 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
       rfc: 'ABC0102031A2',
       quotePrefix: 'ACME',
     },
-    address: { country: 'MX', state: 'Jalisco', city: 'Guadalajara', street: 'Av. Siempre Viva 1', postalCode: '44100' },
+    address: {
+      country: 'MX',
+      state: 'Jalisco',
+      city: 'Guadalajara',
+      street: 'Av. Siempre Viva 1',
+      postalCode: '44100',
+      colonia: null,
+    },
     requestedByName: 'María López',
     requestedByEmail: 'maria@acme.example',
     includeVat: true,
     vatRate: '0.1600',
+    vatIncluded: false,
+  sourceQuoteFolio: null,
     notes: null,
     subtotal: '20.00',
     vatAmount: '3.20',
@@ -63,6 +74,7 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
         quantityPending: '2.0000',
         unitPrice: '10.0000',
         lineTotal: '20.00',
+        productAlias: null,
         sourceQuoteItemId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
       },
     ],
@@ -119,6 +131,7 @@ describe('validateOrderPatch', () => {
           subtotal: '10.00',
           vatAmount: '1.60',
           total: '11.60',
+          quantity: null,
           createdAt: '2026-10-08T15:00:00.000Z',
         },
       ],
@@ -160,7 +173,7 @@ describe('validateDeliveryForm', () => {
       ...base,
       lines: [
         { orderItemId: lineId, quantity: '', pending: '2.0000', unitPrice: '10.0000' },
-        { orderItemId: otherLineId, quantity: '1.5', pending: '2.0000', unitPrice: '10.0000' },
+        { orderItemId: otherLineId, quantity: '1', pending: '2.0000', unitPrice: '10.0000' },
         { orderItemId: '3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f', quantity: '0', pending: '1.0000', unitPrice: '10.0000' },
       ],
     })
@@ -171,9 +184,17 @@ describe('validateDeliveryForm', () => {
         deliveryDate: '2026-10-08',
         receivedBy: 'María López',
         notes: null,
-        lines: [{ orderItemId: otherLineId, quantity: '1.5000' }],
+        lines: [{ orderItemId: otherLineId, quantity: '1.0000' }],
       },
     })
+  })
+
+  it('refuses a fractional quantity', () => {
+    const result = validateDeliveryForm({
+      ...base,
+      lines: [{ orderItemId: lineId, quantity: '1.5', pending: '2.0000', unitPrice: '10.0000' }],
+    })
+    expect(result.ok).toBe(false)
   })
 
   it('maps a quantity above pending to lines.{i}.quantity', () => {

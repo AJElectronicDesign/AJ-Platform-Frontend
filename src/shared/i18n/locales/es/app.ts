@@ -13,10 +13,10 @@ export const app: AppCatalog = {
     publicSite: 'Sitio público',
   },
   modules: {
-    dashboard: 'Dashboard',
+    dashboard: 'Tablero',
     clients: 'Clientes',
     quotations: 'Cotizaciones',
-    deliveryOrders: 'Órdenes de entrega',
+    deliveryOrders: 'Órdenes de compra',
   },
   placeholder: {
     title: 'Próximamente',

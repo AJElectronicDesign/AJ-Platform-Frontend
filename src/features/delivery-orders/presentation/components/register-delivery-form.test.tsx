@@ -10,6 +10,8 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
   return {
     id: 'a1b2c3d4-e5f6-4789-8012-3456789abcde',
     clientId: '3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11',
+    origin: 'quote',
+    orderNumber: 'ACME_00001',
     sourceQuoteId: '9c0b1a2e-3d4f-5a6b-7c8d-9e0f1a2b3c4d',
     folio: 'ACME_00001',
     clientPoNumber: null,
@@ -38,11 +40,20 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
       rfc: 'ABC0102031A2',
       quotePrefix: 'ACME',
     },
-    address: { country: 'MX', state: 'Jalisco', city: 'Guadalajara', street: 'Av. Siempre Viva 1', postalCode: '44100' },
+    address: {
+      country: 'MX',
+      state: 'Jalisco',
+      city: 'Guadalajara',
+      street: 'Av. Siempre Viva 1',
+      postalCode: '44100',
+      colonia: null,
+    },
     requestedByName: 'María López',
     requestedByEmail: 'maria@acme.example',
     includeVat: true,
     vatRate: '0.1600',
+    vatIncluded: false,
+  sourceQuoteFolio: null,
     notes: null,
     subtotal: '20.00',
     vatAmount: '3.20',
@@ -57,6 +68,7 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
         quantityPending: '2.0000',
         unitPrice: '10.0000',
         lineTotal: '20.00',
+        productAlias: null,
         sourceQuoteItemId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
       },
     ],
@@ -86,7 +98,7 @@ describe('RegisterDeliveryForm', () => {
   it('refreshes pending quantities without clearing typed values', () => {
     const current = order()
     const view = renderForm(current)
-    const quantity = screen.getByRole('textbox', { name: /Cantidad a entregar/ })
+    const quantity = screen.getByRole('spinbutton', { name: /Cantidad a entregar/ })
     const receivedBy = screen.getByRole('textbox', { name: /Recibió/ })
 
     fireEvent.change(quantity, { target: { value: '3' } })
@@ -110,8 +122,8 @@ describe('RegisterDeliveryForm', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByRole('textbox', { name: /Cantidad a entregar/ })).toHaveProperty('value', '3')
+    expect(screen.getByRole('spinbutton', { name: /Cantidad a entregar/ })).toHaveProperty('value', '3')
     expect(screen.getByRole('textbox', { name: /Recibió/ })).toHaveProperty('value', 'Ana Ruiz')
-    expect(screen.getByText('Máximo 1.5000').textContent).toBe('Máximo 1.5000')
+    expect(screen.getByText('Máximo 1.5').textContent).toBe('Máximo 1.5')
   })
 })

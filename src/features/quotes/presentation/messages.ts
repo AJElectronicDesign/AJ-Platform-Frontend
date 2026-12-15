@@ -47,6 +47,30 @@ function detailCodeMessage(copy: QuotesCatalog, code: string): string | null {
   return null
 }
 
+export function quoteApiFieldPath(path: string): string {
+  const line = /^lineQuote\.lines\.(\d+)\.(description|quantity|unitPrice)$/.exec(path)
+  if (line) return `items.${line[1]}.${line[2]}`
+  switch (path) {
+    case 'lineQuote.usdSellRate':
+    case 'lineQuote.exchangeRateDate':
+      return 'exchangeRate'
+    case 'lineQuote.usdBuyRate':
+      return 'usdBuyRate'
+    case 'lineQuote.issuedOn':
+      return 'issuedOn'
+    case 'lineQuote.deliveryDays':
+      return 'deliveryTime'
+    case 'lineQuote.isrFactor':
+      return 'isrFactor'
+    case 'lineQuote.ajFactor':
+      return 'ajFactor'
+    case 'lineQuote.addVat':
+      return 'addVat'
+    default:
+      return path
+  }
+}
+
 export function mappedToFieldErrors(
   copy: QuotesCatalog,
   mapped: MappedQuoteError,
@@ -54,28 +78,27 @@ export function mappedToFieldErrors(
   const errors: Record<string, string> = {}
 
   for (const [path, code] of Object.entries(mapped.fieldDetailCodes)) {
-    const translated = detailCodeMessage(copy, code)
-
-    if (translated) {
-      errors[path] = translated
-    }
+    const field = quoteApiFieldPath(path)
+    errors[field] = detailCodeMessage(copy, code) ?? copy.detailCodes.UNKNOWN_DETAIL
   }
 
   for (const [path, code] of Object.entries(mapped.fieldCodes)) {
-    if (errors[path]) {
+    const field = quoteApiFieldPath(path)
+    if (errors[field]) {
       continue
     }
 
     const message = codeMessage(copy, code)
 
     if (message) {
-      errors[path] = message
+      errors[field] = message
     }
   }
 
-  for (const [path, message] of Object.entries(mapped.fieldMessages)) {
-    if (!errors[path]) {
-      errors[path] = message
+  for (const path of Object.keys(mapped.fieldMessages)) {
+    const field = quoteApiFieldPath(path)
+    if (!errors[field]) {
+      errors[field] = copy.detailCodes.UNKNOWN_DETAIL
     }
   }
 
@@ -120,12 +143,14 @@ export function quoteBannerMessage(copy: QuotesCatalog, mapped: MappedQuoteError
       return copy.errors.certificatePrefixTaken
     case 'order_folio_exists':
       return copy.errors.orderFolioExists
+    case 'exchange_unavailable':
+      return copy.errors.exchangeUnavailable
     case 'validation':
-      return mapped.bannerMessage || copy.errors.validation
+      return copy.errors.validation
     case null:
-      return mapped.bannerMessage
+      return null
     default:
-      return mapped.bannerMessage || copy.errors.unknown
+      return copy.errors.unknown
   }
 }
 
@@ -139,7 +164,11 @@ export const QUOTE_FIELD_ORDER = [
   'attentionTo',
   'currency',
   'exchangeRate',
+  'usdBuyRate',
+  'issuedOn',
   'deliveryTime',
+  'isrFactor',
+  'ajFactor',
   'validUntil',
   'notes',
   'vatRate',
@@ -159,6 +188,9 @@ export function focusFirstQuoteField(errors: Record<string, string>): boolean {
     return false
   }
 
-  document.getElementById(quoteFieldId(first))?.focus()
+  const element = document.getElementById(quoteFieldId(first))
+  if (!element) return false
+  element.scrollIntoView({ block: 'center' })
+  element.focus()
   return true
 }

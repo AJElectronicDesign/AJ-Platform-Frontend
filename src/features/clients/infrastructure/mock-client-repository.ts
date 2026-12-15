@@ -17,6 +17,9 @@ import type {
   ClientRepository,
   ClientRequestOptions,
 } from '@/features/clients/domain/client-repository'
+import { defaultPricingProfile } from '@/features/clients/domain/pricing-profile'
+import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
+import type { CsfImportResult } from '@/features/clients/domain/client-repository'
 import { isGenericRfc } from '@/features/clients/domain/rfc'
 import { CFDI_USES, TAX_REGIMES } from '@/features/clients/infrastructure/sat-catalog-data'
 import { ApiError } from '@/shared/infrastructure/http/api-error'
@@ -130,7 +133,7 @@ function seed(): void {
     },
     '3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11',
     {
-      hasLogo: true,
+      hasLogo: false,
       contacts: [
         acmeContact,
         {
@@ -157,7 +160,7 @@ function seed(): void {
       phoneCountryCode: '+52',
       phone: '3311111111',
       currency: 'USD',
-      paymentTermsDays: 15,
+      paymentTermsDays: 60,
       quotePrefix: 'GODEL',
       notes: null,
       address: {
@@ -614,6 +617,37 @@ export class MockClientRepository implements ClientRepository {
     return {
       taxRegimes: TAX_REGIMES.map((entry) => ({ ...entry })),
       cfdiUses: CFDI_USES.map((entry) => ({ ...entry })),
+    }
+  }
+
+  async getPricingProfile(id: string): Promise<PricingProfile> {
+    return defaultPricingProfile(id)
+  }
+
+  async importCsf(): Promise<CsfImportResult> {
+    return {
+      rfc: 'IEN120315KX4',
+      legalName: 'INDUSTRIAS ELECTRONICAS DEL NORTE',
+      fiscalPostalCode: '43200',
+      tradeName: 'INDUSTRIAS DEL NORTE',
+      email: 'compras@ejemplo.com',
+      phone: '3333333333',
+      phoneCountryCode: '+52',
+      status: 'ACTIVO',
+      address: {
+        street: 'AVENIDA EJEMPLO PONIENTE',
+        exteriorNumber: '100',
+        interiorNumber: null,
+        colonia: 'CENTRO',
+        city: 'MONTERREY',
+        municipality: 'MONTERREY',
+        state: 'NUEVO LEON',
+        country: 'MX',
+        postalCode: '43200',
+      },
+      regimes: [{ code: '601', description: 'General de Ley Personas Morales', active: true }],
+      warnings: [],
+      existingClient: null,
     }
   }
 }

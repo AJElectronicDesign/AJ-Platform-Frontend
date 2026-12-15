@@ -1,3 +1,4 @@
+import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
 import type {
   ClientDetail,
   ClientList,
@@ -33,4 +34,31 @@ export interface ClientRepository {
   ): Promise<ClientContact>
   deleteContact(clientId: string, contactId: string): Promise<void>
   getSatCatalog(options?: ClientRequestOptions): Promise<SatCatalog>
+  getPricingProfile(id: string, options?: ClientRequestOptions): Promise<PricingProfile>
+  importCsf(file: File): Promise<CsfImportResult>
+}
+
+export interface CsfImportResult {
+  rfc: string
+  legalName: string
+  fiscalPostalCode: string
+  tradeName: string | null
+  email: string | null
+  phone: string | null
+  phoneCountryCode: string | null
+  status: string
+  address: {
+    street: string | null
+    exteriorNumber: string | null
+    interiorNumber: string | null
+    colonia: string | null
+    city: string | null
+    municipality: string | null
+    state: string | null
+    country: string | null
+    postalCode: string | null
+  }
+  regimes: { code: string | null; description: string; active: boolean }[]
+  warnings: { code: string; message: string }[]
+  existingClient: { id: string; legalName: string } | null
 }

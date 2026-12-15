@@ -10,9 +10,12 @@ import type {
   PatchContactPayload,
   SatCatalog,
 } from '@/features/clients/domain/client'
+import { parseCsfImport } from '@/features/clients/domain/csf-import'
+import type { PricingProfile } from '@/features/clients/domain/pricing-profile'
 import type {
   ClientRepository,
   ClientRequestOptions,
+  CsfImportResult,
 } from '@/features/clients/domain/client-repository'
 import { httpRequest } from '@/shared/infrastructure/http/http-client'
 import {
@@ -114,5 +117,59 @@ export class HttpClientRepository implements ClientRepository {
 
   getSatCatalog(options?: ClientRequestOptions): Promise<SatCatalog> {
     return httpRequest<unknown>('/catalogs/sat', { signal: options?.signal }).then(parseSatCatalog)
+  }
+
+  importCsf(file: File): Promise<CsfImportResult> {
+    const body = new FormData()
+    body.append('file', file)
+    return httpRequest<unknown>('/clients/csf-import', { method: 'POST', body }).then(parseCsfImport)
+  }
+
+  getPricingProfile(id: string, options?: ClientRequestOptions): Promise<PricingProfile> {
+    return httpRequest<unknown>(clientPath(id, '/pricing-profile'), { signal: options?.signal }).then(
+      parsePricingProfile,
+    )
+  }
+}
+
+function parsePricingProfile(value: unknown): PricingProfile {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('The server returned an invalid pricing profile.')
+  }
+
+  const envelope = value as Record<string, unknown>
+  const record = envelope.pricingProfile
+
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('The server returned an invalid pricing profile.')
+  }
+
+  const profile = record as Record<string, unknown>
+  const text = (key: string): string => {
+    const field = profile[key]
+
+    if (typeof field !== 'string') {
+      throw new Error('The server returned an invalid pricing profile.')
+    }
+
+    return field
+  }
+
+  return {
+    clientId: text('clientId'),
+    persisted: profile.persisted === true,
+    updatedAt: profile.updatedAt == null ? null : text('updatedAt'),
+    ivaFactor: text('ivaFactor'),
+    isrFactor: text('isrFactor'),
+    dhlUsd: text('dhlUsd'),
+    ajComponentsCash: text('ajComponentsCash'),
+    ajComponents30: text('ajComponents30'),
+    ajComponents60: text('ajComponents60'),
+    ajComponents90: text('ajComponents90'),
+    ajComponents120: text('ajComponents120'),
+    ajDigikey: text('ajDigikey'),
+    ajPcb: text('ajPcb'),
+    ajAssembly: text('ajAssembly'),
+    releaseFactor: text('releaseFactor'),
   }
 }

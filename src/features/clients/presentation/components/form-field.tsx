@@ -56,11 +56,20 @@ interface FieldBase {
   className?: string
 }
 
-export function TextField({ id, label, error, hint, className, ...props }: FieldBase & InputProps) {
+export function TextField({
+  id,
+  label,
+  error,
+  hint,
+  className,
+  inputClassName,
+  ...props
+}: FieldBase & InputProps & { inputClassName?: string }) {
   return (
     <FieldChrome id={id} label={label} error={error} hint={hint} className={className}>
       <Input
         id={id}
+        className={inputClassName}
         aria-invalid={Boolean(error)}
         aria-describedby={fieldDescribedBy(id, error, hint)}
         {...props}

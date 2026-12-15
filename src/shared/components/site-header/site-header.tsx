@@ -3,6 +3,7 @@ import { AppLogo } from '@/shared/components/app-logo'
 import { Container } from '@/shared/components/container'
 import { DesktopNavigation } from '@/shared/components/site-header/desktop-navigation'
 import { LanguageSelector } from '@/shared/components/site-header/language-selector'
+import { ThemeToggle } from '@/shared/components/theme-toggle'
 import { MobileNavigation } from '@/shared/components/site-header/mobile-navigation'
 import { MyAjAccess } from '@/shared/components/site-header/my-aj-access'
 import { getVisibleNavGroups } from '@/shared/constants/navigation'
@@ -115,6 +116,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-1 sm:gap-2">
           {/* Search: future capability. Do not render an inert control. */}
           <div className="hidden lg:flex lg:items-center lg:gap-1">
+            <ThemeToggle />
             <LanguageSelector />
             <MyAjAccess />
           </div>
