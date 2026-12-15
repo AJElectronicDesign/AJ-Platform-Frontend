@@ -1,5 +1,5 @@
 import type { AssemblyResource } from '@/features/quotes/domain/assembly'
-import { captureCopy } from '@/features/quotes/presentation/components/assembly-calculator'
+import { captureCopy } from '@/features/quotes/presentation/capture-copy'
 import { formatCapturedMoney, formatDecimal, formatMoney, formatQuoteDate } from '@/features/quotes/presentation/format'
 import { useI18n } from '@/shared/i18n'
 import { AppTextStyles } from '@/shared/theme'
