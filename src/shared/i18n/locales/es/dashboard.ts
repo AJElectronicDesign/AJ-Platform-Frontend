@@ -32,7 +32,6 @@ export const dashboard: DashboardCatalog = {
   receivable: 'Por cobrar',
   overdueAmountsOne: '1 vencida · {amounts}',
   overdueAmountsMany: '{count} vencidas · {amounts}',
-  equivalent: 'Equivalente',
   rate: 'TC {rate}',
   closingTitle: 'Tasa de cierre del mes',
   closingCaption: '{accepted} aceptadas de {closed}',

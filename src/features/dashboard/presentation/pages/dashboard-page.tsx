@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { DeliveryOrderStatusBadge } from '@/features/delivery-orders/presentation/components/delivery-order-status-badge'
 import {
@@ -12,7 +12,8 @@ import {
   type DashboardSummary,
 } from '@/features/dashboard/domain/dashboard'
 import { HttpDashboardRepository, type DashboardRepository } from '@/features/dashboard/infrastructure/http-dashboard-repository'
-import { EquivalentLine } from '@/features/quotes/presentation/components/equivalent-line'
+import { combinedAmounts } from '@/features/quotes/domain/equivalent'
+import { RateNote } from '@/features/quotes/presentation/components/equivalent-line'
 import { formatMoney, formatQuoteDate } from '@/features/quotes/presentation/format'
 import { useUsdMxnRate, type UsdMxnLoader } from '@/features/quotes/presentation/use-usd-mxn-rate'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
@@ -43,7 +44,7 @@ const ACTIVITY_DOTS: Record<DashboardActivityKind, string> = {
   certificate_issued: 'bg-brand-700',
 }
 
-function AmountColumn({ label, values, footer }: { label: string; values: CurrencyAmounts; footer?: ReactNode }) {
+function AmountColumn({ label, values }: { label: string; values: CurrencyAmounts }) {
   return (
     <div className="p-5">
       <p className={AppTextStyles.bodySm}>{label}</p>
@@ -58,15 +59,16 @@ function AmountColumn({ label, values, footer }: { label: string; values: Curren
           </div>
         ))}
       </dl>
-      {footer}
     </div>
   )
 }
 
 const CURRENCIES = ['MXN', 'USD'] as const
 
-/** Only currencies with an overdue balance, never summed together. */
-function overdueAmounts(values: CurrencyAmounts): string {
+/** Combined in both currencies with a rate; otherwise only currencies with an overdue balance. */
+function overdueAmounts(values: CurrencyAmounts, rate: string | null): string {
+  const combined = combinedAmounts(values, rate)
+  if (combined) return CURRENCIES.map((currency) => formatMoney(combined[currency], currency)).join(' · ')
   const shown = CURRENCIES.filter((currency) => Number(values[currency]) > 0)
   return (shown.length > 0 ? shown : CURRENCIES).map((currency) => formatMoney(values[currency], currency)).join(' · ')
 }
@@ -106,9 +108,7 @@ export function DashboardPage({
   const { t, locale } = useI18n()
   const copy = t.dashboard
   const usdMxnRate = useUsdMxnRate(rateLoader)
-  const equivalent = (values: CurrencyAmounts) => (
-    <EquivalentLine amounts={values} rate={usdMxnRate} label={copy.equivalent} rateLabel={copy.rate} />
-  )
+  const shown = (values: CurrencyAmounts) => combinedAmounts(values, usdMxnRate) ?? values
   const navigate = useNavigate()
   const [repository] = useState<DashboardRepository>(() => injected ?? new HttpDashboardRepository())
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
@@ -314,20 +314,17 @@ export function DashboardPage({
               <section className={cn(sectionCard, 'xl:col-span-2')}>
                 <div className={sectionHead}>
                   <h3 className={AppTextStyles.h3}>{copy.amountsTitle}</h3>
+                  <RateNote rate={usdMxnRate} label={copy.rate} className="mt-0" />
                 </div>
                 <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
-                  <AmountColumn label={copy.sentQuotes} values={summary.amounts.sentQuotes} footer={equivalent(summary.amounts.sentQuotes)} />
-                  <AmountColumn
-                    label={copy.pendingDelivery}
-                    values={summary.amounts.pendingDelivery}
-                    footer={equivalent(summary.amounts.pendingDelivery)}
-                  />
+                  <AmountColumn label={copy.sentQuotes} values={shown(summary.amounts.sentQuotes)} />
+                  <AmountColumn label={copy.pendingDelivery} values={shown(summary.amounts.pendingDelivery)} />
                   <div className="flex flex-col">
                     <Link
                       to={paths.appReceivables}
                       className="block flex-1 transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none"
                     >
-                      <AmountColumn label={copy.receivable} values={summary.amounts.receivable} footer={equivalent(summary.amounts.receivable)} />
+                      <AmountColumn label={copy.receivable} values={shown(summary.amounts.receivable)} />
                     </Link>
                     {summary.overdueReceivables.count > 0 ? (
                       <Link
@@ -336,7 +333,7 @@ export function DashboardPage({
                       >
                         {fill(summary.overdueReceivables.count === 1 ? copy.overdueAmountsOne : copy.overdueAmountsMany, {
                           count: summary.overdueReceivables.count,
-                          amounts: overdueAmounts(summary.overdueReceivables.amounts),
+                          amounts: overdueAmounts(summary.overdueReceivables.amounts, usdMxnRate),
                         })}
                       </Link>
                     ) : null}

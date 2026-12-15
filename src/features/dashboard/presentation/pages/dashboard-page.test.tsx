@@ -36,13 +36,16 @@ function renderPage(value: DashboardSummary, rate: string | null = '17.95') {
 }
 
 describe('DashboardPage receivable amounts', () => {
-  it('shows Por cobrar per currency and the overdue line', async () => {
-    renderPage(summary({ count: 2, amounts: { MXN: '17021.73', USD: '0.00' } }))
+  it('shows Por cobrar per currency and the overdue line without a rate', async () => {
+    renderPage(summary({ count: 2, amounts: { MXN: '17021.73', USD: '0.00' } }), null)
     const label = await screen.findByText('Por cobrar')
     expect(label.closest('a')?.getAttribute('href')).toBe('/app/cuentas-por-cobrar')
     expect(screen.getByText('50,128.36')).toBeTruthy()
+    expect(screen.getByText('120.50')).toBeTruthy()
     const overdue = screen.getByText('2 vencidas · 17,021.73 MXN')
     expect(overdue.getAttribute('href')).toBe('/app/cuentas-por-cobrar?estado=overdue')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByText(/TC /)).toBeNull()
   })
 
   it('hides the overdue line when nothing is overdue', async () => {
@@ -51,14 +54,12 @@ describe('DashboardPage receivable amounts', () => {
     expect(screen.queryByText(/vencida/)).toBeNull()
   })
 
-  it('shows the MXN equivalent with the rate and hides it without a rate', async () => {
-    const first = renderPage(summary({ count: 0, amounts: { MXN: '0.00', USD: '0.00' } }))
-    expect(await screen.findByText('52,291.34 MXN')).toBeTruthy()
-    expect(screen.getAllByText('· TC 17.95')).toHaveLength(3)
-    first.unmount()
-    renderPage(summary({ count: 0, amounts: { MXN: '0.00', USD: '0.00' } }), null)
-    await screen.findByText('Por cobrar')
-    await new Promise((resolve) => setTimeout(resolve, 20))
+  it('shows the same combined total in MXN and USD with the rate', async () => {
+    renderPage(summary({ count: 2, amounts: { MXN: '17021.73', USD: '0.00' } }))
+    expect(await screen.findByText('52,291.34')).toBeTruthy()
+    expect(screen.getByText('2,913.17')).toBeTruthy()
+    expect(screen.getByText('TC 17.95')).toBeTruthy()
+    expect(screen.getByText('2 vencidas · 17,021.73 MXN · 948.29 USD')).toBeTruthy()
     expect(screen.queryByText(/Equivalente/)).toBeNull()
   })
 })

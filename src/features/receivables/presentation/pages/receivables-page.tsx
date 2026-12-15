@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useSearchParams } from 'react-router-dom'
 import type { Currency } from '@/features/clients/domain/client'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
-import { EquivalentLine } from '@/features/quotes/presentation/components/equivalent-line'
+import { combinedAmounts } from '@/features/quotes/domain/equivalent'
+import { RateNote } from '@/features/quotes/presentation/components/equivalent-line'
 import { formatMoney } from '@/features/quotes/presentation/format'
 import { useUsdMxnRate, type UsdMxnLoader } from '@/features/quotes/presentation/use-usd-mxn-rate'
 import { QuotesPage } from '@/features/quotes/presentation/quotes-page'
@@ -235,14 +236,14 @@ export function ReceivablesPage({
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:max-w-3xl">
           <TotalsCard
             title={copy.total}
-            values={list.totals.total}
-            footer={<EquivalentLine amounts={list.totals.total} rate={rate} label={copy.equivalent} rateLabel={copy.rate} />}
+            values={combinedAmounts(list.totals.total, rate) ?? list.totals.total}
+            footer={<RateNote rate={rate} label={copy.rate} />}
           />
           <TotalsCard
             title={copy.owed}
-            values={list.totals.owed}
+            values={combinedAmounts(list.totals.owed, rate) ?? list.totals.owed}
             emphasis
-            footer={<EquivalentLine amounts={list.totals.owed} rate={rate} label={copy.equivalent} rateLabel={copy.rate} />}
+            footer={<RateNote rate={rate} label={copy.rate} />}
           />
         </div>
       ) : null}

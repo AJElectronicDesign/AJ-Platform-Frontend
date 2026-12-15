@@ -72,8 +72,13 @@ describe('ReceivablesPage', () => {
     expect(rows[2]?.textContent).toContain('OC-2026-118')
     expect(within(rows[2] as HTMLElement).getByText('Vencida')).toBeTruthy()
     expect(screen.getByText('Total que se debe')).toBeTruthy()
-    expect(await screen.findByText('196,877.50 MXN')).toBeTruthy()
-    expect(screen.getAllByText('· TC 17.95')).toHaveLength(2)
+    expect(await screen.findByText('196,877.50')).toBeTruthy()
+    expect(screen.getByText('10,968.11')).toBeTruthy()
+    expect(screen.getByText('30,200.00')).toBeTruthy()
+    expect(screen.getByText('1,682.45')).toBeTruthy()
+    expect(screen.getAllByText('TC 17.95')).toHaveLength(2)
+    expect(screen.queryByText(/Equivalente/)).toBeNull()
+    expect(rows[2]?.textContent).toContain('30,200.00 MXN')
   })
 
   it('filters overdue from the URL', async () => {

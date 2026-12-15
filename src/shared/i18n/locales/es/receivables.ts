@@ -5,7 +5,6 @@ export const receivables: ReceivablesCatalog = {
   title: 'Cuentas por cobrar',
   total: 'Total',
   owed: 'Total que se debe',
-  equivalent: 'Equivalente',
   rate: 'TC {rate}',
   search: 'Buscar',
   searchPlaceholder: 'Orden de compra',

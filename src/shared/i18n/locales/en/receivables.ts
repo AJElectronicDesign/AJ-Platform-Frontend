@@ -5,7 +5,6 @@ export const receivables: ReceivablesCatalog = {
   title: 'Accounts receivable',
   total: 'Total',
   owed: 'Total owed',
-  equivalent: 'Equivalent',
   rate: 'Rate {rate}',
   search: 'Search',
   searchPlaceholder: 'Purchase order',
