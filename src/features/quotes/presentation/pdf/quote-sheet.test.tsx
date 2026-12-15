@@ -137,16 +137,18 @@ describe('QuoteSheet rows', () => {
     render(<EditableSheet />)
     expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Agregar fila' }))
-    expect(screen.getByRole('button', { name: 'Quitar' })).toBeTruthy()
+    // Two rows: shipping and the new one both get Quitar.
+    expect(screen.getAllByRole('button', { name: 'Quitar' })).toHaveLength(2)
     fireEvent.change(screen.getAllByLabelText('Cantidad')[1]!, { target: { value: '2' } })
     fireEvent.change(screen.getAllByLabelText('Costo unitario')[1]!, { target: { value: '10.005' } })
     expect(screen.getAllByText('$20.01').length).toBeGreaterThan(0)
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Quitar' })[1]!)
     expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
     expect(screen.getAllByLabelText('Cantidad')).toHaveLength(1)
+    expect(screen.getByDisplayValue('Envío a Guadalajara')).toBeTruthy()
   })
 
-  it('shows Quitar on every assembly row except shipping and removes that row', () => {
+  it('shows Quitar on every row, shipping included, and removing shipping reprices the total', () => {
     function AssemblySheet() {
       const [value, setValue] = useState<QuotePreview>({
         ...preview(),
@@ -154,8 +156,10 @@ describe('QuoteSheet rows', () => {
           { position: 1, kind: 'components', cardId: null, description: 'Componentes "AJ"', quantity: '1', unitPrice: '5047.86', lineTotal: '5047.86' },
           { position: 2, kind: 'pcb', cardId: null, description: 'Fabricación de PCB "AJ"', quantity: '1', unitPrice: '3566.24', lineTotal: '3566.24' },
           { position: 3, kind: 'assembly', cardId: null, description: 'Ensamble "AJ"', quantity: '1', unitPrice: '8989.22', lineTotal: '8989.22' },
-          { position: 4, kind: 'shipping', cardId: null, description: 'Envío GDL – Mabe', quantity: '1', unitPrice: '0', lineTotal: '0.00' },
+          { position: 4, kind: 'shipping', cardId: null, description: 'Envío GDL – Mabe', quantity: '1', unitPrice: '250', lineTotal: '250.00' },
         ],
+        subtotal: '17853.32',
+        total: '17853.32',
       })
       return (
         <QuoteSheet preview={value} folio="MB_00005" currency="MXN" cards={[]} shippingCompany="Mabe" clientLogoUrl={null} pcbUrls={{}} onChange={setValue} />
@@ -163,12 +167,16 @@ describe('QuoteSheet rows', () => {
     }
     render(<AssemblySheet />)
     const buttons = screen.getAllByRole('button', { name: 'Quitar' })
-    expect(buttons).toHaveLength(3)
+    expect(buttons).toHaveLength(4)
     for (const button of buttons) expect(button.closest('tr')).toBeTruthy()
-    fireEvent.click(buttons[1] as HTMLElement)
-    expect(screen.getAllByRole('button', { name: 'Quitar' })).toHaveLength(2)
+    expect(screen.getByText('$17,853.32')).toBeTruthy()
+    fireEvent.click(buttons[3] as HTMLElement)
+    expect(screen.queryByDisplayValue('Envío GDL – Mabe')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Quitar' })).toHaveLength(3)
+    expect(screen.getByText('$17,603.32')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Quitar' })[1] as HTMLElement)
     expect(screen.queryByDisplayValue('Fabricación de PCB "AJ"')).toBeNull()
-    expect(screen.getByDisplayValue('Envío GDL – Mabe')).toBeTruthy()
+    expect(screen.getByText('$14,037.08')).toBeTruthy()
   })
 
   it('marks an invalid custom price and focuses that field', () => {
