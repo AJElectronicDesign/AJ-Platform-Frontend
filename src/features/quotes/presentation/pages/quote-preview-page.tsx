@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/presentation/use-auth'
 import { useClientRepository } from '@/features/clients/presentation/use-client-repository'
-import { withDigikeyInPreview } from '@/features/quotes/domain/component-amounts'
 import { previewWithoutExcludedSections } from '@/features/quotes/domain/included-sections'
 import { alignPreviewVat } from '@/features/quotes/domain/preview-pricing'
 import { previewRowIssues } from '@/features/quotes/domain/preview-rows'
@@ -37,6 +36,8 @@ export function QuotePreviewPage() {
   const [message, setMessage] = useState<string | null>(null)
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const editable = quote?.status === 'draft'
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,6 +49,7 @@ export function QuotePreviewPage() {
       .then(async ([nextQuote, nextPreview]) => {
         if (controller.signal.aborted) return
         setQuote(nextQuote)
+        setDirty(false)
         setPreview(visiblePreview(nextQuote, {
           ...nextPreview,
           notes: notesForLocale(nextPreview.notes, nextPreview.locale === 'en' ? 'en' : 'es'),
@@ -112,23 +114,15 @@ export function QuotePreviewPage() {
     return () => controller.abort()
   }, [clients, locale, quoteId, repository, t.quotes.errors.unknown])
 
+  /**
+   * Calculator rows keep the amounts the API sends (the calculator prices them), so
+   * the PDF, the saved quote and the purchase order show the same numbers.
+   */
   function visiblePreview(quote: QuoteDetail, document: QuotePreview): QuotePreview {
     const assembly = quote.assembly
-    const priced = assembly
-      ? withDigikeyInPreview(document, {
-          addVat: assembly.addVat,
-          isrComponents: assembly.factors.isrComponents,
-          dhlComponentsUsd: assembly.factors.dhlComponentsUsd,
-          ajComponents: assembly.factors.ajComponents,
-          ajDigikey: assembly.factors.ajDigikey,
-          usdSellRate: assembly.usdSellRate,
-          quantity: assembly.quantity,
-          cards: assembly.cards,
-        }, quote.currency, quote.vatRate)
-      : document
     return alignPreviewVat(
       previewWithoutExcludedSections(
-        priced,
+        document,
         assembly ?? { includeComponents: true, includePcb: true },
         quote.vatRate,
       ),
@@ -177,6 +171,7 @@ export function QuotePreviewPage() {
     try {
       const saved = await repository.savePreview(quoteId, bodyFrom(preview, preview.locale))
       setPreview(quote ? visiblePreview(quote, saved) : saved)
+      setDirty(false)
       setMessage(t.quotes.notice.saved)
     } catch {
       setMessage(t.quotes.errors.unknown)
@@ -185,10 +180,22 @@ export function QuotePreviewPage() {
     }
   }
 
+  function requestPdf() {
+    if (dirty) {
+      setMessage(t.quotes.notice.saveBeforePdf)
+      return
+    }
+    setPdfLocale(locale === 'en' ? 'en' : 'es')
+  }
+
   async function download(language: PreviewLocale) {
     if (!quote || !preview) return
-    setBusy(true)
     setPdfLocale(null)
+    if (dirty) {
+      setMessage(t.quotes.notice.saveBeforePdf)
+      return
+    }
+    setBusy(true)
     try {
       const loaded = preview.locale === language ? preview : visiblePreview(quote, await repository.getPreview(quoteId, language))
       const document: QuotePreview = {
@@ -288,10 +295,12 @@ export function QuotePreviewPage() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <h1 className={AppTextStyles.h2}>{copy.previewTitle}</h1>
           <div className="flex gap-2">
-            <Button type="button" variant="secondary" disabled={!preview || busy} onClick={() => void save()}>
-              {t.quotes.form.save}
-            </Button>
-            <Button type="button" disabled={!preview || busy} onClick={() => setPdfLocale(locale === 'en' ? 'en' : 'es')}>
+            {editable ? (
+              <Button type="button" variant="secondary" disabled={!preview || busy} onClick={() => void save()}>
+                {t.quotes.form.save}
+              </Button>
+            ) : null}
+            <Button type="button" disabled={!preview || busy} onClick={requestPdf}>
               PDF
             </Button>
           </div>
@@ -313,8 +322,11 @@ export function QuotePreviewPage() {
               showItemColumn={quote.type === 'services_material' || quote.type === 'projects'}
               vatRate={quote.vatRate}
               errors={rowErrors}
+              readOnly={!editable}
               onChange={(next) => {
                 setRowErrors({})
+                setDirty(true)
+                setMessage(null)
                 setPreview(next)
               }}
             />

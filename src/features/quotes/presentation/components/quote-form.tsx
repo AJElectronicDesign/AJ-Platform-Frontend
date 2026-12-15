@@ -33,6 +33,7 @@ export function QuoteForm({
   fieldErrors,
   banner,
   bannerAction,
+  saveHint = null,
   onSubmit,
   onCancel,
 }: {
@@ -44,6 +45,8 @@ export function QuoteForm({
   fieldErrors: Record<string, string>
   banner: string | null
   bannerAction?: ReactNode
+  /** Short note next to the save button. */
+  saveHint?: string | null
   onSubmit: (values: QuoteFormValues, pcbFiles: ReadonlyMap<string, File>) => void
   onCancel: () => void
 }) {
@@ -742,7 +745,8 @@ export function QuoteForm({
         )}
       </div>
 
-      <div className="flex flex-wrap justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {saveHint ? <p className="text-sm text-ink-muted">{saveHint}</p> : null}
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
           {copy.cancel}
         </Button>

@@ -454,6 +454,8 @@ export const quotes: QuotesCatalog = {
   },
   notice: {
     saved: 'Cotización guardada',
+    saveBeforePdf: 'Guarda la cotización antes de descargar el PDF.',
+    previewWillUpdate: 'La vista previa se actualizará con los nuevos montos.',
     copied: 'Se creó un borrador nuevo con el siguiente folio.',
     accepted: 'La cotización se aceptó y se creó la orden de compra.',
     sent: 'La cotización se marcó como enviada.',

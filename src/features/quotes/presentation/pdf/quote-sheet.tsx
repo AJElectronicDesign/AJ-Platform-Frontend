@@ -1,5 +1,5 @@
 import type { CardResource, PaymentTerms } from '@/features/quotes/domain/assembly'
-import type { QuotePreview } from '@/features/quotes/domain/preview'
+import { isCalcRow, type QuotePreview } from '@/features/quotes/domain/preview'
 import { repricePreview } from '@/features/quotes/domain/preview-pricing'
 import { quoteFieldId } from '@/features/quotes/presentation/messages'
 import {
@@ -34,6 +34,7 @@ export function QuoteSheet({
   showItemColumn = false,
   vatRate = '0.1600',
   errors = {},
+  readOnly = false,
   onChange,
 }: {
   preview: QuotePreview
@@ -51,6 +52,8 @@ export function QuoteSheet({
   showItemColumn?: boolean
   vatRate?: string
   errors?: Record<string, string>
+  /** Sent or closed quote: nothing changes. */
+  readOnly?: boolean
   onChange: (next: QuotePreview) => void
 }) {
   const sheet = buildSheet({
@@ -70,10 +73,12 @@ export function QuoteSheet({
   const imageUrls = assemblyImageUrl ? { ...pcbUrls, assembly: assemblyImageUrl } : pcbUrls
 
   function patch(partial: Partial<QuotePreview>) {
+    if (readOnly) return
     onChange({ ...preview, ...partial })
   }
 
   function patchRow(sourceIndex: number, partial: Partial<QuotePreview['rows'][number]>) {
+    if (readOnly) return
     const next = {
       ...preview,
       rows: preview.rows.map((row, index) => (index === sourceIndex ? { ...row, ...partial } : row)),
@@ -82,6 +87,7 @@ export function QuoteSheet({
   }
 
   function addRow() {
+    if (readOnly) return
     const next = {
       ...preview,
       rows: [
@@ -102,7 +108,7 @@ export function QuoteSheet({
 
   /** Any row, shipping included, can be removed while another row remains. */
   function canRemove(): boolean {
-    return preview.rows.length > 1
+    return !readOnly && preview.rows.length > 1
   }
 
   function removeRow(sourceIndex: number) {
@@ -147,6 +153,8 @@ export function QuoteSheet({
                 const descriptionError = errors[`rows.${row.sourceIndex}.description`]
                 const priceError = errors[`rows.${row.sourceIndex}.unitPrice`]
                 const quantityError = errors[`rows.${row.sourceIndex}.quantity`]
+                const source = preview.rows[row.sourceIndex]
+                const amountsLocked = readOnly || (source ? isCalcRow(source) : false)
                 return (
                 <tr key={row.sourceIndex}>
                   {showItemColumn ? <td className="sheet-item">{row.position}</td> : null}
@@ -170,6 +178,7 @@ export function QuoteSheet({
                         aria-label={sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}
                         aria-invalid={Boolean(quantityError)}
                         value={sheetQuantity(row.quantity)}
+                        readOnly={amountsLocked}
                         onChange={(event) => patchRow(row.sourceIndex, { quantity: event.target.value })}
                       />
                       {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
@@ -181,6 +190,7 @@ export function QuoteSheet({
                       aria-label={sheet.locale === 'en' ? 'Unit cost' : 'Costo unitario'}
                       aria-invalid={Boolean(priceError)}
                       value={sheetMoney(row.unitPrice)}
+                      readOnly={amountsLocked}
                       onChange={(event) => patchRow(row.sourceIndex, { unitPrice: event.target.value.replace(/[^0-9.-]/g, '') })}
                     />
                     {priceError ? <p className="sheet-field-error">{priceError}</p> : null}
@@ -197,6 +207,7 @@ export function QuoteSheet({
                         aria-label={sheet.locale === 'en' ? 'Quantity' : 'Cantidad'}
                         aria-invalid={Boolean(quantityError)}
                         value={sheetQuantity(row.quantity)}
+                        readOnly={amountsLocked}
                         onChange={(event) => patchRow(row.sourceIndex, { quantity: event.target.value })}
                       />
                       {quantityError ? <p className="sheet-field-error">{quantityError}</p> : null}
@@ -215,7 +226,7 @@ export function QuoteSheet({
               })}
             </tbody>
           </table>
-          {pageIndex === sheet.pages.length - 1 ? (
+          {!readOnly && pageIndex === sheet.pages.length - 1 ? (
             <button type="button" className="sheet-add-row" onClick={addRow}>
               {sheet.locale === 'en' ? 'Add row' : 'Agregar fila'}
             </button>

@@ -454,6 +454,8 @@ export const quotes: QuotesCatalog = {
   },
   notice: {
     saved: 'Quote saved',
+    saveBeforePdf: 'Save the quote before downloading the PDF.',
+    previewWillUpdate: 'The preview will be updated with the new amounts.',
     copied: 'A new draft was created with the next folio.',
     accepted: 'The quote was accepted and the purchase order was created.',
     sent: 'The quote was marked as sent.',

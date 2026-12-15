@@ -937,6 +937,8 @@ export interface QuotesCatalog {
   }
   notice: {
     saved: string
+    saveBeforePdf: string
+    previewWillUpdate: string
     copied: string
     accepted: string
     sent: string
