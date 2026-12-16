@@ -499,6 +499,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 8pt;
   color: #000;
@@ -534,6 +535,8 @@
 .quote-sheet .sheet-line {
   display: block;
   width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
   text-align: left;
 }
 

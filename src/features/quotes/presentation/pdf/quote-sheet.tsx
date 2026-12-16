@@ -119,8 +119,15 @@ export function QuoteSheet({
   }
 
   function editLine(row: SheetRow, lineIndex: number, text: string) {
-    const lines = textLines(row).map((line, index) => (index === lineIndex ? text : line.text))
-    patchRow(row.sourceIndex, { description: lines.join('\n') })
+    // Pieces of a wrapped line join back with a space, so the wrap is not saved.
+    const description = textLines(row)
+      .map((line, index) => {
+        const value = index === lineIndex ? text : line.text
+        if (index === 0) return value
+        return (line.continued ? ' ' : '\n') + value
+      })
+      .join('')
+    patchRow(row.sourceIndex, { description })
   }
 
   return (
@@ -137,6 +144,7 @@ export function QuoteSheet({
           {page.first ? <Intro sheet={sheet} onChange={patch} /> : null}
           {page.first ? <h2 className="sheet-title">{sheet.locale === 'en' ? 'Quote' : 'Cotización'}</h2> : null}
           <table className="sheet-table">
+            <SheetColumns showItemColumn={showItemColumn} showLineImages={showLineImages} />
             <thead>
               <tr>
                 {showItemColumn ? <th className="sheet-item">{sheet.locale === 'en' ? 'Item' : 'Ítem'}</th> : null}
@@ -322,6 +330,42 @@ function Intro({ sheet, onChange }: { sheet: SheetModel; onChange: (partial: Par
         </p>
       </div>
     </div>
+  )
+}
+
+/** Same column widths as the PDF, so long lines fit the description column. */
+function SheetColumns({ showItemColumn, showLineImages }: { showItemColumn: boolean; showLineImages: boolean }) {
+  if (!showItemColumn) {
+    return (
+      <colgroup>
+        <col style={{ width: '56%' }} />
+        <col style={{ width: '18%' }} />
+        {showLineImages ? <col /> : null}
+        <col style={{ width: '10%' }} />
+        <col style={{ width: '16%' }} />
+      </colgroup>
+    )
+  }
+  if (!showLineImages) {
+    return (
+      <colgroup>
+        <col style={{ width: '14mm' }} />
+        <col style={{ width: '46%' }} />
+        <col style={{ width: '15%' }} />
+        <col style={{ width: '15%' }} />
+        <col style={{ width: '16%' }} />
+      </colgroup>
+    )
+  }
+  return (
+    <colgroup>
+      <col style={{ width: '14mm' }} />
+      <col style={{ width: '39%' }} />
+      <col style={{ width: '13%' }} />
+      <col style={{ width: '13%' }} />
+      <col style={{ width: '13%' }} />
+      <col style={{ width: '14%' }} />
+    </colgroup>
   )
 }
 
