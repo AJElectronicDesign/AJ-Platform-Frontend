@@ -12,6 +12,7 @@ export function QuoteTotals({
   total,
   includeVat,
   vatPercent,
+  onlyTotal = false,
 }: {
   title: string
   hint?: string
@@ -21,6 +22,8 @@ export function QuoteTotals({
   total: string | null
   includeVat: boolean
   vatPercent: string
+  /** IVA incluido: prices already carry VAT, so only Total. */
+  onlyTotal?: boolean
 }) {
   const { t } = useI18n()
   const copy = t.quotes.detail
@@ -32,9 +35,13 @@ export function QuoteTotals({
       <h2 className={AppTextStyles.h3}>{title}</h2>
       {hint ? <p className={cn(AppTextStyles.caption, 'mt-2')}>{hint}</p> : null}
       <dl className="mt-4 space-y-3">
-        <Row label={copy.subtotal} value={formatMoney(subtotal, currency, empty)} />
-        <Row label={includeVat ? vatLabel : copy.noVat} value={formatMoney(vatAmount, currency, empty)} />
-        <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+        {onlyTotal ? null : (
+          <>
+            <Row label={copy.subtotal} value={formatMoney(subtotal, currency, empty)} />
+            <Row label={includeVat ? vatLabel : copy.noVat} value={formatMoney(vatAmount, currency, empty)} />
+          </>
+        )}
+        <div className={cn('flex items-baseline justify-between gap-3', onlyTotal ? null : 'border-t border-border pt-3')}>
           <dt className={AppTextStyles.bodyMd}>{copy.total}</dt>
           <dd className="text-lg font-bold tracking-tight text-ink">{formatMoney(total, currency, empty)}</dd>
         </div>

@@ -366,7 +366,9 @@
 .quote-sheet-stack {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  /* safe: when the sheet is wider than the screen it starts at the left so the
+     horizontal scroll reaches both edges (Quitar sits in the right margin). */
+  align-items: safe center;
   gap: 16px;
 }
 
@@ -497,6 +499,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 8pt;
   color: #000;
@@ -532,6 +535,8 @@
 .quote-sheet .sheet-line {
   display: block;
   width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
   text-align: left;
 }
 
@@ -752,9 +757,21 @@
   cursor: pointer;
 }
 
+.quote-sheet .sheet-row-end {
+  position: relative;
+}
+
+/* Outside the table, in the right margin of the sheet. */
 .quote-sheet .sheet-remove-row {
-  display: inline-block;
-  margin-top: 1mm;
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 1mm);
+  margin: 0;
+  padding: 0.6mm 1.2mm;
+  font-size: 7pt;
+  font-weight: 400;
+  white-space: nowrap;
+  transform: translateY(-50%);
 }
 
 .quote-sheet .sheet-field-error {

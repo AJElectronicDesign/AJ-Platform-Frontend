@@ -80,6 +80,11 @@ function optionalBoolean(record: Record<string, unknown>, key: string): boolean 
   return expectBoolean(record, key)
 }
 
+function optionalTerms(value: unknown): number | null {
+  if (value === undefined || value === null) return null
+  return expectInteger(value)
+}
+
 function parseIssuer(value: unknown): CertificateIssuer | null {
   if (value == null) return null
   const record = asRecord(value)
@@ -348,6 +353,7 @@ export function parseDeliveryOrderDetail(value: unknown): DeliveryOrderDetail {
     includeVat: expectBoolean(record, 'includeVat'),
     vatRate: expectString(record, 'vatRate'),
     vatIncluded: optionalBoolean(record, 'vatIncluded'),
+    paymentTermsDays: optionalTerms(record.paymentTermsDays),
     notes: expectNullableString(record, 'notes'),
     subtotal: expectString(record, 'subtotal'),
     vatAmount: expectString(record, 'vatAmount'),
@@ -410,6 +416,7 @@ export function parseDeliveryCertificate(value: unknown): DeliveryCertificate {
     issuer: parseIssuer(record.issuer),
     currency: expectCurrency(record.currency),
     includeVat: expectBoolean(record, 'includeVat'),
+    vatIncluded: optionalBoolean(record, 'vatIncluded'),
     vatRate: expectString(record, 'vatRate'),
     subtotal: expectString(record, 'subtotal'),
     vatAmount: expectString(record, 'vatAmount'),
@@ -475,6 +482,7 @@ export function parseCertificateDraft(value: unknown): CertificateDraft {
     issuer: parseIssuer(draft.issuer),
     currency: expectCurrency(draft.currency),
     includeVat: expectBoolean(draft, 'includeVat'),
+    vatIncluded: optionalBoolean(draft, 'vatIncluded'),
     vatRate: expectString(draft, 'vatRate'),
     lines: lines.map(parseDraftLine),
     subtotal: expectString(draft, 'subtotal'),
@@ -516,6 +524,3 @@ export function parseDeliveryOrderGroups(value: unknown): DeliveryOrderGroupList
   }
 }
 
-export function parseNextOrderNumber(value: unknown): string {
-  return expectString(asRecord(value), 'orderNumber')
-}

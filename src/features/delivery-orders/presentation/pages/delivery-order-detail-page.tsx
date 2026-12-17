@@ -290,6 +290,11 @@ export function DeliveryOrderDetailPage() {
                     }
                   />
                   <Fact label={copy.currency} value={order.currency} />
+                  <Fact label={t.deliveryOrders.manual.vatIncluded} value={order.vatIncluded ? t.deliveryOrders.manual.yes : t.deliveryOrders.manual.no} />
+                  <Fact
+                    label={t.deliveryOrders.manual.paymentTerms}
+                    value={order.paymentTermsDays == null ? copy.none : String(order.paymentTermsDays)}
+                  />
                   <Fact label={copy.certificatePrefix} value={order.certificatePrefix} />
                 </dl>
                 {order.notes ? (
@@ -393,12 +398,16 @@ export function DeliveryOrderDetailPage() {
             <aside className="h-fit rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-6">
               <h2 className={AppTextStyles.h3}>{copy.total}</h2>
               <dl className="mt-4 space-y-3">
-                <MoneyRow label={copy.subtotal} value={formatMoney(order.subtotal, order.currency, copy.none)} />
-                <MoneyRow
-                  label={order.includeVat ? `${copy.vat} (${vatPercent}%)` : copy.noVat}
-                  value={formatMoney(order.vatAmount, order.currency, copy.none)}
-                />
-                <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+                {order.vatIncluded ? null : (
+                  <>
+                    <MoneyRow label={copy.subtotal} value={formatMoney(order.subtotal, order.currency, copy.none)} />
+                    <MoneyRow
+                      label={order.includeVat ? `${copy.vat} (${vatPercent}%)` : copy.noVat}
+                      value={formatMoney(order.vatAmount, order.currency, copy.none)}
+                    />
+                  </>
+                )}
+                <div className={cn('flex items-baseline justify-between gap-3', order.vatIncluded ? null : 'border-t border-border pt-3')}>
                   <dt className={AppTextStyles.bodyMd}>{copy.total}</dt>
                   <dd className="text-lg font-bold tracking-tight text-ink">{formatMoney(order.total, order.currency, copy.none)}</dd>
                 </div>

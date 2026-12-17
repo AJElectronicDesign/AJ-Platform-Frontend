@@ -106,6 +106,8 @@ export interface DeliveryOrderDetail extends DeliveryOrder {
   vatRate: string
   /** Unit prices already carry VAT (quote with "Agregar IVA"). */
   vatIncluded: boolean
+  /** Days to pay; null means no estimate. */
+  paymentTermsDays: number | null
   notes: string | null
   subtotal: string
   vatAmount: string
@@ -159,6 +161,8 @@ export interface DeliveryCertificate {
   issuer: CertificateIssuer | null
   currency: Currency
   includeVat: boolean
+  /** IVA incluido on the order: prices already carry VAT, show only Total. */
+  vatIncluded: boolean
   vatRate: string
   subtotal: string
   vatAmount: string
@@ -221,6 +225,8 @@ export interface PatchDeliveryLinePayload {
 
 export interface PatchDeliveryOrderPayload {
   clientPoNumber?: string | null
+  vatIncluded?: boolean
+  paymentTermsDays?: number | null
   startDate?: string
   dueDate?: string | null
   priority?: DeliveryPriority
@@ -250,6 +256,8 @@ export interface CreateDeliveryOrderPayload {
   clientPoNumber?: string | null
   includeVat?: boolean
   vatRate?: string
+  vatIncluded?: boolean
+  paymentTermsDays?: number | null
   notes?: string | null
   address: {
     country: string
@@ -283,6 +291,7 @@ export interface CertificateDraft {
   issuer: CertificateIssuer | null
   currency: Currency
   includeVat: boolean
+  vatIncluded: boolean
   vatRate: string
   lines: CertificateDraftLine[]
   subtotal: string

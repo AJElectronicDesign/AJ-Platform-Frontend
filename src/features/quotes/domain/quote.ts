@@ -173,6 +173,8 @@ export interface QuoteTransitionPayload {
 
 export interface AcceptQuotePayload {
   version?: string
+  /** The client's purchase order number; it becomes the order number. */
+  orderNumber: string
   clientPoNumber?: string | null
 }
 
@@ -198,6 +200,8 @@ export interface QuoteFormValues {
   requestedByEmail: string
   attentionTo: string
   currency: Currency | ''
+  /** Line quotes: currency of the captured unit prices. Empty follows the quote currency. */
+  captureCurrency: Currency | ''
   exchangeRate: string
   usdBuyRate: string
   exchangeRateSource: ExchangeRateSource
@@ -228,6 +232,7 @@ export function emptyQuoteForm(clientId = ''): QuoteFormValues {
     requestedByEmail: '',
     attentionTo: DEFAULT_ATTENTION_TO,
     currency: '',
+    captureCurrency: '',
     exchangeRate: '',
     usdBuyRate: '',
     exchangeRateSource: 'manual',
@@ -259,6 +264,7 @@ export function quoteToForm(quote: QuoteDetail): QuoteFormValues {
     requestedByEmail: quote.requestedByEmail ?? '',
     attentionTo: quote.attentionTo,
     currency: quote.currency,
+    captureCurrency: quote.lineQuote?.captureCurrency ?? '',
     exchangeRate: formatEntryDecimal(quote.lineQuote?.usdSellRate ?? quote.exchangeRate ?? ''),
     usdBuyRate: quote.lineQuote ? formatEntryDecimal(quote.lineQuote.usdBuyRate) : '',
     exchangeRateSource: quote.lineQuote?.exchangeRateSource ?? 'manual',

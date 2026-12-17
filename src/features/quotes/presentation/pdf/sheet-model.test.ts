@@ -16,6 +16,9 @@ function card(): CardResource {
     id: 'card-1',
     position: 1,
     name: 'GlueGun',
+    includeComponents: true,
+    includePcb: true,
+    includeAssembly: true,
     components: {
       excelName: 'EMD.xlsx',
       mpnCount: 45,
@@ -268,3 +271,27 @@ describe('quote sheet', () => {
     expect(sheet.rows[0].lines.filter((line) => line.kind === 'text').map((line) => line.text)[0]).toBe('Components "Editada"')
   })
 })
+
+
+describe('long description lines', () => {
+  it('wraps a long detail line and marks the extra pieces as continued', () => {
+    const source = preview()
+    source.rows[0].description = 'Componentes "AJ"\n10 no disponibles - envía Cliente de Prueba con Nombre Largo SA de CV'
+    const sheet = buildSheet({ preview: source, folio: 'X', currency: 'MXN', cards: [card()], shippingCompany: 'Bosch' })
+    const lines = sheet.rows[0].lines.filter((line) => line.kind === 'text')
+    expect(lines.length).toBe(3)
+    expect(lines[1]).toMatchObject({ tone: 'muted' })
+    expect(lines[2]).toMatchObject({ tone: 'muted', continued: true })
+    expect(lines.slice(1).map((line) => line.text).join(' ')).toBe('10 no disponibles - envía Cliente de Prueba con Nombre Largo SA de CV')
+  })
+
+  it('wraps shorter when the sheet has the Ítem and Imagen columns', () => {
+    const source = preview()
+    source.rows[0].description = 'Componentes "AJ"\n10 no disponibles - envía Controladora Mabe SA de CV'
+    const plain = buildSheet({ preview: source, folio: 'X', currency: 'MXN', cards: [card()], shippingCompany: 'Bosch' })
+    const narrow = buildSheet({ preview: source, folio: 'X', currency: 'MXN', cards: [card()], shippingCompany: 'Bosch', showItemColumn: true, showLineImages: true })
+    expect(plain.rows[0].lines.filter((line) => line.kind === 'text').length).toBe(2)
+    expect(narrow.rows[0].lines.filter((line) => line.kind === 'text').length).toBe(3)
+  })
+})
+

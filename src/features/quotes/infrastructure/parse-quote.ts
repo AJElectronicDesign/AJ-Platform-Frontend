@@ -337,6 +337,9 @@ function parseCard(value: unknown): CardResource {
     id: expectString(record, 'id'),
     position,
     name: expectString(record, 'name'),
+    includeComponents: optionalBoolean(record, 'includeComponents', true),
+    includePcb: optionalBoolean(record, 'includePcb', true),
+    includeAssembly: optionalBoolean(record, 'includeAssembly', true),
     components: {
       excelName: expectNullableString(components, 'excelName'),
       mpnCount: expectNullableNumber(components, 'mpnCount'),
@@ -410,6 +413,7 @@ export function parseAssemblyResource(value: unknown): AssemblyResource {
 
   return {
     quantity,
+    captureCurrency: record.captureCurrency === 'MXN' ? 'MXN' : 'USD',
     usdSellRate: expectString(record, 'usdSellRate'),
     usdBuyRate: expectString(record, 'usdBuyRate'),
     exchangeRateSource: source,
@@ -478,6 +482,7 @@ export function parseLineQuoteResource(value: unknown): LineQuoteResource {
   if (typeof days !== 'number' || !isDeliveryDays(days)) throw new InvalidQuoteResponseError('lineQuote.deliveryDays')
   if (!Array.isArray(record.lines)) throw new InvalidQuoteResponseError('lineQuote.lines')
   return {
+    captureCurrency: record.captureCurrency === 'MXN' || record.captureCurrency === 'USD' ? record.captureCurrency : null,
     usdSellRate: expectString(record, 'usdSellRate'),
     usdBuyRate: expectString(record, 'usdBuyRate'),
     exchangeRateSource: source,

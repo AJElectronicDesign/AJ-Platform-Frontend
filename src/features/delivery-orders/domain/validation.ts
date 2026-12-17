@@ -6,6 +6,7 @@ const CERTIFICATE_PREFIX = /^[A-Z0-9]{2,12}$/
 
 export type OrderPatchIssueKey =
   | 'clientPoNumber'
+  | 'paymentTermsDays'
   | 'startDate'
   | 'dueDate'
   | 'dueBeforeStart'
@@ -41,6 +42,8 @@ export interface OrderHeaderFormValues {
   requestedByEmail: string
   notes: string
   certificatePrefix: string
+  vatIncluded: boolean
+  paymentTermsDays: string
 }
 
 export type DeliveryFormIssueKey =
@@ -99,6 +102,8 @@ export function orderToHeaderForm(order: DeliveryOrderDetail): OrderHeaderFormVa
     requestedByEmail: order.requestedByEmail ?? '',
     notes: order.notes ?? '',
     certificatePrefix: order.certificatePrefix,
+    vatIncluded: order.vatIncluded,
+    paymentTermsDays: order.paymentTermsDays == null ? '' : String(order.paymentTermsDays),
   }
 }
 
@@ -144,6 +149,17 @@ export function validateOrderPatch(
     issues.push({ path: 'clientPoNumber', key: 'clientPoNumber' })
   } else if (clientPo !== baseline.clientPoNumber.trim()) {
     payload.clientPoNumber = clientPo.length === 0 ? null : clientPo
+  }
+
+  if (input.vatIncluded !== baseline.vatIncluded) {
+    payload.vatIncluded = input.vatIncluded
+  }
+
+  const termsRaw = input.paymentTermsDays.trim()
+  if (termsRaw && (!/^\d{1,3}$/.test(termsRaw) || Number(termsRaw) > 365)) {
+    issues.push({ path: 'paymentTermsDays', key: 'paymentTermsDays' })
+  } else if (termsRaw !== baseline.paymentTermsDays) {
+    payload.paymentTermsDays = termsRaw ? Number(termsRaw) : null
   }
 
   const startDate = input.startDate.trim()

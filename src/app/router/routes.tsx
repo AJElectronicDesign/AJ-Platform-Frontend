@@ -25,8 +25,9 @@ import { QuoteDetailPage } from '@/features/quotes/presentation/pages/quote-deta
 import { QuoteFormPage } from '@/features/quotes/presentation/pages/quote-form-page'
 import { QuotePreviewPage } from '@/features/quotes/presentation/pages/quote-preview-page'
 import { QuoteListPage } from '@/features/quotes/presentation/pages/quote-list-page'
+import { DashboardPage } from '@/features/dashboard/presentation/pages/dashboard-page'
+import { ReceivablesPage } from '@/features/receivables/presentation/pages/receivables-page'
 import { InternalLayout } from '@/features/workspace/presentation/internal-layout'
-import { ModulePlaceholderPage } from '@/features/workspace/presentation/pages/module-placeholder-page'
 
 export const routes: RouteObject[] = [
   {
@@ -70,7 +71,7 @@ export const routes: RouteObject[] = [
         children: [
           {
             index: true,
-            element: <ModulePlaceholderPage moduleId="dashboard" />,
+            element: <DashboardPage />,
           },
           {
             path: 'clientes',
@@ -143,6 +144,10 @@ export const routes: RouteObject[] = [
           {
             path: 'ordenes-de-entrega/:orderId',
             element: <DeliveryOrderDetailRoute />,
+          },
+          {
+            path: 'cuentas-por-cobrar',
+            element: <ReceivablesPage />,
           },
         ],
       },

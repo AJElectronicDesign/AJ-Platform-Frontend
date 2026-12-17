@@ -53,6 +53,7 @@ function order(overrides: Partial<DeliveryOrderDetail> = {}): DeliveryOrderDetai
     includeVat: true,
     vatRate: '0.1600',
     vatIncluded: false,
+    paymentTermsDays: null,
   sourceQuoteFolio: null,
     notes: null,
     subtotal: '20.00',
@@ -125,5 +126,19 @@ describe('RegisterDeliveryForm', () => {
     expect(screen.getByRole('spinbutton', { name: /Cantidad a entregar/ })).toHaveProperty('value', '3')
     expect(screen.getByRole('textbox', { name: /Recibió/ })).toHaveProperty('value', 'Ana Ruiz')
     expect(screen.getByText('Máximo 1.5').textContent).toBe('Máximo 1.5')
+  })
+  it('shows only Total for IVA incluido and never adds VAT', () => {
+    renderForm(order({ vatIncluded: true }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Cantidad a entregar/ }), { target: { value: '2' } })
+    expect(screen.queryByText('Subtotal')).toBeNull()
+    expect(screen.getByText('20.00 MXN')).toBeTruthy()
+    expect(screen.queryByText('23.20 MXN')).toBeNull()
+  })
+
+  it('keeps Subtotal and IVA when VAT is added on top', () => {
+    renderForm(order())
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Cantidad a entregar/ }), { target: { value: '2' } })
+    expect(screen.getByText('Subtotal')).toBeTruthy()
+    expect(screen.getByText('23.20 MXN')).toBeTruthy()
   })
 })

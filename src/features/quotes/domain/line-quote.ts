@@ -18,6 +18,8 @@ export interface LineQuoteLineInput {
 }
 
 export interface LineQuoteInput {
+  /** Currency the unit prices are captured in. */
+  captureCurrency: Currency
   usdSellRate: string
   usdBuyRate: string | null
   exchangeRateSource: ExchangeRateSource
@@ -42,6 +44,8 @@ export interface LineQuoteLineResource {
 }
 
 export interface LineQuoteResource {
+  /** Null for quotes saved before the capture currency existed (same as the quote). */
+  captureCurrency: Currency | null
   usdSellRate: string
   usdBuyRate: string
   exchangeRateSource: ExchangeRateSource

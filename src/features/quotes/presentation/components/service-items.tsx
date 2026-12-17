@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SelectField, TextField } from '@/features/clients/presentation/components/form-field'
+import { isCaptureCurrency } from '@/features/quotes/domain/capture-currency'
 import { serviceDocumentTotals, serviceIvaFactor, serviceLineAmounts } from '@/features/quotes/domain/service-line'
 import { QUOTE_MAX_ITEMS, type QuoteLineForm } from '@/features/quotes/domain/quote'
 import { formatResult } from '@/features/quotes/presentation/format'
@@ -12,6 +13,7 @@ import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/utils/cn'
 
 const calcClass = 'border-brand-100 bg-brand-50 font-semibold text-brand-900'
+const headCell = 'border-b border-border px-2 py-2 font-medium'
 
 function blankLine(): QuoteLineForm {
   return { key: crypto.randomUUID(), lineId: null, description: '', quantity: '', unitPrice: '', imageName: '', hasImage: false }
@@ -37,6 +39,7 @@ export function ServiceQuoteBody({
   issuedOn,
   deliveryTime,
   currency,
+  captureCurrency,
   items,
   withImage,
   quoteId,
@@ -56,6 +59,8 @@ export function ServiceQuoteBody({
   issuedOn: string
   deliveryTime: string
   currency: string
+  /** Effective capture currency (the quote currency when not chosen). */
+  captureCurrency: string
   items: QuoteLineForm[]
   withImage: boolean
   quoteId?: string | null
@@ -71,6 +76,7 @@ export function ServiceQuoteBody({
     issuedOn?: string
     deliveryTime?: string
     currency?: '' | 'MXN' | 'USD'
+    captureCurrency?: 'MXN' | 'USD'
   }) => void
   onItems: (items: QuoteLineForm[]) => void
   onImage: (key: string, file: File) => void
@@ -81,6 +87,7 @@ export function ServiceQuoteBody({
   const assembly = t.quotes.assembly
   const iva = serviceIvaFactor(addVat)
   const [editing, setEditing] = useState<string | null>(null)
+  const conversion = { quoteCurrency: currency, captureCurrency: captureCurrency || currency, sellRate }
   const localTotals = serviceDocumentTotals(
     items
       .filter((item) => item.quantity.trim() && item.unitPrice.trim())
@@ -88,6 +95,7 @@ export function ServiceQuoteBody({
     addVat,
     isrFactor,
     ajFactor,
+    conversion,
   )
   const totals = server
     ? { subtotal: server.subtotal, vatAmount: server.vatAmount, total: server.total }
@@ -108,6 +116,11 @@ export function ServiceQuoteBody({
         </SelectField>
         <SelectField id={quoteFieldId('currency')} label={copy.currency} value={currency} disabled={disabled} error={errors.currency} onChange={(event) => onPatch({ currency: event.target.value === 'MXN' || event.target.value === 'USD' ? event.target.value : '' })}>
           <option value="">—</option>
+          <option value="MXN">MXN</option>
+          <option value="USD">USD</option>
+        </SelectField>
+        <SelectField id={quoteFieldId('captureCurrency')} label={assembly.captureCurrency} value={captureCurrency} disabled={disabled} onChange={(event) => { if (isCaptureCurrency(event.target.value)) onPatch({ captureCurrency: event.target.value }) }}>
+          {captureCurrency ? null : <option value="">—</option>}
           <option value="MXN">MXN</option>
           <option value="USD">USD</option>
         </SelectField>
@@ -136,15 +149,16 @@ export function ServiceQuoteBody({
         {errors.items ? <p id={quoteFieldId('items')} className="mt-3 text-sm text-red-600">{errors.items}</p> : null}
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-border text-ink-muted">
+            <thead className="text-ink-muted">
               <tr>
-                <th className="px-2 py-2 font-medium">{copy.itemNo}</th>
-                <th className="px-2 py-2 font-medium">{copy.quantity}</th>
-                <th className="px-2 py-2 font-medium">{copy.description}</th>
-                <th className="px-2 py-2 font-medium">{copy.unitPrice}</th>
-                <th className="px-2 py-2 font-medium">{copy.lineTotal}</th>
-                {withImage ? <th className="px-2 py-2 font-medium">{copy.image}</th> : null}
-                <th className="px-2 py-2 font-medium">{assembly.editCard}</th>
+                <th className={cn(headCell, 'w-14 whitespace-nowrap')}>{copy.itemNo}</th>
+                <th className={headCell}>{copy.quantity}</th>
+                <th className={headCell}>{copy.description}</th>
+                <th className={headCell}>{copy.unitPrice}</th>
+                <th className={headCell}>{copy.lineTotal}</th>
+                {withImage ? <th className={headCell}>{copy.image}</th> : null}
+                <th className={headCell}>{assembly.editCard}</th>
+                <th className="w-px border-0 pl-4" aria-hidden="true" />
               </tr>
             </thead>
             <tbody>
@@ -156,33 +170,35 @@ export function ServiceQuoteBody({
                   ivaFactor: iva,
                   isrFactor,
                   ajFactor,
+                  conversion,
                 })
                 const fromServer = !isBlank(item) ? server?.lines[serverIndex] : undefined
                 if (!isBlank(item)) serverIndex += 1
                 const shownUnit = fromServer?.unitPrice ?? money.finalUnit
                 const shownAmount = fromServer?.lineTotal ?? money.amount
                 const imageError = errors[`items.${index}.image`]
+                const cell = cn('px-2 py-3', index < items.length - 1 && 'border-b border-border')
                 return (
-                  <tr key={item.key} className="border-b border-border align-top last:border-0">
-                    <td className="px-2 py-3 font-medium text-ink">{index + 1}</td>
-                    <td className="px-2 py-3">
+                  <tr key={item.key} className="align-top">
+                    <td className={cn(cell, 'font-medium text-ink')}>{index + 1}</td>
+                    <td className={cell}>
                       {open ? (
                         <TextField id={quoteFieldId(`items.${index}.quantity`)} label={copy.quantity} value={item.quantity} disabled={disabled} error={errors[`items.${index}.quantity`]} onChange={(event) => onItems(items.map((row) => row.key === item.key ? { ...row, quantity: event.target.value } : row))} />
                       ) : <span>{item.quantity || '—'}</span>}
                     </td>
-                    <td className="px-2 py-3">
+                    <td className={cell}>
                       {open ? (
                         <TextField id={quoteFieldId(`items.${index}.description`)} label={copy.description} value={item.description} disabled={disabled} error={errors[`items.${index}.description`]} onChange={(event) => onItems(items.map((row) => row.key === item.key ? { ...row, description: event.target.value } : row))} />
                       ) : <span>{item.description || '—'}</span>}
                     </td>
-                    <td className="px-2 py-3">
+                    <td className={cell}>
                       {open ? (
                         <TextField id={quoteFieldId(`items.${index}.unitPrice`)} label={copy.unitPrice} inputMode="decimal" value={item.unitPrice} disabled={disabled} error={errors[`items.${index}.unitPrice`]} onChange={(event) => onItems(items.map((row) => row.key === item.key ? { ...row, unitPrice: event.target.value } : row))} />
                       ) : <span className="tabular-nums">{shownUnit ? `$${formatResult(shownUnit)}` : '—'}</span>}
                     </td>
-                    <td className="px-2 py-3 font-medium tabular-nums text-ink">{shownAmount ? `$${formatResult(shownAmount)}` : '—'}</td>
+                    <td className={cn(cell, 'font-medium tabular-nums text-ink')}>{shownAmount ? `$${formatResult(shownAmount)}` : '—'}</td>
                     {withImage ? (
-                      <td className="px-2 py-3">
+                      <td className={cell}>
                         <div id={quoteFieldId(`items.${index}.image`)} tabIndex={-1}>
                           <FilePicker accept="image/png,image/jpeg" fileName={item.imageName || null} disabled={disabled} onFile={(file) => { onImage(item.key, file); onItems(items.map((row) => row.key === item.key ? { ...row, imageName: file.name, imageCleared: false } : row)) }} />
                           {item.imageName || item.hasImage ? (
@@ -195,11 +211,11 @@ export function ServiceQuoteBody({
                         </div>
                       </td>
                     ) : null}
-                    <td className="px-2 py-3">
-                      <div className="flex gap-2">
-                        <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled || items.length === 0} onClick={() => setEditing(item.key)}>{assembly.editCard}</Button>
-                        <Button type="button" size="sm" variant="ghost" className="assembly-card-button" disabled={disabled || items.length === 0} onClick={() => onItems(items.filter((row) => row.key !== item.key))}>{copy.removeItem}</Button>
-                      </div>
+                    <td className={cell}>
+                      <Button type="button" size="sm" variant="secondary" className="assembly-card-button" disabled={disabled || items.length === 0} onClick={() => setEditing(item.key)}>{assembly.editCard}</Button>
+                    </td>
+                    <td className="w-px whitespace-nowrap py-3 pl-4">
+                      <Button type="button" size="sm" variant="ghost" className="assembly-card-button" disabled={disabled || items.length === 0} onClick={() => onItems(items.filter((row) => row.key !== item.key))}>{copy.removeItem}</Button>
                     </td>
                   </tr>
                 )

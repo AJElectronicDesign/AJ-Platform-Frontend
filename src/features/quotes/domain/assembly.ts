@@ -87,6 +87,10 @@ export interface CardFormValues {
   key: string
   serverId: string | null
   name: string
+  /** Parts charged for this card. A card needs at least one. */
+  includeComponents: boolean
+  includePcb: boolean
+  includeAssembly: boolean
   components: {
     excelName: string
     mpnCount: string
@@ -121,6 +125,8 @@ export interface CardFormValues {
 export interface AssemblyFormValues {
   issuedOn: string
   quantity: string
+  /** Currency the costs are captured in. */
+  captureCurrency: Currency
   usdSellRate: string
   usdBuyRate: string
   exchangeRateSource: ExchangeRateSource
@@ -152,6 +158,9 @@ export function emptyCard(name: string): CardFormValues {
     key: crypto.randomUUID(),
     serverId: null,
     name,
+    includeComponents: true,
+    includePcb: true,
+    includeAssembly: true,
     components: {
       excelName: '',
       mpnCount: '',
@@ -189,6 +198,7 @@ export function emptyAssemblyForm(now = new Date()): AssemblyFormValues {
   return {
     issuedOn: mexicoCityToday(now),
     quantity: '1',
+    captureCurrency: 'USD',
     usdSellRate: '',
     usdBuyRate: '',
     exchangeRateSource: 'manual',
@@ -262,6 +272,9 @@ export interface CardResource {
   id: string
   position: number
   name: string
+  includeComponents: boolean
+  includePcb: boolean
+  includeAssembly: boolean
   components: {
     excelName: string | null
     mpnCount: number | null
@@ -311,6 +324,7 @@ export interface CardResource {
 
 export interface AssemblyResource {
   quantity: number
+  captureCurrency: Currency
   usdSellRate: string
   usdBuyRate: string
   exchangeRateSource: ExchangeRateSource
@@ -341,6 +355,9 @@ export interface AssemblyResource {
 
 export interface AssemblyCardInput {
   name: string
+  includeComponents: boolean
+  includePcb: boolean
+  includeAssembly: boolean
   components: {
     excelName: string | null
     mpnCount: number | null
@@ -371,6 +388,7 @@ export interface AssemblyCardInput {
 
 export interface AssemblyInput {
   quantity: number
+  captureCurrency: Currency
   usdSellRate: string
   usdBuyRate: string | null
   exchangeRateSource: ExchangeRateSource
@@ -425,6 +443,7 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
   return {
     issuedOn: resource.issuedOn,
     quantity: String(resource.quantity),
+    captureCurrency: resource.captureCurrency,
     usdSellRate: formatEntryDecimal(resource.usdSellRate),
     usdBuyRate: formatEntryDecimal(resource.usdBuyRate),
     exchangeRateSource: resource.exchangeRateSource,
@@ -448,6 +467,9 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
       key: card.id,
       serverId: card.id,
       name: card.name,
+      includeComponents: card.includeComponents,
+      includePcb: card.includePcb,
+      includeAssembly: card.includeAssembly,
       components: {
         excelName: card.components.excelName ?? '',
         mpnCount: card.components.mpnCount == null ? '' : String(card.components.mpnCount),
@@ -483,4 +505,44 @@ export function assemblyFromResource(resource: AssemblyResource): AssemblyFormVa
       },
     })),
   }
+}
+
+/** True when the card still charges at least one part. */
+export function cardHasParts(card: Pick<CardFormValues, 'includeComponents' | 'includePcb' | 'includeAssembly'>): boolean {
+  return card.includeComponents || card.includePcb || card.includeAssembly
+}
+
+/**
+ * Quote flags follow the cards: true while at least one card charges that part.
+ * They decide which shared factors are required.
+ */
+export function withCardFlags(form: AssemblyFormValues, cards: CardFormValues[]): AssemblyFormValues {
+  return {
+    ...form,
+    cards,
+    includeComponents: cards.some((card) => card.includeComponents),
+    includePcb: cards.some((card) => card.includePcb),
+  }
+}
+
+export type CardPart = 'includeComponents' | 'includePcb' | 'includeAssembly'
+
+/** "Agregar componentes", "Agregar PCB" and "Agregar ensamble" are checked while every card has that part. */
+export function allCards(form: AssemblyFormValues, part: CardPart): boolean {
+  return form.cards.length > 0 && form.cards.every((card) => card[part])
+}
+
+/** True when turning the part off would leave no card. */
+export function emptiesCards(form: AssemblyFormValues, part: CardPart): boolean {
+  return allCards(form, part) && form.cards.every((card) => !cardHasParts({ ...card, [part]: false }))
+}
+
+/**
+ * The switches in "Datos de la cotización" apply to every card. A card left with
+ * no part is removed; the change is ignored if no card would remain.
+ */
+export function applyPartToAllCards(form: AssemblyFormValues, part: CardPart, value: boolean): AssemblyFormValues {
+  const cards = form.cards.map((card) => ({ ...card, [part]: value })).filter(cardHasParts)
+  if (cards.length === 0) return form
+  return withCardFlags(form, cards)
 }

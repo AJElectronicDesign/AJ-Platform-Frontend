@@ -169,6 +169,25 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>(seeded?.fieldErrors ?? {})
   const [banner, setBanner] = useState<string | null>(seeded?.banner ?? null)
   const [versionConflict, setVersionConflict] = useState(false)
+  const [previewSaved, setPreviewSaved] = useState(false)
+
+  // A saved preview is rebuilt when the calculator is saved.
+  useEffect(() => {
+    if (mode !== 'edit' || !quote || quote.status !== 'draft' || (!quote.assembly && !quote.lineQuote)) {
+      setPreviewSaved(false)
+      return
+    }
+    const controller = new AbortController()
+    repository
+      .getPreview(quote.id, 'es', { signal: controller.signal })
+      .then((preview) => {
+        if (!controller.signal.aborted) setPreviewSaved(preview.persisted)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPreviewSaved(false)
+      })
+    return () => controller.abort()
+  }, [mode, quote, repository])
 
   useEffect(() => {
     if (mode !== 'edit') {
@@ -377,6 +396,7 @@ export function QuoteFormPage({ mode }: { mode: 'create' | 'edit' }) {
           submitting={submitting}
           fieldErrors={fieldErrors}
           banner={banner}
+          saveHint={previewSaved ? t.quotes.notice.previewWillUpdate : null}
           bannerAction={
             versionConflict ? (
               <Button type="button" size="sm" variant="secondary" onClick={() => void reloadQuote()}>

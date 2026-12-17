@@ -82,3 +82,14 @@ export function isPreviewKind(value: string): value is PreviewKind {
 export function isPreviewLocale(value: string): value is PreviewLocale {
   return value === 'es' || value === 'en'
 }
+
+/**
+ * Row priced by a calculator: an assembly section, or a service/project line
+ * (custom with the line id in cardId). Its quantity and unit cost are edited in
+ * the calculator; the preview only edits the description. Shipping and rows
+ * added with "Agregar fila" stay free.
+ */
+export function isCalcRow(row: Pick<PreviewRow, 'kind' | 'cardId'>): boolean {
+  if (row.kind === 'components' || row.kind === 'pcb' || row.kind === 'assembly') return true
+  return row.kind === 'custom' && row.cardId != null
+}

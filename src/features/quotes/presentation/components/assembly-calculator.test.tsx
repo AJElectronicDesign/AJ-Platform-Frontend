@@ -55,6 +55,8 @@ describe('AssemblyCalculator', () => {
     expect(screen.getByRole('checkbox', { name: new RegExp(es.assembly.addVat) })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: es.assembly.addComponents })).toHaveProperty('checked', true)
     expect(screen.getByRole('checkbox', { name: es.assembly.addPcb })).toHaveProperty('checked', true)
+    expect(screen.getByRole('checkbox', { name: es.assembly.addAssembly })).toHaveProperty('checked', true)
+    expect(screen.getByRole('checkbox', { name: es.assembly.addAssembly }).id).toBe('quote-add-assembly')
     expect(screen.getAllByDisplayValue('1.16').every((field) => field.hasAttribute('readonly'))).toBe(true)
     expect(screen.queryByText(es.assembly.calcLines)).toBeNull()
     expect(screen.queryByText(es.assembly.manualItems)).toBeNull()
@@ -297,6 +299,11 @@ describe('AssemblyCalculator', () => {
     expect(screen.getByLabelText(es.assembly.mouserCost)).toHaveProperty('value', '175.01')
     fireEvent.click(screen.getByRole('checkbox', { name: es.assembly.addPcb }))
     expect(screen.getByLabelText(es.assembly.purchaseCost)).toHaveProperty('value', '60.6')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: es.assembly.addAssembly }))
+    expect(screen.queryByRole('heading', { level: 3, name: es.assembly.assemblyTitle })).toBeNull()
+    expect(screen.getByRole('heading', { level: 3, name: es.assembly.componentsTitle })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: es.assembly.pcbTitle })).toBeTruthy()
   })
 
   it('adds a second card', () => {

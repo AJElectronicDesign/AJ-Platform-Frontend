@@ -17,6 +17,7 @@ export const app: AppCatalog = {
     clients: 'Clientes',
     quotations: 'Cotizaciones',
     deliveryOrders: 'Órdenes de compra',
+    receivables: 'Cuentas por cobrar',
   },
   placeholder: {
     title: 'Próximamente',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { compactQuantity } from '@/features/delivery-orders/domain/forms'
 import { formatEntryDecimal } from '@/features/quotes/domain/money'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -49,28 +49,6 @@ export function DeliveryOrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [banner, setBanner] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(mode === 'edit' ? 'loading' : 'ready')
-  /** Last number we prefilled; replaced only while the user has not typed another. */
-  const suggestedNumber = useRef('')
-
-  useEffect(() => {
-    const clientId = values.clientId
-    if (mode !== 'create' || !clientId) return
-    const controller = new AbortController()
-    void repository
-      .nextOrderNumber(clientId, { signal: controller.signal })
-      .then((next) => {
-        if (controller.signal.aborted) return
-        setValues((current) => {
-          if (current.clientId !== clientId) return current
-          if (current.orderNumber !== '' && current.orderNumber !== suggestedNumber.current) return current
-          suggestedNumber.current = next
-          return { ...current, orderNumber: next }
-        })
-      })
-      .catch(() => undefined)
-    return () => controller.abort()
-  }, [mode, repository, values.clientId])
-
   useEffect(() => {
     if (mode !== 'edit' || !orderId) return
     const controller = new AbortController()
@@ -101,6 +79,8 @@ export function DeliveryOrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
           postalCode: header.postalCode,
           colonia: header.colonia,
           clientPoNumber: header.clientPoNumber,
+          vatIncluded: header.vatIncluded,
+          paymentTermsDays: header.paymentTermsDays,
         })
         setLines(orderLinesToEdit(next))
         setClient({
@@ -138,10 +118,14 @@ export function DeliveryOrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
         ...current,
         currency: current.currency || next.currency,
         certificatePrefix: current.certificatePrefix || next.quotePrefix,
+        paymentTermsDays:
+          mode === 'create' && current.paymentTermsDays === '' && next.paymentTermsDays != null
+            ? String(next.paymentTermsDays)
+            : current.paymentTermsDays,
       }))
     })
     return () => controller.abort()
-  }, [client, clients, values.clientId])
+  }, [client, clients, mode, values.clientId])
 
   async function submit() {
     setBanner(null)
@@ -186,6 +170,8 @@ export function DeliveryOrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
         requestedByEmail: values.requestedByEmail,
         notes: order.notes ?? '',
         certificatePrefix: values.certificatePrefix,
+        vatIncluded: values.vatIncluded,
+        paymentTermsDays: values.paymentTermsDays,
       },
       order,
     )
@@ -258,6 +244,7 @@ export function DeliveryOrderFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   clientId: next.id,
                   currency: current.currency || detail.currency,
                   certificatePrefix: current.certificatePrefix || detail.quotePrefix,
+                  paymentTermsDays: detail.paymentTermsDays == null ? '' : String(detail.paymentTermsDays),
                 }))
               })
             }}

@@ -156,12 +156,16 @@ export function DeliveryCertificatePage() {
             <aside className="h-fit rounded-3xl border border-border bg-white p-5 shadow-sm sm:p-6">
               <h2 className={AppTextStyles.h3}>{copy.total}</h2>
               <dl className="mt-4 space-y-3">
-                <MoneyRow label={copy.subtotal} value={formatMoney(delivery.subtotal, delivery.currency, copy.none)} />
-                <MoneyRow
-                  label={delivery.includeVat ? `${copy.vat} (${vatPercent}%)` : copy.noVat}
-                  value={formatMoney(delivery.vatAmount, delivery.currency, copy.none)}
-                />
-                <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+                {delivery.vatIncluded ? null : (
+                  <>
+                    <MoneyRow label={copy.subtotal} value={formatMoney(delivery.subtotal, delivery.currency, copy.none)} />
+                    <MoneyRow
+                      label={delivery.includeVat ? `${copy.vat} (${vatPercent}%)` : copy.noVat}
+                      value={formatMoney(delivery.vatAmount, delivery.currency, copy.none)}
+                    />
+                  </>
+                )}
+                <div className={cn('flex items-baseline justify-between gap-3', delivery.vatIncluded ? null : 'border-t border-border pt-3')}>
                   <dt className={AppTextStyles.bodyMd}>{copy.total}</dt>
                   <dd className="text-lg font-bold tracking-tight text-ink">
                     {formatMoney(delivery.total, delivery.currency, copy.none)}

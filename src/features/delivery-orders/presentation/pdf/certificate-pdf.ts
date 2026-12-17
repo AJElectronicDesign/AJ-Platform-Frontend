@@ -184,8 +184,12 @@ function drawClosing(
 ): number {
   const copy = document.copy
   const rows = [
-    { label: copy.subtotal, amount: document.subtotal, emphasis: false },
-    { label: copy.vat, amount: document.vatAmount, emphasis: false },
+    ...(document.onlyTotal
+      ? []
+      : [
+          { label: copy.subtotal, amount: document.subtotal, emphasis: false },
+          { label: copy.vat, amount: document.vatAmount, emphasis: false },
+        ]),
     { label: copy.total, amount: document.total, emphasis: true },
   ]
   if (page) {

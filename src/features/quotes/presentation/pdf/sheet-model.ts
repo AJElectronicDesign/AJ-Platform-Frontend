@@ -6,7 +6,8 @@ import { getCatalog } from '@/shared/i18n'
 export type SheetLocale = 'es' | 'en'
 
 export type SheetLine =
-  | { kind: 'text'; text: string; tone: 'title' | 'muted' | 'lead' }
+  /** continued: second or later piece of a long line wrapped to fit the column. */
+  | { kind: 'text'; text: string; tone: 'title' | 'muted' | 'lead'; continued?: boolean }
   | { kind: 'image'; cardId: string }
 
 export interface SheetRow {
@@ -199,7 +200,8 @@ export function buildSheet(input: {
   assemblyHasImage?: boolean
 }): SheetModel {
   const locale: SheetLocale = input.preview.locale === 'en' ? 'en' : 'es'
-  const rows = composeRows(input.preview, input.cards, input.shippingCompany, locale, input.assemblyHasImage ?? false)
+  const layout = sheetLayout(input.showItemColumn ?? false, input.showLineImages ?? false)
+  const rows = composeRows(input.preview, input.cards, input.shippingCompany, locale, input.assemblyHasImage ?? false, layout)
   const hasClientLogo = input.hasClientLogo ?? false
   const notes = notesForLocale(input.preview.notes, locale)
   const closingMm = closingHeight(input.preview.addVat, Boolean(input.preview.signedByName), notes)
@@ -250,6 +252,7 @@ function composeRows(
   shippingCompany: string,
   locale: SheetLocale,
   assemblyHasImage: boolean,
+  layout: SheetLayout,
 ): SheetRow[] {
   let cursor = 0
   let assemblyImagePlaced = false
@@ -257,7 +260,7 @@ function composeRows(
     const card = resolveCard(row.cardId, row.kind, cards, cursor)
     if (!row.cardId && row.kind === 'components') cursor += 1
     const imageCardId = imageFor(row.kind, card, cards)
-    let lines = insertImage(descriptionLines(row.description, row.kind, card, shippingCompany, locale), row.kind, imageCardId)
+    let lines = insertImage(descriptionLines(row.description, row.kind, card, shippingCompany, locale, layout), row.kind, imageCardId)
     if (assemblyHasImage && row.kind === 'pcb' && !assemblyImagePlaced) {
       assemblyImagePlaced = true
       lines = [...lines, { kind: 'image', cardId: 'assembly' }]
@@ -299,17 +302,32 @@ function descriptionLines(
   card: CardResource | null,
   shippingCompany: string,
   locale: SheetLocale,
+  layout: SheetLayout,
 ): Extract<SheetLine, { kind: 'text' }>[] {
   const source = description.includes('\n')
     ? description.split('\n')
     : card || kind === 'shipping'
       ? compose(kind, card, shippingCompany, locale)
       : [description]
-  return source.flatMap((text, index) => wrapLine(text, toneOf(text, index)))
+  return source.flatMap((text, index) => wrapLine(text, toneOf(text, index), layout))
 }
 
-function wrapLine(text: string, tone: 'title' | 'muted' | 'lead'): Extract<SheetLine, { kind: 'text' }>[] {
-  const limit = tone === 'title' ? 64 : 52
+export type SheetLayout = 'plain' | 'item' | 'itemImage'
+
+export function sheetLayout(showItemColumn: boolean, showLineImages: boolean): SheetLayout {
+  if (!showItemColumn) return 'plain'
+  return showLineImages ? 'itemImage' : 'item'
+}
+
+/** Characters per line that fit the description column (8pt, PDF and screen). */
+const WRAP: Record<SheetLayout, { title: number; detail: number }> = {
+  plain: { title: 64, detail: 52 },
+  item: { title: 56, detail: 46 },
+  itemImage: { title: 46, detail: 38 },
+}
+
+function wrapLine(text: string, tone: 'title' | 'muted' | 'lead', layout: SheetLayout): Extract<SheetLine, { kind: 'text' }>[] {
+  const limit = tone === 'title' ? WRAP[layout].title : WRAP[layout].detail
   if (text.length <= limit) return [{ kind: 'text', text, tone }]
   const words = text.split(' ')
   const lines: string[] = []
@@ -324,7 +342,7 @@ function wrapLine(text: string, tone: 'title' | 'muted' | 'lead'): Extract<Sheet
     }
   }
   if (current) lines.push(current)
-  return lines.map((line) => ({ kind: 'text', text: line, tone }))
+  return lines.map((line, index) => (index === 0 ? { kind: 'text', text: line, tone } : { kind: 'text', text: line, tone, continued: true }))
 }
 
 function compose(kind: PreviewKind, card: CardResource | null, shippingCompany: string, locale: SheetLocale): string[] {

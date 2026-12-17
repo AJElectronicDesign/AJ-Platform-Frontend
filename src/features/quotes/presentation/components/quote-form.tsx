@@ -33,6 +33,7 @@ export function QuoteForm({
   fieldErrors,
   banner,
   bannerAction,
+  saveHint = null,
   onSubmit,
   onCancel,
 }: {
@@ -44,6 +45,8 @@ export function QuoteForm({
   fieldErrors: Record<string, string>
   banner: string | null
   bannerAction?: ReactNode
+  /** Short note next to the save button. */
+  saveHint?: string | null
   onSubmit: (values: QuoteFormValues, pcbFiles: ReadonlyMap<string, File>) => void
   onCancel: () => void
 }) {
@@ -209,7 +212,7 @@ export function QuoteForm({
   function changeCurrency(next: Currency | '') {
     setValues((current) => {
       if (current.type === 'projects' || current.type === 'services_material') {
-        if (next === 'USD') {
+        if (next === 'USD' && current.captureCurrency !== 'MXN') {
           if (current.currency !== 'USD') {
             previousMxn.current = {
               sell: current.exchangeRate,
@@ -256,7 +259,7 @@ export function QuoteForm({
         return { ...current, currency: next }
       }
 
-      if (next === 'USD') {
+      if (next === 'USD' && current.assembly.captureCurrency !== 'MXN') {
         if (current.currency !== 'USD') {
           previousMxn.current = {
             sell: current.assembly.usdSellRate,
@@ -315,6 +318,64 @@ export function QuoteForm({
       }
 
       return { ...current, currency: next }
+    })
+  }
+
+  /** A USD quote captured in MXN needs the real rate; captured in USD the rate is 1. */
+  function changeCaptureCurrency(next: Currency) {
+    setValues((current) => {
+      const lineMode = current.type === 'projects' || current.type === 'services_material'
+      if (lineMode) {
+        const base = { ...current, captureCurrency: next }
+        if (current.currency !== 'USD') return base
+        if (next === 'USD') {
+          if (current.exchangeRate && current.exchangeRate !== '1' && current.exchangeRate !== '1.00') {
+            previousMxn.current = {
+              sell: current.exchangeRate,
+              buy: current.usdBuyRate,
+              source: current.exchangeRateSource,
+              date: current.exchangeRateDate,
+            }
+          }
+          return { ...base, exchangeRate: '1.00', usdBuyRate: '1.00', exchangeRateSource: 'manual', exchangeRateDate: '' }
+        }
+        const saved = previousMxn.current
+        if (saved?.sell && saved.sell !== '1' && saved.sell !== '1.00') {
+          return { ...base, exchangeRate: saved.sell, usdBuyRate: saved.buy, exchangeRateSource: saved.source, exchangeRateDate: saved.date }
+        }
+        if (resources.rate) {
+          const sell = roundQuotedRate(resources.rate.rate)
+          return { ...base, exchangeRate: sell, usdBuyRate: sell, exchangeRateSource: 'frankfurter', exchangeRateDate: resources.rate.date }
+        }
+        return { ...base, exchangeRate: '', usdBuyRate: '', exchangeRateSource: 'manual', exchangeRateDate: '' }
+      }
+      if (current.type !== 'assemblies') return current
+      const assembly = { ...current.assembly, captureCurrency: next }
+      if (current.currency !== 'USD') return { ...current, assembly }
+      const follow = resources.buyFollowsSell.current
+      if (next === 'USD') {
+        const sell = current.assembly.usdSellRate
+        if (sell && sell !== '1') {
+          previousMxn.current = {
+            sell,
+            buy: current.assembly.usdBuyRate,
+            source: current.assembly.exchangeRateSource,
+            date: current.assembly.exchangeRateDate,
+          }
+        }
+        return { ...current, assembly: applySellRate(assembly, '1', 'manual', '', follow) }
+      }
+      const saved = previousMxn.current
+      if (saved?.sell && saved.sell !== '1') {
+        return { ...current, assembly: applySellRate(assembly, saved.sell, saved.source, saved.date, follow) }
+      }
+      if (resources.rate) {
+        return {
+          ...current,
+          assembly: applySellRate(assembly, roundQuotedRate(resources.rate.rate), 'frankfurter', resources.rate.date, follow),
+        }
+      }
+      return { ...current, assembly: applySellRate(assembly, '', 'manual', '', follow) }
     })
   }
 
@@ -581,6 +642,7 @@ export function QuoteForm({
               buyFollowsSell={resources.buyFollowsSell.current}
               onChange={(next) => replaceAssembly(() => next)}
               onCurrency={changeCurrency}
+              onCaptureCurrency={changeCaptureCurrency}
               onBuyEdited={() => {
                 resources.buyFollowsSell.current = false
               }}
@@ -612,6 +674,7 @@ export function QuoteForm({
               issuedOn={values.issuedOn}
               deliveryTime={values.deliveryTime}
               currency={values.currency}
+              captureCurrency={values.captureCurrency || values.currency}
               items={values.items}
               withImage={values.type === 'services_material'}
               errors={fieldErrors}
@@ -632,8 +695,10 @@ export function QuoteForm({
               }
               onPatch={(partial) => {
                 if (partial.currency !== undefined) changeCurrency(partial.currency)
+                if (partial.captureCurrency !== undefined) changeCaptureCurrency(partial.captureCurrency)
                 const rest = { ...partial }
                 delete rest.currency
+                delete rest.captureCurrency
                 if (rest.usdBuyRate !== undefined) resources.buyFollowsSell.current = false
                 if (rest.exchangeRate !== undefined) {
                   patch({ ...rest, exchangeRateSource: 'manual', exchangeRateDate: '' })
@@ -680,7 +745,8 @@ export function QuoteForm({
         )}
       </div>
 
-      <div className="flex flex-wrap justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {saveHint ? <p className="text-sm text-ink-muted">{saveHint}</p> : null}
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
           {copy.cancel}
         </Button>

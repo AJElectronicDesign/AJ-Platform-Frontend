@@ -1,4 +1,5 @@
 import type { AssemblyCalculation } from '@/features/quotes/domain/assembly'
+import { convertCaptured } from '@/features/quotes/domain/capture-currency'
 import { EXACT_SCALE, formatScaled, mulExact, parseExact, roundExactToMoney, roundHalfAwayFromZero } from '@/features/quotes/domain/money'
 import type { QuotePreview } from '@/features/quotes/domain/preview'
 
@@ -11,7 +12,7 @@ import type { QuotePreview } from '@/features/quotes/domain/preview'
  * Digikey tax = cost × iva × isr + dhl. AJ = that tax × ajDigikey.
  * Added Digikey rows sum into the total. A pending row is shown and does not sum.
  * Total USD  = Mouser AJ + sum of added Digikey AJ
- * Total currency = total USD × fx (fx is 1 when the quote is USD, otherwise the sell rate)
+ * Total currency = total captured converted to the quote currency (see convertCaptured)
  * Per piece = total currency / quantity
  */
 export interface ComponentAmounts {
@@ -40,6 +41,8 @@ export function componentAmounts(input: {
   sellRate: string
   quantity: string
   currency: string
+  /** Currency the costs are captured in. Defaults to USD. */
+  captureCurrency?: string
 }): ComponentAmounts {
   const iva = required(input.ivaFactor)
   const isr = required(input.isrComponents)
@@ -53,7 +56,7 @@ export function componentAmounts(input: {
   const pending = priceDigikey(input.pendingDigikeyUsd ?? '', iva, isr, dhl, ajDigikey)
   const parts = [mouserAj, ...digikey.map((row) => row?.aj ?? null)].filter((value): value is bigint => value != null)
   const totalUsd = parts.length > 0 ? parts.reduce((sum, value) => sum + value, 0n) : null
-  const converted = convert(totalUsd, input.sellRate, input.quantity, input.currency)
+  const converted = convert(totalUsd, input.sellRate, input.quantity, input.currency, input.captureCurrency ?? 'USD')
 
   return {
     mouserIvaUsd: show(mouserIva),
@@ -104,6 +107,7 @@ export function pcbAmounts(input: {
   sellRate: string
   quantity: string
   currency: string
+  captureCurrency?: string
 }): SectionAmounts {
   const purchase = optional(input.purchaseUsd)
   const shipping = optional(input.shippingUsd)
@@ -119,7 +123,7 @@ export function pcbAmounts(input: {
   const release = mulExact(tax, releaseFactor) + dhl
   const total = tax + release
   const ajUsd = mulExact(total, aj)
-  return finishSection(tax, release, total, ajUsd, input.sellRate, input.quantity, input.currency)
+  return finishSection(tax, release, total, ajUsd, input.sellRate, input.quantity, input.currency, input.captureCurrency ?? 'USD')
 }
 
 /** Assembly service costs. `extraUsd` repeats the AJ amount. */
@@ -131,6 +135,7 @@ export function assemblyServiceAmounts(input: {
   sellRate: string
   quantity: string
   currency: string
+  captureCurrency?: string
 }): SectionAmounts {
   const cost = optional(input.costUsd)
   const iva = required(input.ivaFactor)
@@ -139,7 +144,7 @@ export function assemblyServiceAmounts(input: {
   if (cost == null || iva == null || isr == null || aj == null) return blankSection()
   const tax = mulExact(mulExact(cost, iva), isr)
   const ajUsd = mulExact(tax, aj)
-  return finishSection(tax, ajUsd, ajUsd, ajUsd, input.sellRate, input.quantity, input.currency)
+  return finishSection(tax, ajUsd, ajUsd, ajUsd, input.sellRate, input.quantity, input.currency, input.captureCurrency ?? 'USD')
 }
 
 function required(raw: string): bigint | null {
@@ -161,11 +166,11 @@ function convert(
   sellRate: string,
   quantity: string,
   currency: string,
+  captureCurrency: string,
 ): { total: bigint | null; perPiece: bigint | null } {
   if (usd == null) return { total: null, perPiece: null }
-  const rate = currency === 'USD' ? parseExact('1') : required(sellRate)
-  if (rate == null) return { total: null, perPiece: null }
-  const total = mulExact(usd, rate)
+  const total = convertCaptured(usd, currency, captureCurrency, sellRate)
+  if (total == null) return { total: null, perPiece: null }
   const pieces = pieceCount(quantity)
   return { total, perPiece: pieces == null ? null : total / pieces }
 }
@@ -184,8 +189,12 @@ export interface ComponentQuoteSource {
   ajComponents: string
   ajDigikey: string
   usdSellRate: string
+  captureCurrency?: string
   quantity: number | string
-  cards: readonly { components: { mouserUsd: string; digikey: readonly { digikeyUsd: string }[] } }[]
+  cards: readonly {
+    includeComponents?: boolean
+    components: { mouserUsd: string; digikey: readonly { digikeyUsd: string }[] }
+  }[]
 }
 
 /** Component lines in the preview use Mouser AJ plus every Digikey row that was added. */
@@ -195,7 +204,8 @@ export function withDigikeyInCalculation(
   currency: string,
   vatRate = '0.1600',
 ): AssemblyCalculation {
-  const charges = source.cards.map((card) =>
+  // One components line per card that charges components, in card order.
+  const charges = source.cards.filter((card) => card.includeComponents !== false).map((card) =>
     componentAmounts({
       mouserUsd: card.components.mouserUsd,
       ivaFactor: source.addVat ? '1.16' : '1',
@@ -207,6 +217,7 @@ export function withDigikeyInCalculation(
       sellRate: source.usdSellRate,
       quantity: String(source.quantity),
       currency,
+      captureCurrency: source.captureCurrency,
     }),
   )
   let lineIndex = 0
@@ -235,7 +246,7 @@ export function withDigikeyInPreview(
   currency: string,
   vatRate = '0.1600',
 ): QuotePreview {
-  const charges = source.cards.map((card) =>
+  const charges = source.cards.filter((card) => card.includeComponents !== false).map((card) =>
     componentAmounts({
       mouserUsd: card.components.mouserUsd,
       ivaFactor: source.addVat ? '1.16' : '1',
@@ -247,6 +258,7 @@ export function withDigikeyInPreview(
       sellRate: source.usdSellRate,
       quantity: String(source.quantity),
       currency,
+      captureCurrency: source.captureCurrency,
     }),
   )
   return replaceComponentRows(preview, charges, vatRate)
@@ -294,8 +306,9 @@ function finishSection(
   sellRate: string,
   quantity: string,
   currency: string,
+  captureCurrency: string,
 ): SectionAmounts {
-  const converted = convert(ajUsd, sellRate, quantity, currency)
+  const converted = convert(ajUsd, sellRate, quantity, currency, captureCurrency)
   return {
     taxUsd: show(tax),
     extraUsd: show(extra),

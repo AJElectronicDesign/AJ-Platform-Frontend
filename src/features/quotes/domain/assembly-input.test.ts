@@ -217,11 +217,11 @@ describe('parseCreateQuote assembly', () => {
     values.assembly.quantity = '10'
     values.assembly.usdSellRate = '20'
     values.assembly.paymentTerms = 'net_60'
-    values.assembly.includeComponents = false
-    values.assembly.includePcb = false
     values.assembly.ajComponents = ''
     values.assembly.ajPcb = 'no'
     values.assembly.cards[0]!.name = 'Tarjeta 1'
+    values.assembly.cards[0]!.includeComponents = false
+    values.assembly.cards[0]!.includePcb = false
     values.assembly.cards[0]!.components.mouserUsd = '175.01'
     values.assembly.cards[0]!.pcb.purchaseUsd = 'abc'
     values.assembly.cards[0]!.assemblyService.costUsd = '212'
@@ -243,8 +243,8 @@ describe('parseCreateQuote assembly', () => {
     values.assembly.quantity = '10'
     values.assembly.usdSellRate = '20'
     values.assembly.paymentTerms = 'net_60'
-    values.assembly.includeComponents = false
-    values.assembly.includePcb = false
+    values.assembly.cards[0]!.includeComponents = false
+    values.assembly.cards[0]!.includePcb = false
     values.assembly.ajAssembly = ''
     values.assembly.cards[0]!.name = 'Tarjeta 1'
 
@@ -259,12 +259,37 @@ describe('parseCreateQuote assembly', () => {
     values.assembly.quantity = '10'
     values.assembly.usdSellRate = '20'
     values.assembly.paymentTerms = 'net_60'
-    values.assembly.includePcb = false
     values.assembly.ajComponents = ''
     values.assembly.cards[0]!.name = 'Tarjeta 1'
+    values.assembly.cards[0]!.includePcb = false
 
     expect(parseCreateQuote(values).ok).toBe(false)
-    values.assembly.includeComponents = false
+    values.assembly.cards[0]!.includeComponents = false
     expect(parseCreateQuote(values).ok).toBe(true)
+  })
+
+  it('sends each card with its own parts and skips the assembly fields of a card without assembly', () => {
+    const values = emptyQuoteForm('3f1c2a4e-7b9d-4e6a-8c1f-2d4b6a8e0c11')
+    values.type = 'assemblies'
+    values.currency = 'MXN'
+    values.assembly.quantity = '10'
+    values.assembly.usdSellRate = '20'
+    values.assembly.paymentTerms = 'net_60'
+    values.assembly.cards[0]!.name = 'Tarjeta 1'
+    values.assembly.cards[0]!.includeAssembly = false
+    values.assembly.cards[0]!.components.mouserUsd = '175.01'
+    values.assembly.cards[0]!.pcb.purchaseUsd = '60'
+    values.assembly.cards[0]!.assemblyService.costUsd = 'abc'
+
+    const parsed = parseCreateQuote(values)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    const card = parsed.payload.assembly?.cards[0]
+    expect(card?.includeComponents).toBe(true)
+    expect(card?.includePcb).toBe(true)
+    expect(card?.includeAssembly).toBe(false)
+    expect(card?.assemblyService.costUsd).toBe('0.0000')
+    expect(parsed.payload.assembly?.includeComponents).toBe(true)
+    expect(parsed.payload.assembly?.includePcb).toBe(true)
   })
 })

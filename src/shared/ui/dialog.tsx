@@ -31,6 +31,9 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+/** First form field gets focus when the dialog opens; otherwise the close button. */
+const FIELD_SELECTOR = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])'
+
 export function Dialog({
   open,
   title,
@@ -44,6 +47,13 @@ export function Dialog({
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
+  // Parents usually pass an inline onClose, a new function on every render.
+  // Reading it from a ref keeps the open effect (initial focus, focus restore)
+  // from running again on each keystroke.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!open) {
@@ -65,6 +75,7 @@ export function Dialog({
       ? Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
       : []
     const initialFocus =
+      focusables.find((el) => el.matches(FIELD_SELECTOR)) ??
       focusables.find((el) => el.dataset.dialogClose === 'true') ??
       focusables[0] ??
       panel
@@ -73,7 +84,7 @@ export function Dialog({
     function handleKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        onCloseRef.current()
         return
       }
 
@@ -113,7 +124,7 @@ export function Dialog({
         focusReturnTarget?.focus()
       }
     }
-  }, [open, onClose, returnFocusRef, restoreFocus])
+  }, [open, returnFocusRef, restoreFocus])
 
   if (!open) {
     return null
