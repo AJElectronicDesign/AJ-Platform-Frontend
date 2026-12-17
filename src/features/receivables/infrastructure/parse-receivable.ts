@@ -66,6 +66,7 @@ export function parseReceivable(value: unknown): Receivable {
   const terms = source.paymentTermsDays
   if (terms !== null && (typeof terms !== 'number' || !Number.isInteger(terms))) throw new InvalidReceivableResponseError()
   return {
+    kind: source.kind === 'manual' ? 'manual' : 'order',
     orderId: text(source, 'orderId'),
     orderNumber: text(source, 'orderNumber'),
     client: client(source.client),
