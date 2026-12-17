@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUser } from '@/features/auth/domain/entities/user'
 import { AuthError } from '@/features/auth/domain/errors/auth-error'
 import type { AuthRepository } from '@/features/auth/domain/repositories/auth-repository'
@@ -148,7 +148,23 @@ async function flushRestore() {
 }
 
 describe('AuthProvider', () => {
+  beforeEach(() => {
+    // Default: the refresh cookie is rejected, as for a signed-out browser.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: 'REFRESH_TOKEN_INVALID', message: 'Refresh token is missing or invalid', details: [] },
+          }),
+          { status: 401 },
+        ),
+      ),
+    )
+  })
+
   afterEach(() => {
+    vi.unstubAllGlobals()
     resetUnauthorizedHandling()
     vi.useRealTimers()
   })

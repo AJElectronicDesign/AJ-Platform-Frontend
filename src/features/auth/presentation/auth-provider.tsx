@@ -21,6 +21,7 @@ import { createAuthRepository } from '@/features/auth/infrastructure/create-auth
 import { AuthContext, type AuthStatus } from '@/features/auth/presentation/auth-context'
 import { paths } from '@/shared/constants/paths'
 import { setUnauthorizedHandler } from '@/shared/infrastructure/http/unauthorized'
+import { refreshSession } from '@/shared/infrastructure/http/session-refresh'
 
 function isAppPath(pathname: string): boolean {
   return pathname === paths.app || pathname.startsWith(`${paths.app}/`)
@@ -51,6 +52,7 @@ export function AuthProvider({
   const [status, setStatus] = useState<AuthStatus>('loading')
   const [sessionError, setSessionError] = useState<SessionErrorCode | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [renewals, setRenewals] = useState(0)
 
   const endSession = useCallback(() => {
     setUser(null)
@@ -117,17 +119,34 @@ export function AuthProvider({
       return
     }
 
+    let disposed = false
+
     const expireIfNeeded = () => {
-      if (!repository.hasSession()) {
-        endSession()
+      const expiresAt = repository.sessionExpiresAt()
+      const expired = !repository.hasSession() || (expiresAt != null && expiresAt <= Date.now())
+
+      if (!expired) {
         return
       }
 
-      const expiresAt = repository.sessionExpiresAt()
+      // The access token ran out. Renew it with the refresh cookie instead of
+      // ending the session. Only a rejected refresh ends it.
+      void refreshSession(null).then((result) => {
+        if (disposed) {
+          return
+        }
 
-      if (expiresAt != null && expiresAt <= Date.now()) {
-        repository.expireLocalSession()
-      }
+        if (result.status === 'refreshed') {
+          setRenewals((value) => value + 1)
+          return
+        }
+
+        if (result.status === 'rejected') {
+          repository.expireLocalSession()
+          endSession()
+        }
+        // 'unavailable': keep the session; the next request or focus retries.
+      })
     }
 
     const onVisibility = () => {
@@ -152,13 +171,14 @@ export function AuthProvider({
     }
 
     return () => {
+      disposed = true
       document.removeEventListener('visibilitychange', onVisibility)
 
       if (timeoutId != null) {
         window.clearTimeout(timeoutId)
       }
     }
-  }, [endSession, repository, status, user])
+  }, [endSession, repository, status, user, renewals])
 
   useEffect(() => {
     if (!repository) {
@@ -169,12 +189,25 @@ export function AuthProvider({
 
     async function restore(activeRepository: AuthRepository) {
       if (!activeRepository.hasSession()) {
-        if (!cancelled) {
+        // No access token in this tab. The refresh cookie can restore the session.
+        const refreshed = await refreshSession(null)
+
+        if (cancelled) {
+          return
+        }
+
+        if (refreshed.status === 'rejected') {
           setUser(null)
           setSessionError(null)
           setStatus('unauthenticated')
+          return
         }
-        return
+
+        if (refreshed.status === 'unavailable') {
+          setSessionError(refreshed.error.code === 'NETWORK_ERROR' ? 'network' : 'unavailable')
+          setStatus('error')
+          return
+        }
       }
 
       try {

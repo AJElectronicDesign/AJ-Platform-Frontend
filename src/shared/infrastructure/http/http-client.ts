@@ -7,6 +7,7 @@ import {
 } from './api-error'
 import { buildApiUrl } from './api-config'
 import { notifyUnauthorized } from './unauthorized'
+import { refreshSession } from './session-refresh'
 
 export interface HttpRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -29,15 +30,29 @@ export interface HttpRequestOptions {
    * Errors still use the JSON envelope. Defaults to JSON.
    */
   responseType?: 'json' | 'blob'
+  /** Send cookies. Defaults to 'include' for the auth endpoints, 'same-origin' otherwise. */
+  credentials?: RequestCredentials
 }
 
-export async function httpRequest<T>(
+const AUTH_COOKIE_PATHS = new Set(['/auth/login', '/auth/refresh', '/auth/logout'])
+
+function normalizePath(path: string): string {
+  const normalized = path.startsWith('/') ? path : '/' + path
+  return normalized.replace(/^\/api\/v1/, '').replace(/\?.*$/, '')
+}
+
+function isAuthCookiePath(path: string): boolean {
+  return AUTH_COOKIE_PATHS.has(normalizePath(path))
+}
+
+async function sendRequest(
   path: string,
-  options: HttpRequestOptions = {},
-): Promise<T> {
-  const method = options.method ?? 'GET'
+  method: string,
+  options: HttpRequestOptions,
+  token: string | null,
+  isFormData: boolean,
+): Promise<Response> {
   const headers = new Headers(options.headers)
-  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
 
   if (!headers.has('Accept')) {
     headers.set(
@@ -46,21 +61,8 @@ export async function httpRequest<T>(
     )
   }
 
-  const requiresAuth = options.auth !== false
-  const token = requiresAuth ? accessToken.read() : null
-
-  // An expired token is already gone. Do not send the request: a later 401
-  // would be ignored because no Bearer token was attached.
-  if (requiresAuth && !token) {
-    if (options.handleUnauthorized !== false) {
-      notifyUnauthorized()
-    }
-
-    throw new ApiError(401, 'Authentication required', ApiErrorCode.unauthorized)
-  }
-
   if (token) {
-    headers.set('Authorization', `Bearer ${token}`)
+    headers.set('Authorization', 'Bearer ' + token)
   }
 
   // The browser sets the multipart boundary. Forcing application/json would
@@ -69,12 +71,12 @@ export async function httpRequest<T>(
     headers.set('Content-Type', 'application/json')
   }
 
-  let response: Response
-
   try {
-    response = await fetch(buildApiUrl(path), {
+    return await fetch(buildApiUrl(path), {
       method,
       headers,
+      credentials:
+        options.credentials ?? (isAuthCookiePath(path) ? 'include' : 'same-origin'),
       body:
         options.body === undefined
           ? undefined
@@ -91,6 +93,40 @@ export async function httpRequest<T>(
     const message = error instanceof Error ? error.message : 'Network request failed'
     throw new ApiError(0, message, ApiErrorCode.network)
   }
+}
+
+export async function httpRequest<T>(
+  path: string,
+  options: HttpRequestOptions = {},
+): Promise<T> {
+  const method = options.method ?? 'GET'
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+
+  const requiresAuth = options.auth !== false
+  const canRefresh = requiresAuth && !isAuthCookiePath(path)
+  let token = requiresAuth ? accessToken.read() : null
+
+  // The access token expired locally or this tab has none (reload, new tab).
+  // Try the refresh cookie before giving up on the session.
+  if (requiresAuth && !token && canRefresh) {
+    const refreshed = await refreshSession(null)
+
+    if (refreshed.status === 'refreshed') {
+      token = refreshed.token
+    } else if (refreshed.status === 'unavailable') {
+      throw refreshed.error
+    }
+  }
+
+  if (requiresAuth && !token) {
+    if (options.handleUnauthorized !== false) {
+      notifyUnauthorized()
+    }
+
+    throw new ApiError(401, 'Authentication required', ApiErrorCode.unauthorized)
+  }
+
+  let response = await sendRequest(path, method, options, token, isFormData)
 
   if (response.ok) {
     if (options.responseType === 'blob') {
@@ -100,12 +136,46 @@ export async function httpRequest<T>(
     return (await readSuccessBody(response)) as T
   }
 
-  const apiError = await readError(response)
-  const shouldEndSession =
-    options.handleUnauthorized !== false &&
-    endsAuthenticatedSession(apiError, Boolean(token))
+  let apiError = await readError(response)
+  const sessionOver = () => endsAuthenticatedSession(apiError, Boolean(token))
+  let endsSession = options.handleUnauthorized !== false && sessionOver()
 
-  if (shouldEndSession) {
+  if (canRefresh && sessionOver()) {
+    const current = accessToken.read()
+    let retryToken: string | null = null
+
+    if (current && current !== token) {
+      // Another request already renewed the session.
+      retryToken = current
+    } else {
+      const refreshed = await refreshSession(token)
+
+      if (refreshed.status === 'refreshed') {
+        retryToken = refreshed.token
+      } else if (refreshed.status === 'unavailable') {
+        // Keep the session on a transient failure; the caller can retry.
+        throw refreshed.error
+      }
+    }
+
+    if (retryToken) {
+      response = await sendRequest(path, method, options, retryToken, isFormData)
+
+      if (response.ok) {
+        if (options.responseType === 'blob') {
+          return (await response.blob()) as T
+        }
+
+        return (await readSuccessBody(response)) as T
+      }
+
+      apiError = await readError(response)
+      endsSession =
+        options.handleUnauthorized !== false && endsAuthenticatedSession(apiError, true)
+    }
+  }
+
+  if (endsSession) {
     accessToken.clear()
     notifyUnauthorized()
   }
