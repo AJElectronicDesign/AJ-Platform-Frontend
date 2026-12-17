@@ -24,6 +24,23 @@ describe('api config', () => {
     expect(getApiOrigin()).toBe('http://localhost:3000')
     expect(buildApiUrl('/auth/me')).toBe('http://localhost:3000/api/v1/auth/me')
   })
+
+  it.each(['/', '/api', '/api/', '/api/v1', '/api/v1/'])(
+    'treats %s as the same origin and builds relative URLs',
+    (value) => {
+      vi.stubEnv('VITE_API_URL', value)
+
+      expect(getApiOrigin()).toBe('')
+      expect(buildApiUrl('/auth/login')).toBe('/api/v1/auth/login')
+      expect(buildApiUrl('/api/v1/health')).toBe('/api/v1/health')
+    },
+  )
+
+  it('keeps the origin of a full URL that ends in /api', () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.com/api')
+
+    expect(buildApiUrl('/clients')).toBe('https://api.example.com/api/api/v1/clients')
+  })
 })
 
 describe('httpRequest', () => {
