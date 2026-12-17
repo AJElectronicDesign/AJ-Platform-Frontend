@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Currency } from '@/features/clients/domain/client'
+import type { ClientRepository } from '@/features/clients/domain/client-repository'
 import { StatusBanner } from '@/features/clients/presentation/components/status-banner'
 import { combinedAmounts } from '@/features/quotes/domain/equivalent'
 import { RateNote } from '@/features/quotes/presentation/components/equivalent-line'
@@ -14,12 +15,15 @@ import {
   filterReceivables,
   groupByClient,
   isReceivableFilter,
+  linkableOrdersFor,
   sortReceivables,
   type Receivable,
   type ReceivableFilter,
+  type ReceivableKind,
   type ReceivableList,
 } from '@/features/receivables/domain/receivable'
 import type { ReceivableRepository } from '@/features/receivables/domain/receivable-repository'
+import { AddManualReceivableDialog } from '@/features/receivables/presentation/components/add-manual-receivable-dialog'
 import { ReceivablePanel } from '@/features/receivables/presentation/components/receivable-panel'
 import { MonthText } from '@/features/receivables/presentation/components/month-text'
 import { useReceivableRepository } from '@/features/receivables/presentation/use-receivable-repository'
@@ -101,9 +105,10 @@ function ReceivablesTable({
       <tbody>
         {items.map((item) => {
           const late = item.overdue
+          const isManual = item.kind === 'manual'
           return (
             <tr
-              key={item.orderId}
+              key={`${item.kind}-${item.orderId}`}
               tabIndex={0}
               onClick={() => onOpen(item)}
               onKeyDown={(event) => {
@@ -117,9 +122,17 @@ function ReceivablesTable({
               {grouped ? null : <td className={cn(td, 'min-w-[9rem] text-ink')}>{clientName(item.client)}</td>}
               <th
                 scope="row"
-                className={cn(td, 'whitespace-nowrap font-mono text-xs font-semibold tracking-wide', late ? 'text-red-800' : 'text-ink')}
+                className={cn(
+                  td,
+                  'text-xs font-semibold tracking-wide',
+                  isManual ? 'font-sans' : 'whitespace-nowrap font-mono',
+                  late ? 'text-red-800' : 'text-ink',
+                )}
               >
-                {item.orderNumber}
+                <span>{item.orderNumber}</span>
+                {isManual ? (
+                  <Badge className="ml-2 px-2 py-0.5 align-middle text-[0.65rem]">{copy.manualBadge}</Badge>
+                ) : null}
               </th>
               <td className={cn(td, 'whitespace-nowrap text-right font-medium tabular-nums text-ink')}>
                 {formatMoney(item.total, item.currency)}
@@ -159,8 +172,13 @@ function ReceivablesTable({
 
 export function ReceivablesPage({
   repository: injected,
+  clientRepository: injectedClients,
   rateLoader,
-}: { repository?: ReceivableRepository; rateLoader?: UsdMxnLoader } = {}) {
+}: {
+  repository?: ReceivableRepository
+  clientRepository?: ClientRepository | null
+  rateLoader?: UsdMxnLoader
+} = {}) {
   const { t } = useI18n()
   const copy = t.receivables
   const rate = useUsdMxnRate(rateLoader)
@@ -174,7 +192,8 @@ export function ReceivablesPage({
   const [list, setList] = useState<ReceivableList | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [reloadKey, setReloadKey] = useState(0)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openItem, setOpenItem] = useState<{ id: string; kind: ReceivableKind } | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -217,6 +236,16 @@ export function ReceivablesPage({
   )
   const groups = useMemo(() => (grouped ? groupByClient(visible) : []), [grouped, visible])
 
+  const activeManualItem = useMemo(() => {
+    if (!openItem || openItem.kind !== 'manual' || !list) return null
+    return list.items.find((item) => item.kind === 'manual' && item.orderId === openItem.id) ?? null
+  }, [openItem, list])
+
+  const linkableOrders = useMemo(
+    () => (activeManualItem && list ? linkableOrdersFor(list.items, activeManualItem) : []),
+    [activeManualItem, list],
+  )
+
   return (
     <QuotesPage wide>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -224,6 +253,9 @@ export function ReceivablesPage({
           <p className={AppTextStyles.eyebrow}>{copy.eyebrow}</p>
           <h1 className={cn(AppTextStyles.h2, 'mt-2')}>{copy.title}</h1>
         </div>
+        <Button type="button" onClick={() => setAddOpen(true)}>
+          {copy.addDebt}
+        </Button>
       </div>
 
       {notice ? (
@@ -331,26 +363,57 @@ export function ReceivablesPage({
                       </span>
                     </p>
                   </div>
-                  <ReceivablesTable items={group.items} grouped copy={copy} onOpen={(item) => setOpenId(item.orderId)} />
+                  <ReceivablesTable
+                    items={group.items}
+                    grouped
+                    copy={copy}
+                    onOpen={(item) => setOpenItem({ id: item.orderId, kind: item.kind })}
+                  />
                 </section>
               ))}
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto rounded-3xl border border-border bg-white shadow-sm">
-              <ReceivablesTable items={visible} grouped={false} copy={copy} onOpen={(item) => setOpenId(item.orderId)} />
+              <ReceivablesTable
+                items={visible}
+                grouped={false}
+                copy={copy}
+                onOpen={(item) => setOpenItem({ id: item.orderId, kind: item.kind })}
+              />
             </div>
           )}
         </>
       ) : null}
 
-      {openId ? (
+      {openItem ? (
         <ReceivablePanel
-          orderId={openId}
+          orderId={openItem.id}
+          kind={openItem.kind}
           repository={repository}
-          onClose={() => setOpenId(null)}
+          linkableOrders={linkableOrders}
+          onClose={() => setOpenItem(null)}
           onSaved={() => {
-            setOpenId(null)
+            setOpenItem(null)
             setNotice(copy.panel.saved)
+            reload()
+          }}
+          onLinked={(targetOrderNumber) => {
+            setOpenItem(null)
+            setNotice(copy.panel.link.linked.replace('{order}', targetOrderNumber))
+            reload()
+          }}
+        />
+      ) : null}
+
+      {addOpen ? (
+        <AddManualReceivableDialog
+          open={addOpen}
+          repository={repository}
+          clientRepository={injectedClients}
+          onClose={() => setAddOpen(false)}
+          onCreated={() => {
+            setAddOpen(false)
+            setNotice(copy.createModal.created)
             reload()
           }}
         />
