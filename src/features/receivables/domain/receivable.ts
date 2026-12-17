@@ -1,6 +1,8 @@
 import type { Currency } from '@/features/clients/domain/client'
 import { formatScaled, parseExact } from '@/features/quotes/domain/money'
 
+export type ReceivableKind = 'order' | 'manual'
+
 export interface ReceivableClient {
   id: string
   legalName: string
@@ -14,6 +16,7 @@ export interface ReceivablePayment {
 }
 
 export interface Receivable {
+  kind: ReceivableKind
   orderId: string
   orderNumber: string
   client: ReceivableClient
@@ -58,6 +61,22 @@ export interface SaveReceivablePayload {
   version: string
 }
 
+export interface CreateManualReceivablePayload {
+  clientId: string
+  reference: string
+  currency: Currency
+  total: string
+  invoiceMonth: string
+  paymentTermsDays?: number | null
+  invoiceNumber?: string | null
+  paymentComplement?: string | null
+}
+
+export interface LinkManualReceivablePayload {
+  orderId: string
+  version?: string
+}
+
 export const RECEIVABLE_FILTERS = ['all', 'pending', 'paid', 'overdue'] as const
 export type ReceivableFilter = (typeof RECEIVABLE_FILTERS)[number]
 
@@ -87,6 +106,17 @@ export function filterReceivables(items: readonly Receivable[], filter: Receivab
     if (filter === 'overdue') return item.overdue
     return true
   })
+}
+
+/** Unpaid purchase orders of the same client and currency that can absorb a manual debt. */
+export function linkableOrdersFor(items: readonly Receivable[], manual: Receivable): Receivable[] {
+  return items.filter(
+    (item) =>
+      item.kind === 'order' &&
+      !item.isPaid &&
+      item.client.id === manual.client.id &&
+      item.currency === manual.currency,
+  )
 }
 
 export interface ReceivableGroup {
@@ -129,21 +159,42 @@ export function subtractMoney(left: string, right: string): string {
   return formatScaled((cents(left) ?? 0n) - (cents(right) ?? 0n), 2)
 }
 
-/** Positive amount with at most 2 decimals. */
-export function isPaymentAmount(raw: string): boolean {
-  const trimmed = raw.trim()
+export function isPaymentAmount(value: string): boolean {
+  const trimmed = value.trim()
   if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return false
-  return (cents(trimmed) ?? 0n) > 0n
+  const exact = parseExact(trimmed)
+  return exact !== null && exact > 0n
 }
 
 export function exceedsTotal(total: string, amounts: readonly string[]): boolean {
-  const limit = cents(total) ?? 0n
+  const limit = cents(total)
+  if (limit === null) return false
   let sum = 0n
   for (const amount of amounts) sum += cents(amount) ?? 0n
   return sum > limit
 }
 
-/** "2026-12" → month index (year × 12 + month − 1). */
 export function monthIndex(month: string): number {
-  return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1
+  return Number(month.slice(0, 4)) * 12 + (Number(month.slice(5, 7)) - 1)
+}
+
+export function currentYearMonth(now: Date = new Date()): string {
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  return `${year}-${month}`
+}
+
+/** Localized YYYY-MM selector options centered around today (18 months back, 6 forward). */
+export function monthOptions(months: readonly string[], now: Date = new Date()): { value: string; label: string }[] {
+  const base = now.getFullYear() * 12 + now.getMonth()
+  const out: { value: string; label: string }[] = []
+  for (let offset = -18; offset <= 6; offset += 1) {
+    const idx = base + offset
+    const year = Math.floor(idx / 12)
+    const monthNum = ((idx % 12) + 12) % 12
+    const value = `${year}-${String(monthNum + 1).padStart(2, '0')}`
+    const name = months[monthNum] ?? String(monthNum + 1)
+    out.push({ value, label: `${name} ${year}` })
+  }
+  return out
 }

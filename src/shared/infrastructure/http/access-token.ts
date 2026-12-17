@@ -22,11 +22,11 @@ let channel: BroadcastChannel | null = null
  * other tabs through BroadcastChannel and a localStorage key, because a
  * sessionStorage write does not fire a `storage` event across tabs.
  *
- * The API issues an access token only (lifetime = expiresIn, default 43200 seconds) and has
- * no refresh endpoint. When this token expires or is revoked, drop it and
- * return to /login from the authenticated shell. A future refresh call belongs
- * in this module, using raw fetch so it cannot recurse through the shared
- * HTTP client.
+ * The API issues a short-lived access token (lifetime = expiresIn, default 1800 seconds)
+ * and a rotating refresh token in an HttpOnly cookie. When this token expires or a
+ * request gets 401, session-refresh.ts renews it with POST /auth/refresh, using raw
+ * fetch so it cannot recurse through the shared HTTP client. Only when that refresh
+ * is rejected does the session end and the app return to /login.
  */
 function canUseSessionStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.sessionStorage !== 'undefined'

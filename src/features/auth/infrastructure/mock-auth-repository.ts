@@ -7,6 +7,10 @@ import type {
 } from '@/features/auth/domain/repositories/auth-repository'
 import { authSession } from '@/features/auth/infrastructure/auth-session'
 import { accessToken } from '@/shared/infrastructure/http/access-token'
+import { setSessionRefresher } from '@/shared/infrastructure/http/session-refresh'
+
+// The mock has no refresh cookie. An expired or missing mock token ends the session.
+setSessionRefresher(async () => ({ status: 'rejected' }))
 
 /** Dev-only account used when `npm run dev` runs with `VITE_AUTH_MOCK=true`. */
 export const mockAuthUser: AuthUser = {

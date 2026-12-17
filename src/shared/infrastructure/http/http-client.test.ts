@@ -135,8 +135,16 @@ describe('httpRequest', () => {
     })
   })
 
-  it('ends the session instead of sending a request without a valid token', async () => {
-    const fetchMock = vi.fn<typeof fetch>()
+  it('ends the session when there is no token and the refresh cookie is rejected', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: 'REFRESH_TOKEN_INVALID', message: 'Refresh token is missing or invalid', details: [] },
+          }),
+          { status: 401 },
+        ),
+    )
     vi.stubGlobal('fetch', fetchMock)
     const onUnauthorized = vi.fn()
     const stop = setUnauthorizedHandler(onUnauthorized)
@@ -145,13 +153,22 @@ describe('httpRequest', () => {
       status: 401,
       code: 'UNAUTHORIZED',
     })
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://api.test/api/v1/auth/refresh')
     expect(onUnauthorized).toHaveBeenCalledOnce()
     stop()
   })
 
   it('does not notify when unauthorized handling is disabled and there is no token', async () => {
-    const fetchMock = vi.fn<typeof fetch>()
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: 'REFRESH_TOKEN_INVALID', message: 'Refresh token is missing or invalid', details: [] },
+          }),
+          { status: 401 },
+        ),
+    )
     vi.stubGlobal('fetch', fetchMock)
     const onUnauthorized = vi.fn()
     const stop = setUnauthorizedHandler(onUnauthorized)
@@ -160,7 +177,8 @@ describe('httpRequest', () => {
       status: 401,
       code: 'UNAUTHORIZED',
     })
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://api.test/api/v1/auth/refresh')
     expect(onUnauthorized).not.toHaveBeenCalled()
     stop()
   })

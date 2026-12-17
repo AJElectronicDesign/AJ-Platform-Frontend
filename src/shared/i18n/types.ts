@@ -1351,6 +1351,8 @@ export interface DashboardCatalog {
 export interface ReceivablesCatalog {
   eyebrow: string
   title: string
+  addDebt: string
+  manualBadge: string
   total: string
   owed: string
   rate: string
@@ -1383,8 +1385,39 @@ export interface ReceivablesCatalog {
   loading: string
   loadError: string
   retry: string
+  createModal: {
+    title: string
+    close: string
+    client: string
+    clientPlaceholder: string
+    loadingClients: string
+    clientsError: string
+    reference: string
+    referencePlaceholder: string
+    currency: string
+    total: string
+    invoiceMonth: string
+    terms: string
+    invoice: string
+    complement: string
+    optional: string
+    cancel: string
+    save: string
+    saving: string
+    created: string
+    errors: {
+      client: string
+      reference: string
+      referenceTooLong: string
+      total: string
+      terms: string
+      tooLong: string
+      generic: string
+    }
+  }
   panel: {
     orderNumber: string
+    manualTitle: string
     close: string
     invoice: string
     complement: string
@@ -1406,6 +1439,29 @@ export interface ReceivablesCatalog {
     save: string
     saving: string
     saved: string
+    link: {
+      title: string
+      orderLabel: string
+      selectPlaceholder: string
+      noOrders: string
+      previewTitle: string
+      orderTotal: string
+      paymentsToTransfer: string
+      noPaymentsToTransfer: string
+      resultingPaid: string
+      invoiceTransfer: string
+      invoiceKept: string
+      invoiceKeptNote: string
+      complementTransfer: string
+      complementKept: string
+      complementKeptNote: string
+      resultingBalance: string
+      confirm: string
+      linking: string
+      linked: string
+      exceedsError: string
+      genericError: string
+    }
     errors: {
       amount: string
       date: string
