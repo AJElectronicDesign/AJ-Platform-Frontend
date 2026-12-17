@@ -8,6 +8,7 @@ import type {
 import { accessToken } from '@/shared/infrastructure/http/access-token'
 import { ApiError } from '@/shared/infrastructure/http/api-error'
 import { httpRequest } from '@/shared/infrastructure/http/http-client'
+import { refreshSession } from '@/shared/infrastructure/http/session-refresh'
 import { authSession } from '@/features/auth/infrastructure/auth-session'
 import { toAuthError } from '@/features/auth/infrastructure/map-auth-error'
 import { parseAuthUser } from '@/features/auth/infrastructure/parse-auth-user'
@@ -87,7 +88,17 @@ export class HttpAuthRepository implements AuthRepository {
 
   async currentUser(): Promise<AuthUser | null> {
     if (!accessToken.read()) {
-      return null
+      // Reload or new tab: the access token is gone from sessionStorage, but
+      // the refresh cookie may still be valid.
+      const refreshed = await refreshSession(null)
+
+      if (refreshed.status === 'rejected') {
+        return null
+      }
+
+      if (refreshed.status === 'unavailable') {
+        throw toAuthError(refreshed.error)
+      }
     }
 
     try {
@@ -112,12 +123,14 @@ export class HttpAuthRepository implements AuthRepository {
 
   async logout(): Promise<void> {
     try {
-      if (accessToken.read()) {
-        await httpRequest('/auth/logout', {
-          method: 'POST',
-          handleUnauthorized: false,
-        })
-      }
+      // Always call logout so the API revokes the refresh cookie, even when
+      // the access token already expired. The Bearer token is sent when present.
+      await httpRequest('/auth/logout', {
+        method: 'POST',
+        auth: Boolean(accessToken.read()),
+        credentials: 'include',
+        handleUnauthorized: false,
+      })
     } catch (error) {
       if (!(error instanceof ApiError)) {
         console.error('Logout request failed:', error)
