@@ -1,0 +1,124 @@
+name: Deploy to AWS (S3 + CloudFront)
+
+# Publishes the frontend to the private S3 bucket served by CloudFront.
+# Runs on a tag v* or manually (workflow_dispatch) from the tag/branch chosen in the UI.
+# Auth to AWS is GitHub OIDC: no static access keys.
+#
+# Repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   AWS_REGION                      us-east-2
+#   AWS_DEPLOY_ROLE_ARN             arn:aws:iam::<ACCOUNT_ID>:role/aj-platform-github-frontend-deploy
+#   AWS_FRONTEND_BUCKET             aj-platform-frontend-<ACCOUNT_ID>
+#   CLOUDFRONT_DISTRIBUTION_ID      E...
+# The build always uses VITE_BASE_PATH=/ and VITE_API_URL=/ (same origin: CloudFront
+# routes /api/* to the backend). The repository variable VITE_API_URL belongs to
+# deploy-pages.yml and is not read here.
+#   VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, VITE_EMAILJS_PUBLIC_KEY (optional, contact form)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-aws-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      FRONTEND_BUCKET: ${{ vars.AWS_FRONTEND_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+    steps:
+      - name: Check repository variables
+        env:
+          ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          missing=0
+          for name in AWS_REGION ROLE_ARN FRONTEND_BUCKET DISTRIBUTION_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository variable for $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Test
+        run: npm test
+
+      - name: Build for S3 + CloudFront (served from /)
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /
+          VITE_API_URL: /
+          VITE_EMAILJS_SERVICE_ID: ${{ vars.VITE_EMAILJS_SERVICE_ID }}
+          VITE_EMAILJS_TEMPLATE_ID: ${{ vars.VITE_EMAILJS_TEMPLATE_ID }}
+          VITE_EMAILJS_PUBLIC_KEY: ${{ vars.VITE_EMAILJS_PUBLIC_KEY }}
+
+      - name: Reject auth mock in the production bundle
+        run: node scripts/assert-no-auth-mock.mjs
+
+      - name: Check the bundle is built for the root path
+        run: |
+          if grep -q '/AJ-Platform-Frontend/' dist/index.html; then
+            echo "::error::dist/index.html still references /AJ-Platform-Frontend/"
+            exit 1
+          fi
+          grep -oE '(src|href)="[^"]*assets[^"]*"' dist/index.html
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-frontend-${{ github.run_id }}
+
+      - name: Upload hashed assets (long cache)
+        run: |
+          aws s3 sync dist/assets/ "s3://${FRONTEND_BUCKET}/assets/" --delete \
+            --cache-control 'public,max-age=31536000,immutable'
+
+      - name: Upload other files except HTML
+        run: |
+          aws s3 sync dist/ "s3://${FRONTEND_BUCKET}/" --delete \
+            --exclude 'assets/*' --exclude '*.html' \
+            --cache-control 'public,max-age=3600'
+
+      - name: Upload HTML (no cache)
+        run: |
+          aws s3 sync dist/ "s3://${FRONTEND_BUCKET}/" --delete \
+            --exclude '*' --include '*.html' \
+            --cache-control 'no-cache,no-store,must-revalidate' \
+            --content-type 'text/html; charset=utf-8'
+
+      - name: Invalidate CloudFront
+        run: |
+          id=$(aws cloudfront create-invalidation \
+            --distribution-id "$DISTRIBUTION_ID" \
+            --paths '/index.html' '/' \
+            --query 'Invalidation.Id' --output text)
+          echo "Invalidation $id created"
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$id"
+          echo "Invalidation $id completed"
